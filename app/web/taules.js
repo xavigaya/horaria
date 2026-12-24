@@ -7,9 +7,10 @@ const oblidaVistes = () => Object.keys(vistes).forEach(clau => delete vistes[cla
 const textCasella = c => c instanceof Node ? c.textContent : String(c ?? '');
 
 // `columnes`: {titol, tria}. Amb `tria`, el filtre és una llista dels valors que hi ha; si no, un text.
-// `files`: {caselles, botons, cerca}. `cercador` és la casella que cerca a tota la fila.
+// `files`: {clau, caselles, botons, cerca}. `cercador` és la casella que cerca a tota la fila.
+// `baixa`: el botó que descarrega en Excel les files visibles de la llista.
 function pintaTaula(clau, opcions) {
-  const {capcalera, cos, buit, recompte, cercador, columnes, files, senseFiles} = opcions;
+  const {capcalera, cos, buit, recompte, cercador, baixa, columnes, files, senseFiles} = opcions;
   const vista = vistes[clau] ||= {columna: null, sentit: 1, filtres: []};
 
   const compleix = (fila, filtre, i) => {
@@ -32,6 +33,8 @@ function pintaTaula(clau, opcions) {
     if (vista.columna !== null) visibles.sort(perColumna);
     cos.replaceChildren(...visibles.map(f => el('tr', {},
       ...f.caselles.map(c => el('td', {}, c ?? '')), el('td', {}, ...f.botons))));
+    baixa.boto.onclick = () => baixaExcel(baixa.llista, visibles.map(f => f.clau));
+    baixa.boto.title = `Les files que es veuen: ${visibles.length}`;
     buit.textContent = visibles.length ? ''
       : files.length ? 'Cap resultat amb aquesta cerca o aquests filtres.' : senseFiles;
     const filtrat = cerca || vista.filtres.some(Boolean);

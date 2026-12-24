@@ -130,6 +130,10 @@ class Peticio(BaseHTTPRequestHandler):
 
         cami = horaris.cami(carpeta, parametres.get('h'))
         with closing(dades.obre(cami)) as db:
+            if ruta == '/api/exporta':  # només les files que es veuen a la pantalla
+                llista = parametres.get('llista', '')
+                excel = exporta.excel(db, llista, json.loads(cos or b'{}').get('claus'))
+                return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{llista}.xlsx', EXCEL)
             self._json(self._fes(db, cami, ruta, parametres, cos))
 
     def _fes(self, db, cami, ruta, parametres, cos):

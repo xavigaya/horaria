@@ -99,6 +99,21 @@ function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fe
   if (primer) primer.focus();
 }
 
+// Baixa en Excel les files que es veuen a la pantalla, en el mateix ordre.
+async function baixaExcel(llista, claus) {
+  try {
+    const resposta = await fetch(adreca('/api/exporta', {llista}),
+      {method: 'POST', headers: {'X-Horaria': '1'}, body: JSON.stringify({claus})});
+    if (!resposta.ok) throw new Error((await resposta.json()).error);
+    const nom = /filename="(.+?)"/.exec(resposta.headers.get('Content-Disposition'))[1];
+    const url = URL.createObjectURL(await resposta.blob());
+    el('a', {href: url, download: nom}).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (error) {
+    avisa(error.message, true);
+  }
+}
+
 async function carrega(bloc = $('bloc').value) {
   dades = await demana(adreca('/api/dades'));
   $('bloc').replaceChildren(...dades.blocs.map(b => el('option', {value: b, textContent: b})));
@@ -121,13 +136,13 @@ function pinta() {
   }, l.titol, el('span', {className: 'compte', textContent: delBloc(clau).length}))));
   $('explicacio').textContent = explicacio;
   $('plantilla').href = `/plantilla?taula=${pestanya}`;
-  $('descarrega').href = adreca('/exporta', {llista: pestanya});
-  $('descarrega').title = AMB_BLOC.includes(pestanya) ? 'Totes les files, de tots els blocs' : 'Totes les files';
 
   pintaTaula(pestanya, {
     capcalera: $('capcalera'), cos: $('files'), buit: $('buit'), recompte: $('recompte'), cercador: $('cerca'),
+    baixa: {boto: $('descarrega'), llista: pestanya},
     columnes: camps.map(c => ({titol: ETIQUETES[c], tria: PER_TRIAR.includes(c)})),
     files: delBloc(pestanya).map(fila => ({
+      clau: fila.codi,
       cerca: camps.map(c => fila[c] || '').join(' '),
       caselles: camps.map(c => fila[c] || ''),
       botons: [

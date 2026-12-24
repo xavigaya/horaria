@@ -44,11 +44,24 @@ def _taules(db):
     return taules
 
 
-def excel(db, llista):
-    """Un Excel amb una llista, o amb totes si `llista` és 'tot'."""
+def _tria(db, llista, taula, claus):
+    """Només les files demanades (les que es veuen a la pantalla) i en el mateix ordre."""
+    if not isinstance(claus, list):
+        raise Error('No sé quines files s\'han de descarregar.')
+    titols, files = taula
+    # Cada fila es reconeix pel codi (o número) de la primera columna; les assignacions, per l'identificador.
+    ids = [a['id'] for a in carrega.assignacions(db)] if llista == 'assignacions' else [f[0] for f in files]
+    per_clau = {str(i): fila for i, fila in zip(ids, files)}
+    return titols, [per_clau[str(c)] for c in claus if str(c) in per_clau]
+
+
+def excel(db, llista, claus=None):
+    """Un Excel amb una llista, o amb totes si `llista` és 'tot'. Amb `claus`, només aquestes files."""
     if llista != 'tot' and llista not in FULLS:
         raise Error('Aquesta llista no existeix.')
     taules = _taules(db)
+    if claus is not None and llista != 'tot':
+        taules[llista] = _tria(db, llista, taules[llista], claus)
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
     for clau in (FULLS if llista == 'tot' else [llista]):

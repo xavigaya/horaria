@@ -57,6 +57,7 @@ function taulaFeina() {
       files: assignacionsDelBloc().map(a => {
         const materia = [a.materia, nomMateria(a.materia)].filter(Boolean).join(' · ');
         return {
+          clau: a.id,
           cerca: [a.grup, materia, a.profs, a.alhora].join(' '),
           caselles: [a.grup, materia,
             a.profs || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
@@ -71,6 +72,7 @@ function taulaFeina() {
     return {
       columnes: ['Grup', 'Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'],
       files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value).map(g => ({
+        clau: g.codi,
         cerca: `${g.codi} ${g.nom}`,
         caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], g.assignades, g.previstes ?? '', g.disponibles,
           estat(g.assignades, g.previstes, g.disponibles)],
@@ -83,6 +85,7 @@ function taulaFeina() {
     return {
       columnes: ['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'],
       files: feina.quadre.docents.map(d => ({
+        clau: d.codi,
         cerca: `${d.codi} ${d.departament || ''}`,
         caselles: [d.codi, d.departament || '', d.assignades, d.previstes, estat(d.assignades, d.previstes)],
         botons: [boto('Edita', () => editaDocent(d))],
@@ -93,6 +96,7 @@ function taulaFeina() {
   return {
     columnes: ['Número', 'Inici', 'Final', 'Tipus'],
     files: feina.franges.map(f => ({
+      clau: f.num,
       cerca: `${f.num} ${f.inici} ${f.final} ${f.tipus}`,
       caselles: [f.num, f.inici, f.final, f.tipus === 'classe' ? 'Classe' : 'Esbarjo'],
       botons: [boto('Edita', () => formulariFranja(f)), boto('Esborra', () => esborraFranja(f), 'vermell')],
@@ -117,15 +121,14 @@ function pintaFeina() {
   $('explicacio-feina').textContent = PESTANYES_FEINA[pestanyaFeina].explicacio;
   $('afegeix-feina').hidden = !['assignacions', 'franges'].includes(pestanyaFeina);
   $('importa-feina').hidden = $('plantilla-feina').hidden = pestanyaFeina !== 'assignacions';
-  const llista = {grups: 'hores-grups', docents: 'hores-docents'}[pestanyaFeina] || pestanyaFeina;
-  $('descarrega-feina').href = adreca('/exporta', {llista});
-  $('descarrega-feina').title = 'Totes les files, de tots els blocs';
   $('avisos-feina').replaceChildren(...feina.quadre.avisos.map(textContent => el('li', {textContent})));
 
   const taula = taulaFeina();
+  const llista = {grups: 'hores-grups', docents: 'hores-docents'}[pestanyaFeina] || pestanyaFeina;
   pintaTaula(`feina-${pestanyaFeina}`, {
     capcalera: $('capcalera-feina'), cos: $('files-feina'), buit: $('buit-feina'),
     recompte: $('recompte-feina'), cercador: $('cerca-feina'),
+    baixa: {boto: $('descarrega-feina'), llista},
     columnes: taula.columnes.map(titol => ({titol, tria: PER_TRIAR_FEINA[pestanyaFeina].includes(titol)})),
     files: taula.files,
     senseFiles: taula.buit,

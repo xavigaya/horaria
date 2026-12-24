@@ -96,6 +96,19 @@ class ProvesDescarregues(AmbHorari):
             self.assertEqual(llibre.sheetnames, [nom])
             self.assertGreater(llibre.active.max_row, 1, llista)
 
+    def test_amb_claus_nomes_baixa_aquestes_files_i_en_aquest_ordre(self):
+        for codi in ('A2', 'A3'):
+            with self.db:
+                dades.desa(self.db, 'aules', {'codi': codi}, 'nova')
+        ident = carrega.assignacions(self.db)[0]['id']
+        for llista, claus, esperat in (('aules', ['A3', 'A1', 'no-hi-es'], ['A3', 'A1']),
+                                       ('assignacions', [ident], ['1A']), ('franges', [2, 1], [2, 1]),
+                                       ('aules', [], [])):
+            full = openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, llista, claus))).active
+            self.assertEqual([f[0].value for f in full.iter_rows(min_row=2)], esperat, llista)
+        with self.assertRaises(dades.Error):
+            exporta.excel(self.db, 'aules', 'A1')
+
     def test_un_text_que_comenca_per_igual_no_es_una_formula(self):
         self.assertEqual(self.llibre('aules').active['B2'].data_type, 's')
 
@@ -132,6 +145,8 @@ class ProvesServidorHoraris(AmbHorari):
         nou = json.loads(self.demana('/api/horari/nou', cos))['id']
         self.assertEqual(len(json.loads(self.demana('/api/horaris'))), 2)
         self.assertTrue(self.demana(f'/exporta?h={nou}&llista=tot').startswith(b'PK'))
+        triades = self.demana(f'/api/exporta?h={nou}&llista=aules', b'{"claus": ["A1"]}')
+        self.assertTrue(triades.startswith(b'PK'))
 
 
 if __name__ == '__main__':
