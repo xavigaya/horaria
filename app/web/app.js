@@ -139,13 +139,18 @@ function pinta() {
     : `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`;
 }
 
+// Els departaments que ja té algun docent, sense repetits i per ordre alfabètic.
+const departaments = () => [...new Set(dades.professorat.map(p => p.departament).filter(Boolean))]
+  .sort((a, b) => a.localeCompare(b, 'ca'));
+
 function formulariFila(titol, fila, mode) {
   const taula = pestanya;
   const bloc = $('bloc').value;
   dialeg({
     titol,
     camps: LLISTES[taula].camps.map(c => ({nom: c, etiqueta: ETIQUETES[c], valor: fila[c],
-      fix: c === 'codi' && mode === 'edita'})),
+      fix: c === 'codi' && mode === 'edita',
+      suggeriments: taula === 'professorat' && c === 'departament' ? departaments().map(d => [d, '']) : undefined})),
     fes: async valors => {
       if (AMB_BLOC.includes(taula)) valors.bloc = bloc;
       await envia('/api/desa', JSON.stringify(valors), {taula, mode});
