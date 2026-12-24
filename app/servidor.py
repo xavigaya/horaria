@@ -157,7 +157,7 @@ class Peticio(BaseHTTPRequestHandler):
         x = json.loads(cos or b'{}')
         if ruta == '/api/genera':
             copies.fes(cami, 'generar')
-            return genera.genera(db, x.get('bloc'), bool(x.get('sense_forats', True)), x.get('primera_hora'))
+            return genera.genera(db, x.get('bloc'), bool(x.get('sense_forats', True)))
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),
@@ -192,7 +192,7 @@ class Peticio(BaseHTTPRequestHandler):
         return {}
 
 
-def crea(carpeta, port=8766):
+def crea(carpeta, port=8767):
     servidor = ThreadingHTTPServer(('127.0.0.1', port), Peticio)
     servidor.carpeta = Path(carpeta)
     # La pantalla es llegeix sencera en engegar: mentre el programa està obert no es barregen versions.
@@ -204,7 +204,7 @@ def crea(carpeta, port=8766):
 def main():
     ap = argparse.ArgumentParser(description='Horaria: creador d\'horaris')
     ap.add_argument('--dades', default=ARREL.parent / 'dades', help='carpeta on es desen els horaris')
-    ap.add_argument('--port', type=int, default=8766)
+    ap.add_argument('--port', type=int, default=8767)
     ap.add_argument('--sense-navegador', action='store_true')
     a = ap.parse_args()
     adreca = f'http://127.0.0.1:{a.port}'

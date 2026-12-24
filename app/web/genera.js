@@ -14,12 +14,11 @@ async function llegeixGenera() {
   if (aquesta !== peticio) return;
   generacio = resposta;
   $('error-genera').textContent = '';
-  const {generat, disponible, opcions} = generacio;
-  // En canviar de bloc es posen les seves caselles; si no, es respecta el que s'hi hagi marcat.
+  const {generat, disponible} = generacio;
+  // En canviar de bloc es posa la seva casella; si no, es respecta el que s'hi hagi marcat.
   if (opcionsDe !== `${horari}|${bloc}`) {
     opcionsDe = `${horari}|${bloc}`;
-    $('sense-forats').checked = opcions.sense_forats;
-    $('primera-hora').checked = opcions.primera_hora;
+    $('sense-forats').checked = generat ? generat.sense_forats : true;
   }
   $('genera').disabled = generant || !disponible;
   $('genera').textContent = generant ? 'Generant…' : generat ? 'Torna a generar' : 'Genera l\'horari';
@@ -69,8 +68,7 @@ $('genera').onclick = async () => {
   $('estat-genera').textContent = 'Col·locant les classes. Pot trigar uns dos minuts.';
   let problema = '';
   try {
-    const r = await envia('/api/genera', JSON.stringify({bloc,
-      sense_forats: $('sense-forats').checked, primera_hora: $('primera-hora').checked}));
+    const r = await envia('/api/genera', JSON.stringify({bloc, sense_forats: $('sense-forats').checked}));
     avisa(`Horari generat en ${r.segons || 'menys d\'1'} s.`);
   } catch (error) {
     problema = error.message;

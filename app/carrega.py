@@ -84,6 +84,18 @@ def esborra_franja(db, num):
         db.execute('delete from franja where num=?', (num,))
 
 
+def hores_del_grup(classes, torn, desde=None, fins=None):
+    """Les franges en què un grup pot tenir classe: les del seu torn, retallades si s'ha demanat."""
+    inicis = {f['num']: f['inici'] for f in classes}
+    return [f for f in classes
+            if (torn == 'tot' or (f['inici'] < INICI_TARDA) == (torn == 'mati'))
+            and inicis.get(desde, '00:00') <= f['inici'] <= inicis.get(fins, '23:59')]
+
+
+def _primera_per_defecte(bloc):
+    return bloc == BLOC_INICIAL
+
+
 # --- Assignacions -----------------------------------------------------------------------------
 
 def assignacions(db):
@@ -217,46 +229,73 @@ def _suma(files):
 
 
 def desa_previsio(db, x):
-    """Les hores que ha de fer un docent, o les hores i el torn d'un grup."""
+    """Les hores que ha de fer un docent, o la configuració d'un grup."""
     codi = _text(x.get('codi'))
-    taula = 'professorat' if x.get('tipus') == 'docent' else 'grups'
-    if not db.execute(f'select 1 from {taula} where codi=?', (codi,)).fetchone():
+    if x.get('tipus') == 'docent':
+        if not db.execute('select 1 from professorat where codi=?', (codi,)).fetchone():
+            raise Error(f'El codi «{codi}» no existeix.')
+        with db:
+            db.execute('insert or replace into prof_hores values(?,?)', (codi, _enter(x.get('hores'), 'Hores', 0, 40)))
+        return
+    grup = db.execute('select bloc from grups where codi=?', (codi,)).fetchone()
+    if not grup:
         raise Error(f'El codi «{codi}» no existeix.')
+    hores = _enter(x.get('hores'), 'Hores', 1, 60) if _text(x.get('hores')) else None
+    torn = x.get('torn')
+    if torn not in TORNS:
+        raise Error('Tria el torn.')
+    aula = _text(x.get('aula'))
+    if aula and not db.execute('select 1 from aules where codi=?', (aula,)).fetchone():
+        raise Error(f'No existeix l\'aula «{aula}».')
+
+    classes = [f for f in franges(db) if f['tipus'] == 'classe']
+
+    def franja(valor, nom):
+        if not _text(valor):
+            return None
+        num = _enter(valor, nom, 1, 99)
+        if num not in [f['num'] for f in classes]:
+            raise Error(f'{nom}: no hi ha cap franja de classe amb el número {num}.')
+        return num
+
+    desde, fins = franja(x.get('desde'), 'Començament'), franja(x.get('fins'), 'Final')
+    if classes and not hores_del_grup(classes, torn, desde, fins):
+        raise Error('Amb aquest torn i aquestes hores, el grup no té cap hora de classe.')
+    primera = None if _text(x.get('primera')) == '' else int(_text(x.get('primera')) == '1')
+    # El que coincideix amb el que ja es faria no es desa: així segueix el torn i les franges si canvien.
+    del_torn = hores_del_grup(classes, torn)
+    if del_torn and desde == del_torn[0]['num']:
+        desde = None
+    if del_torn and fins == del_torn[-1]['num']:
+        fins = None
+    if primera == _primera_per_defecte(grup[0]):
+        primera = None
     with db:
-        if taula == 'professorat':
-            hores = _enter(x.get('hores'), 'Hores', 0, 40)
-            db.execute('insert or replace into prof_hores values(?,?)', (codi, hores))
-        else:
-            hores = _enter(x.get('hores'), 'Hores', 1, 60) if _text(x.get('hores')) else None
-            if x.get('torn') not in TORNS:
-                raise Error('Tria el torn.')
-            aula = _text(x.get('aula'))
-            if aula and not db.execute('select 1 from aules where codi=?', (aula,)).fetchone():
-                raise Error(f'No existeix l\'aula «{aula}».')
-            db.execute('insert or replace into grup_config(codi, hores, torn, aula) values(?,?,?,?)',
-                       (codi, hores, x['torn'], aula))
+        db.execute('insert or replace into grup_config(codi, hores, torn, aula, desde, fins, a_primera) '
+                   'values(?,?,?,?,?,?,?)', (codi, hores, torn, aula, desde, fins, primera))
 
 
 def quadre(db):
     """Compara les hores assignades amb les previstes, per a cada docent i cada grup."""
     totes = assignacions(db)
     classes = [f for f in franges(db) if f['tipus'] == 'classe']
-    disponibles = {
-        'mati': DIES * sum(f['inici'] < INICI_TARDA for f in classes),
-        'tarda': DIES * sum(f['inici'] >= INICI_TARDA for f in classes),
-        'tot': DIES * len(classes),
-    }
     previstes = dict(db.execute('select codi, hores from prof_hores'))
     docents = [{'codi': codi, 'departament': departament, 'previstes': previstes.get(codi, HORES_DOCENT),
                 'assignades': _suma([a for a in totes if codi in _separa(a['profs'])])}
                for codi, departament in db.execute('select codi, departament from professorat order by codi')]
 
-    config = {f[0]: f[1:] for f in db.execute('select codi, hores, torn, aula from grup_config')}
+    config = {f[0]: f[1:] for f in db.execute(
+        'select codi, hores, torn, aula, desde, fins, a_primera from grup_config')}
     grups = []
     for codi, nom, bloc in db.execute('select codi, nom, bloc from grups order by codi'):
-        hores, torn, aula = config.get(codi, (None, 'mati' if bloc == BLOC_INICIAL else 'tot', ''))
+        hores, torn, aula, desde, fins, primera = config.get(
+            codi, (None, 'mati' if bloc == BLOC_INICIAL else 'tot', '', None, None, None))
+        lliures = hores_del_grup(classes, torn, desde, fins)
         grups.append({'codi': codi, 'nom': nom, 'bloc': bloc, 'torn': torn, 'aula': aula, 'previstes': hores,
-                      'disponibles': disponibles[torn],
+                      'desde': desde, 'fins': fins,
+                      'primera': _primera_per_defecte(bloc) if primera is None else bool(primera),
+                      'inici': lliures[0]['inici'] if lliures else '', 'final': lliures[-1]['final'] if lliures else '',
+                      'disponibles': DIES * len(lliures),
                       'assignades': _suma([a for a in totes if a['grup'] == codi])})
 
     hores_alhora = {}

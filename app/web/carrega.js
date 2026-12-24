@@ -8,7 +8,7 @@ const PESTANYES_FEINA = {
 // Columnes que es filtren triant d'una llista; a la resta s'hi escriu.
 const PER_TRIAR_FEINA = {
   assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula'],
-  grups: ['Torn', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+  grups: ['Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
   docents: ['Departament', 'Assignades', 'Previstes', 'Estat'],
   franges: ['Tipus'],
 };
@@ -73,11 +73,12 @@ function taulaFeina() {
   }
   if (pestanyaFeina === 'grups') {
     return {
-      columnes: ['Grup', 'Torn', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+      columnes: ['Grup', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
       files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value).map(g => ({
         clau: g.codi,
         cerca: `${g.codi} ${g.nom}`,
-        caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], g.aula, g.assignades, g.previstes ?? '', g.disponibles,
+        caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], `${g.inici}–${g.final}`, g.primera ? 'Sí' : 'No',
+          g.aula, g.assignades, g.previstes ?? '', g.disponibles,
           estat(g.assignades, g.previstes, g.disponibles)],
         botons: [boto('Edita', () => editaGrup(g))],
       })),
@@ -188,10 +189,17 @@ function esborraAssignacio(a) {
 // --- Previsions i franges -------------------------------------------------------------------
 
 function editaGrup(g) {
+  const classes = feina.franges.filter(f => f.tipus === 'classe');
   dialeg({
     titol: `Grup «${g.codi}»`,
     camps: [
       {nom: 'torn', etiqueta: 'Torn', valor: g.torn, opcions: TORNS},
+      {nom: 'primera', etiqueta: 'Comença cada dia a la primera hora', valor: g.primera ? '1' : '0',
+        opcions: [['1', 'Sí'], ['0', 'No, pot començar més tard']]},
+      {nom: 'desde', etiqueta: 'No fa classe abans de les', valor: g.desde,
+        opcions: [['', 'La primera hora del torn'], ...classes.map(f => [f.num, f.inici])]},
+      {nom: 'fins', etiqueta: 'No fa classe després de les', valor: g.fins,
+        opcions: [['', 'L\'última hora del torn'], ...classes.map(f => [f.num, f.final])]},
       {nom: 'hores', etiqueta: 'Hores setmanals previstes (opcional)', valor: g.previstes},
       {nom: 'aula', etiqueta: 'Aula del grup (opcional)', valor: g.aula, opcions: opcionsAula('Cap'),
         ajuda: 'On fa les classes si no se\'n diu una altra.'},

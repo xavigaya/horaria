@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from . import carrega
-from .dades import BLOC_INICIAL, Error
+from .dades import Error
 
 DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
 SEGONS = 120  # temps màxim per trobar una solució
@@ -95,12 +95,9 @@ def problema(db, bloc):
         a['aula'] = a['aula'] or ('' if a['alhora'] else grups[a['grup']]['aula'])
 
     classes = [i for i, f in enumerate(franges) if f['tipus'] == 'classe']
-    torns = {
-        'mati': [i for i in classes if franges[i]['inici'] < carrega.INICI_TARDA],
-        'tarda': [i for i in classes if franges[i]['inici'] >= carrega.INICI_TARDA],
-        'tot': classes,
-    }
-    hores_grup = {codi: torns[g['torn']] for codi, g in grups.items()}
+    index = {f['num']: i for i, f in enumerate(franges)}
+    hores_grup = {codi: [index[f['num']] for f in carrega.hores_del_grup(
+        [franges[i] for i in classes], g['torn'], g['desde'], g['fins'])] for codi, g in grups.items()}
     activitats = _activitats(files)
 
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
@@ -121,7 +118,8 @@ def problema(db, bloc):
             raise Error(f'{tipus} {codi} necessita {hores} hores i només n\'hi caben {caben}.')
 
     avisos = _comprova_alhora(activitats)
-    return {'franges': franges, 'torns': hores_grup, 'activitats': activitats, 'avisos': avisos}
+    return {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
+            'primera': sorted(codi for codi, g in grups.items() if g['primera'])}
 
 
 def _empremta(p):
@@ -166,7 +164,7 @@ def _hores(etiqueta, caselles):
     return [(etiqueta, [('Day', DIES[d]), ('Hour', f'H{h}')]) for d, h in sorted(caselles)]
 
 
-def escriu(p, ocupat, sense_forats, primera_hora, cami):
+def escriu(p, ocupat, sense_forats, amb_primera, cami):
     arrel = ET.Element('fet', version='7.0.8')
     _omple(arrel, [('Mode', 'Official'), ('Institution_Name', 'Centre'), ('Comments', None)])
     _omple(arrel, [('Days_List', [('Number_of_Days', len(DIES))] + [('Day', [('Name', d)]) for d in DIES])])
@@ -202,7 +200,7 @@ def escriu(p, ocupat, sense_forats, primera_hora, cami):
     if esbarjos:
         _restriccio(temps, 'ConstraintBreakTimes',
                     [('Number_of_Break_Times', len(esbarjos)), *_hores('Break_Time', esbarjos)])
-    for codi, lliures in p['torns'].items():
+    for codi, lliures in p['hores_grup'].items():
         fora = [(d, i) for i, f in enumerate(p['franges']) if f['tipus'] == 'classe' and i not in lliures
                 for d in range(len(DIES))]
         if ('G', codi) in noms and fora:
@@ -222,8 +220,11 @@ def escriu(p, ocupat, sense_forats, primera_hora, cami):
                 *[('Activity_Id', i) for i in ids], ('MinDays', 1)], PES_DIES_DIFERENTS)
     if sense_forats:
         _restriccio(temps, 'ConstraintStudentsMaxGapsPerWeek', [('Max_Gaps', 0)])
-    if primera_hora:
-        _restriccio(temps, 'ConstraintStudentsEarlyMaxBeginningsAtSecondHour', [('Max_Beginnings_At_Second_Hour', 0)])
+    if amb_primera:
+        for codi in p['primera']:
+            if ('G', codi) in noms:  # cada dia que té classe, comença a la seva primera hora
+                _restriccio(temps, 'ConstraintStudentsSetEarlyMaxBeginningsAtSecondHour', [
+                    ('Max_Beginnings_At_Second_Hour', 0), ('Students', noms['G', codi])])
 
     espai = _node(arrel, 'Space_Constraints_List')
     _restriccio(espai, 'ConstraintBasicCompulsorySpace')
@@ -251,45 +252,35 @@ def executa(fet, entrada, sortida, segons):
     return None
 
 
-def _col_loca(p, ocupat, sense_forats, primera_hora, segons):
+def _col_loca(p, ocupat, sense_forats, amb_primera, segons):
     """Prova de col·locar totes les activitats. Retorna els llocs, o None si no pot."""
     with tempfile.TemporaryDirectory(prefix='horaria_') as temporal:
         entrada = Path(temporal) / 'bloc.fet'
-        escriu(p, ocupat, sense_forats, primera_hora, entrada)
+        escriu(p, ocupat, sense_forats, amb_primera, entrada)
         llocs = executa(troba_fet(), entrada, Path(temporal) / 'sortida', segons)
     return llocs if llocs and len(llocs) == len(p['activitats']) else None
 
 
-def _per_que_no(p, ocupat, sense_forats, primera_hora, segons):
-    """Busca quina casella s'ha de desmarcar perquè hi hagi horari."""
-    proves = []
-    if primera_hora:
-        proves.append(('«Els grups comencen sempre a primera hora»', sense_forats, False))
-    if sense_forats:
-        proves.append(('«Els grups sense hores lliures entremig»' + (' i la de primera hora' if primera_hora else ''),
-                       False, False))
-    for casella, forats, primera in proves:
-        if _col_loca(p, ocupat, forats, primera, segons):
-            return f'Si desmarques {casella}, sí que n\'hi ha.'
-    return 'Revisa les hores del professorat i les aules.'
+def _per_que_no(p, ocupat, sense_forats, segons):
+    """Busca quina regla s'ha d'afluixar perquè hi hagi horari."""
+    if p['primera'] and _col_loca(p, ocupat, sense_forats, False, segons):
+        return ('Si algun grup no ha de començar cada dia a primera hora, sí que n\'hi ha: '
+                'canvia-ho a «Càrrega», «Hores per grup».')
+    if sense_forats and _col_loca(p, ocupat, False, False, segons):
+        return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
+    return 'Revisa les hores del professorat, les aules i les hores de cada grup.'
 
 
-def _primera_hora_per_defecte(bloc):
-    return bloc == BLOC_INICIAL
-
-
-def genera(db, bloc, sense_forats=True, primera_hora=None, segons=SEGONS):
+def genera(db, bloc, sense_forats=True, segons=SEGONS):
     """Genera l'horari d'un bloc i el desa, substituint el que hi hagués d'aquest bloc."""
     if not troba_fet():
         raise Error('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).')
-    if primera_hora is None:
-        primera_hora = _primera_hora_per_defecte(bloc)
     p = problema(db, bloc)
     ocupat = _ocupat_per_altres_blocs(db, bloc, p['franges'])
     inici = datetime.datetime.now()
-    llocs = _col_loca(p, ocupat, sense_forats, primera_hora, segons)
+    llocs = _col_loca(p, ocupat, sense_forats, True, segons)
     if not llocs:
-        motiu = _per_que_no(p, ocupat, sense_forats, primera_hora, min(segons, SEGONS_DIAGNOSTIC))
+        motiu = _per_que_no(p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC))
         raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu}')
 
     sessions = [(bloc, dia, p['franges'][hora + k]['num'], a['grup'], a['materia'], a['profs'], a['aula'])
@@ -298,9 +289,8 @@ def genera(db, bloc, sense_forats=True, primera_hora=None, segons=SEGONS):
     with db:
         db.execute('delete from sessio where bloc=?', (bloc,))
         db.executemany('insert into sessio values(?,?,?,?,?,?,?)', sessions)
-        db.execute('insert or replace into generat(bloc, quan, sense_forats, empremta, primera_hora) '
-                   'values(?,?,?,?,?)', (bloc, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(p),
-                                         int(primera_hora)))
+        db.execute('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
+                   (bloc, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(p)))
     return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds())}
 
 
@@ -326,21 +316,16 @@ def codis(db, bloc):
 
 def estat(db, bloc):
     """Què es pot veure del bloc triat."""
-    fila = db.execute('select quan, sense_forats, empremta, primera_hora from generat where bloc=?',
-                      (bloc,)).fetchone()
+    fila = db.execute('select quan, sense_forats, empremta from generat where bloc=?', (bloc,)).fetchone()
     try:
         p = problema(db, bloc)
         avisos, empremta = p['avisos'], _empremta(p)
     except Error as e:
         avisos, empremta = [str(e)], None  # el que ara impediria generar
     generat = None
-    opcions = {'sense_forats': True, 'primera_hora': _primera_hora_per_defecte(bloc)}
     if fila:
-        generat = {'quan': fila[0], 'canviat': empremta != fila[2]}
-        # Els horaris generats abans de separar les dues caselles tenien totes dues iguals.
-        opcions = {'sense_forats': bool(fila[1]), 'primera_hora': bool(fila[1] if fila[3] is None else fila[3])}
-    return {'disponible': bool(troba_fet()), 'generat': generat, 'opcions': opcions, 'codis': codis(db, bloc),
-            'avisos': avisos}
+        generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
+    return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos}
 
 
 def graella(db, bloc, vista, codi):

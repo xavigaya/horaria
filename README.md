@@ -10,7 +10,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md).
 python3 -m app
 ```
 
-S'obre al navegador, a http://127.0.0.1:8766. Per aturar-la, `Ctrl+C`.
+S'obre al navegador, a http://127.0.0.1:8767. Per aturar-la, `Ctrl+C`.
 Cal Python 3.11 o més nou, amb `openpyxl`, i el motor d'horaris FET (paquet `fet`) per generar.
 
 Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.
@@ -27,8 +27,9 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
 4. **Genera:** col·loca les classes del bloc triat i ensenya la setmana per grup, docent i aula.
    Respecta torns, esbarjos, repartiment i files «Alhora», sense xocs, tampoc amb els blocs ja generats.
    Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia).
-   Es pot demanar que els grups no tinguin hores lliures entremig i que comencin a primera hora
-   (marcat per defecte només a ESO i Batxillerat).
+   Es pot demanar que els grups no tinguin hores lliures entremig.
+   A «Hores per grup» es tria, per a cada grup, a partir de quina hora i fins a quina fa classe, i si comença
+   cada dia a la primera (per defecte, només a ESO i Batxillerat).
 
 ## Ordenar i filtrar
 

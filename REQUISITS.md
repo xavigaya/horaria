@@ -18,6 +18,8 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Totes les llistes s'han de poder ordenar per qualsevol columna i filtrar per columnes.
 - Les plantilles d'importació expliquen amb un exemple què s'ha d'escriure a cada columna.
 - L'aula de cada classe és la que diu l'assignació; si no en diu cap, la del grup (excepte les files «Alhora»).
+- Per a cada grup es pot decidir a partir de quina hora i fins a quina fa classe, i si comença cada dia a la primera.
+  Hi ha grups que no fan servir les primeres ni les últimes hores.
 - Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
 - Del professorat només es desa el codi i el departament: ni noms ni DNI.

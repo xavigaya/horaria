@@ -34,8 +34,9 @@ def _taules(db):
     taules['assignacions'] = (carrega.TITOLS, [
         [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula']]
         for a in feina['assignacions']])
-    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
-        [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], g['aula'], g['assignades'], g['previstes'],
+    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
+        [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], f'{g["inici"]}–{g["final"]}',
+         'Sí' if g['primera'] else 'No', g['aula'], g['assignades'], g['previstes'],
          g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles'])]
         for g in feina['quadre']['grups']])
     taules['hores-docents'] = (['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'], [
@@ -133,8 +134,13 @@ def importa_tot(db, contingut):
     if FULLS['assignacions'] in fulls:
         carrega.importa_files(db, fulls[FULLS['assignacions']])
     torns = {nom: clau for clau, nom in NOMS_TORN.items()}
+    inicis = {f['inici']: f['num'] for f in carrega.franges(db)}
+    finals = {f['final']: f['num'] for f in carrega.franges(db)}
     for f in files('hores-grups'):
+        inici, _, final = f.get('Horari', '').partition('–')
         carrega.desa_previsio(db, {'tipus': 'grup', 'codi': f['Grup'], 'hores': f['Previstes'],
-                                   'torn': torns.get(f['Torn']), 'aula': f.get('Aula', '')})
+                                   'torn': torns.get(f['Torn']), 'aula': f.get('Aula', ''),
+                                   'desde': inicis.get(inici, ''), 'fins': finals.get(final, ''),
+                                   'primera': {'Sí': '1', 'No': '0'}.get(f.get('Comença a primera'), '')})
     for f in files('hores-docents'):
         carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})

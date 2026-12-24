@@ -27,7 +27,8 @@ class AmbHorari(Base):
             dades.desa(self.db, 'aules', {'codi': 'A1', 'nom': '=1+1'}, 'nova')
         dades.afegeix_bloc(self.db, 'CF Inventats')
         carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': 'P001', 'hores': '3', 'repartiment': '2+1'})
-        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'hores': '30', 'torn': 'tot'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'hores': '30', 'torn': 'tot',
+                                        'desde': '2', 'fins': '9', 'primera': '0'})
         carrega.desa_previsio(self.db, {'tipus': 'docent', 'codi': 'P001', 'hores': '12'})
         carrega.esborra_franja(self.db, 12)
 

@@ -29,7 +29,7 @@ class Escola(Base):
             for codi in ('A1', 'A2', 'A3'):
                 dades.desa(self.db, 'aules', {'codi': codi}, 'nova')
         for codi, torn, aula in (('1A', 'mati', 'A1'), ('1B', 'mati', 'A2'), ('CF1', 'tarda', 'A1')):
-            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': codi, 'torn': torn, 'aula': aula})
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': codi, 'torn': torn, 'aula': aula, 'primera': '1'})
         for grup, materia, profs, hores, repartiment, alhora, aula in (
                 ('1A', 'MAT', 'P1', 4, '2+1+1', '', ''), ('1B', 'MAT', 'P1', 4, '2+1+1', '', ''),
                 ('1A', 'LLE', 'P2', 3, '', '', ''), ('1B', 'LLE', 'P2', 3, '', '', ''),
@@ -46,7 +46,7 @@ class Escola(Base):
 class ProvesGenera(Escola):
     def genera_tot(self):
         genera.genera(self.db, BLOC)
-        genera.genera(self.db, CICLES, primera_hora=True)
+        genera.genera(self.db, CICLES)
         return self.sessions()
 
     def test_cap_xoc_i_totes_les_hores(self):
@@ -101,7 +101,25 @@ class ProvesGenera(Escola):
         tot = openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, 'tot')))
         self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()))
 
-    def test_amb_poques_hores_diu_quina_casella_ho_impedeix(self):
+    def test_les_hores_de_cada_grup(self):
+        # 1A no fa ni la primera ni l'última hora del matí.
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'aula': 'A1',
+                                        'desde': '2', 'fins': '5', 'primera': '1'})
+        grup = next(g for g in carrega.quadre(self.db)['grups'] if g['codi'] == '1A')
+        self.assertEqual((grup['inici'], grup['final'], grup['disponibles']), ('09:35', '13:50', 20))
+        genera.genera(self.db, BLOC)
+        hores = {}
+        for s in self.sessions():
+            hores.setdefault((s['grup'], s['dia']), set()).add(s['franja'])
+        for (grup, _), fa in hores.items():
+            torn = [2, 3, 4, 5] if grup == '1A' else [1, 2, 3, 4, 5, 6]
+            self.assertEqual(sorted(fa, key=torn.index), torn[:len(fa)], grup)
+
+    def test_un_final_abans_del_comencament_no_es_desa(self):
+        with self.assertRaisesRegex(dades.Error, 'cap hora de classe'):
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'desde': '5', 'fins': '2'})
+
+    def test_diu_que_impedeix_l_horari_quan_no_tots_poden_comencar_a_primera_hora(self):
         # Sis grups amb una sola hora i el mateix docent: no poden començar tots a primera hora en cinc dies.
         dades.afegeix_bloc(self.db, 'CF Poques')
         with self.db:
@@ -110,12 +128,12 @@ class ProvesGenera(Escola):
                 dades.desa(self.db, 'grups', {'codi': f'Q{n}', 'bloc': 'CF Poques'}, 'nova')
         for n in range(6):
             carrega.desa(self.db, {'grup': f'Q{n}', 'materia': 'TAL', 'profs': 'P9', 'hores': '1'})
-        with self.assertRaisesRegex(dades.Error, 'desmarques «Els grups comencen sempre a primera hora»'):
-            genera.genera(self.db, 'CF Poques', primera_hora=True, segons=3)
         # Per defecte, els cicles no obliguen a començar a primera hora.
-        self.assertFalse(genera.estat(self.db, 'CF Poques')['opcions']['primera_hora'])
-        self.assertTrue(genera.estat(self.db, BLOC)['opcions']['primera_hora'])
         genera.genera(self.db, 'CF Poques')
+        for n in range(6):
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': f'Q{n}', 'torn': 'tot', 'primera': '1'})
+        with self.assertRaisesRegex(dades.Error, 'no ha de començar cada dia a primera hora'):
+            genera.genera(self.db, 'CF Poques', segons=3)
 
     def test_avisa_si_les_dades_canvien(self):
         self.assertIsNone(genera.estat(self.db, BLOC)['generat'])
