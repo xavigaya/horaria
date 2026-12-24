@@ -18,3 +18,9 @@ L'usuari és principiant i vol aprendre a crear aplicacions utilitzant exclusiva
 - Explica breument què has fet després de cada fase.
 - Evita complicacions tècniques innecessàries.
 - Consulta abans de prendre decisions que impliquin costos, publicacions externes o pèrdua de dades.
+
+## GitHub
+
+- Després de cada canvi comprovat, desa'l amb Git (commit) i puja'l a GitHub (push), sense que calgui demanar-ho.
+- El repositori és privat. Fer-lo públic o donar-hi accés a algú s'ha de consultar abans.
+- Només s'hi puja el programa i la documentació: mai dades del centre (`dades/`, bases de dades, llistats).

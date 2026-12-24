@@ -52,7 +52,7 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 | SQLite | Totes les dades en un sol fitxer | Fer una còpia és copiar el fitxer |
 | FET com a motor | Un programa gratuït que col·loca les classes | A l'intent anterior va resoldre el centre sencer en pocs minuts, sense desiderates reals |
 | Formulari de Google sense connexió directa | Descarregues les respostes i les importes | No cal donar al programa accés a cap compte |
-| Historial de versions local (Git) | Desa cada pas al teu ordinador | Si un canvi espatlla res, es pot tornar enrere |
+| Historial de versions (Git i GitHub privat) | Desa cada pas al teu ordinador i en puja una còpia a GitHub | Si un canvi espatlla res, es pot tornar enrere |
 
 ### Els blocs comparteixen professorat i aules
 
@@ -71,7 +71,7 @@ Inconvenient: els últims blocs tenen menys marge. Si algun no hi cap, caldrà c
 
 ## Costos i publicacions
 
-El programari previst és gratuït. Abans de qualsevol despesa, de publicar el formulari o de pujar res a internet, es consulta.
+El programari previst és gratuït. Abans de qualsevol despesa, de publicar el formulari o de pujar res a internet, es consulta. L'única excepció és el codi i la documentació, que es pugen al repositori privat de GitHub. Les dades del centre no s'hi pugen mai.
 
 ## Preguntes obertes
 
