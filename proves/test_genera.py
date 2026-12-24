@@ -46,7 +46,7 @@ class Escola(Base):
 class ProvesGenera(Escola):
     def genera_tot(self):
         genera.genera(self.db, BLOC)
-        genera.genera(self.db, CICLES)
+        genera.genera(self.db, CICLES, primera_hora=True)
         return self.sessions()
 
     def test_cap_xoc_i_totes_les_hores(self):
@@ -100,6 +100,22 @@ class ProvesGenera(Escola):
         self.assertEqual(llibre['1A'].max_row, 1 + len(carrega.franges(self.db)))
         tot = openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, 'tot')))
         self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()))
+
+    def test_amb_poques_hores_diu_quina_casella_ho_impedeix(self):
+        # Sis grups amb una sola hora i el mateix docent: no poden començar tots a primera hora en cinc dies.
+        dades.afegeix_bloc(self.db, 'CF Poques')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
+            for n in range(6):
+                dades.desa(self.db, 'grups', {'codi': f'Q{n}', 'bloc': 'CF Poques'}, 'nova')
+        for n in range(6):
+            carrega.desa(self.db, {'grup': f'Q{n}', 'materia': 'TAL', 'profs': 'P9', 'hores': '1'})
+        with self.assertRaisesRegex(dades.Error, 'desmarques «Els grups comencen sempre a primera hora»'):
+            genera.genera(self.db, 'CF Poques', primera_hora=True, segons=3)
+        # Per defecte, els cicles no obliguen a començar a primera hora.
+        self.assertFalse(genera.estat(self.db, 'CF Poques')['opcions']['primera_hora'])
+        self.assertTrue(genera.estat(self.db, BLOC)['opcions']['primera_hora'])
+        genera.genera(self.db, 'CF Poques')
 
     def test_avisa_si_les_dades_canvien(self):
         self.assertIsNone(genera.estat(self.db, BLOC)['generat'])

@@ -132,7 +132,7 @@ p.error { color: var(--vermell); }
 .botons { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 
 /* Horari */
-.marca-opcio { display: flex; align-items: center; gap: .4rem; }
+.marca-opcio { display: flex; align-items: center; gap: .4rem; margin-left: .5rem; }
 #resultat { margin-top: 1rem; }
 .graella { table-layout: fixed; margin-top: .75rem; }
 .graella th:first-child { width: 6.5rem; }

@@ -4,6 +4,7 @@ const VISTES_HORARI = {grup: 'Per grup', docent: 'Per docent', aula: 'Per aula'}
 let generacio;  // l'estat del bloc triat
 let vistaHorari = 'grup';
 let generant = false;
+let opcionsDe = '';  // de quin horari i bloc són les caselles marcades
 let peticio = 0;  // per descartar respostes d'una tria anterior
 
 async function llegeixGenera() {
@@ -13,8 +14,13 @@ async function llegeixGenera() {
   if (aquesta !== peticio) return;
   generacio = resposta;
   $('error-genera').textContent = '';
-  const {generat, disponible} = generacio;
-  if (generat) $('sense-forats').checked = generat.sense_forats;
+  const {generat, disponible, opcions} = generacio;
+  // En canviar de bloc es posen les seves caselles; si no, es respecta el que s'hi hagi marcat.
+  if (opcionsDe !== `${horari}|${bloc}`) {
+    opcionsDe = `${horari}|${bloc}`;
+    $('sense-forats').checked = opcions.sense_forats;
+    $('primera-hora').checked = opcions.primera_hora;
+  }
   $('genera').disabled = generant || !disponible;
   $('genera').textContent = generant ? 'Generant…' : generat ? 'Torna a generar' : 'Genera l\'horari';
   $('estat-genera').textContent = !disponible
@@ -60,10 +66,11 @@ $('genera').onclick = async () => {
   $('genera').disabled = true;
   $('genera').textContent = 'Generant…';
   $('error-genera').textContent = '';
-  $('estat-genera').textContent = 'Col·locant les classes. Pot trigar fins a dos minuts.';
+  $('estat-genera').textContent = 'Col·locant les classes. Pot trigar uns dos minuts.';
   let problema = '';
   try {
-    const r = await envia('/api/genera', JSON.stringify({bloc, sense_forats: $('sense-forats').checked}));
+    const r = await envia('/api/genera', JSON.stringify({bloc,
+      sense_forats: $('sense-forats').checked, primera_hora: $('primera-hora').checked}));
     avisa(`Horari generat en ${r.segons || 'menys d\'1'} s.`);
   } catch (error) {
     problema = error.message;

@@ -157,7 +157,7 @@ class Peticio(BaseHTTPRequestHandler):
         x = json.loads(cos or b'{}')
         if ruta == '/api/genera':
             copies.fes(cami, 'generar')
-            return genera.genera(db, x.get('bloc'), bool(x.get('sense_forats', True)))
+            return genera.genera(db, x.get('bloc'), bool(x.get('sense_forats', True)), x.get('primera_hora'))
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),

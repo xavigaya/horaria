@@ -23,7 +23,10 @@ TAULES_CARREGA = (
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
 )
 # Columnes afegides després de la primera versió: s'afegeixen als fitxers que ja existien.
-COLUMNES_NOVES = (('carrega', 'aula'), ('grup_config', 'aula'))
+COLUMNES_NOVES = (
+    ('carrega', 'aula', "text not null default ''"), ('grup_config', 'aula', "text not null default ''"),
+    ('generat', 'primera_hora', 'integer'),
+)
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.
 FRANGES_INICIALS = (
@@ -54,9 +57,9 @@ def obre(cami):
         db.execute('create table if not exists info(clau text primary key, valor text)')  # institut i curs
         for definicio in TAULES_CARREGA:
             db.execute(f'create table if not exists {definicio}')
-        for taula, columna in COLUMNES_NOVES:
+        for taula, columna, definicio in COLUMNES_NOVES:
             if columna not in [c[1] for c in db.execute(f'pragma table_info({taula})')]:
-                db.execute(f"alter table {taula} add column {columna} text not null default ''")
+                db.execute(f'alter table {taula} add column {columna} {definicio}')
         # Les franges s'omplen només en crear la taula: si després se n'esborren, no tornen.
         if not db.execute("select 1 from sqlite_master where name='franja'").fetchone():
             db.execute('create table franja(num integer primary key, inici text, final text, tipus text)')

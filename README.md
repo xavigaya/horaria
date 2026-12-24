@@ -27,6 +27,8 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
 4. **Genera:** col·loca les classes del bloc triat i ensenya la setmana per grup, docent i aula.
    Respecta torns, esbarjos, repartiment i files «Alhora», sense xocs, tampoc amb els blocs ja generats.
    Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia).
+   Es pot demanar que els grups no tinguin hores lliures entremig i que comencin a primera hora
+   (marcat per defecte només a ESO i Batxillerat).
 
 ## Ordenar i filtrar
 
