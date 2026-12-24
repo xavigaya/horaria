@@ -34,7 +34,7 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 | Fase | Què tindràs | Com ho comprovaràs |
 |---|---|---|
 | 1. Nova interfície i dades | El disseny nou aplicat a l'entrada de dades. Còpies de seguretat automàtiques | Importes els llistats reals i no hi falta res |
-| 2. Prova a Windows | El programa obert en un ordinador Windows del centre, i el motor funcionant-hi | S'obre i genera un exemple petit |
+| ~~2. Prova a Windows~~ | **Saltada** per decisió de l'usuari | — |
 | 3. Franges i càrrega lectiva | Hores de classe i qui fa què, amb quin grup i quantes hores | Les hores de cada grup i professor quadren |
 | 4. Primer horari | Generar un bloc i veure'l per grup, professor i aula | Cap professor, grup ni aula a dos llocs alhora |
 | 5. Regles i diversos blocs | Regles del centre i generació de tots els blocs sense xocs | La direcció revisa un horari sencer |
@@ -65,7 +65,7 @@ Inconvenient: els últims blocs tenen menys marge. Si algun no hi cap, caldrà c
 | Risc | Què farem |
 |---|---|
 | El motor no troba solució amb moltes desiderates | Distingir obligatòries de preferències i provar-ho aviat |
-| Windows bloqueja el programa | Provar-ho a la fase 2. Signar-lo costa diners: es consultaria abans |
+| El programa o el motor fallen a Windows, o Windows els bloqueja | Sense la fase 2, no es veurà fins que s'hi instal·li (fase 8). Signar el programa costa diners: es consultaria abans |
 | Els codis de grup no coincideixen amb els d'iEduca | Revisar-ho amb els llistats reals a la fase 1 |
 | Perdre dades | Còpies automàtiques des de la fase 1 |
 
