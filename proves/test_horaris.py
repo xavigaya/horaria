@@ -1,6 +1,7 @@
 """Proves dels horaris per institut i curs, de les descàrregues i de les plantilles, amb dades inventades."""
 import io
 import json
+import re
 import threading
 import unittest
 import urllib.request
@@ -139,6 +140,12 @@ class ProvesServidorHoraris(AmbHorari):
         peticio = urllib.request.Request(self.adreca + cami, data=cos, headers={'X-Horaria': '1'})
         with urllib.request.urlopen(peticio) as resposta:
             return resposta.read()
+
+    def test_tot_el_que_demana_la_pantalla_se_serveix(self):
+        demanats = re.findall(r'(?:src|<link[^>]*href)="(/[^"]+)"', self.demana('/').decode())
+        self.assertIn('/genera.js', demanats)
+        for ruta in demanats:
+            self.assertTrue(self.demana(ruta), ruta)
 
     def test_crear_llistar_i_descarregar(self):
         cos = json.dumps({'institut': 'Institut Inventat', 'curs': '2027-2028', 'origen': 'prova'}).encode()

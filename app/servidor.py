@@ -73,9 +73,8 @@ class Peticio(BaseHTTPRequestHandler):
         self._respon(lambda: self._get(*self._parametres()))
 
     def _get(self, ruta, parametres):
-        if ruta in FITXERS:
-            nom, tipus = FITXERS[ruta]
-            return self._envia(200, (ARREL / 'web' / nom).read_bytes(), f'{tipus}; charset=utf-8')
+        if ruta in self.server.pantalla:
+            return self._envia(200, *self.server.pantalla[ruta])
         if ruta == '/api/horaris':
             return self._json(horaris.llista(self.server.carpeta))
         if ruta == '/plantilla':
@@ -196,6 +195,9 @@ class Peticio(BaseHTTPRequestHandler):
 def crea(carpeta, port=8766):
     servidor = ThreadingHTTPServer(('127.0.0.1', port), Peticio)
     servidor.carpeta = Path(carpeta)
+    # La pantalla es llegeix sencera en engegar: mentre el programa està obert no es barregen versions.
+    servidor.pantalla = {ruta: ((ARREL / 'web' / nom).read_bytes(), f'{tipus}; charset=utf-8')
+                         for ruta, (nom, tipus) in FITXERS.items()}
     return servidor
 
 
