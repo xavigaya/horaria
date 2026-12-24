@@ -57,17 +57,24 @@ def esborra_bloc(db, nom):
         db.execute('delete from bloc where nom=?', (nom,))
 
 
-def desa(db, taula, fila):
-    """Crea o actualitza una fila. Un camp buit no esborra el que ja hi havia.
+def desa(db, taula, fila, mode='fusiona'):
+    """Crea o actualitza una fila. Retorna 'nova' o 'actualitzada'.
 
-    Retorna 'nova' o 'actualitzada'. Qui la crida confirma els canvis (`with db`).
+    Modes: 'fusiona' (importació: un camp buit no esborra el que hi havia),
+    'nova' (el codi no pot existir) i 'edita' (es desa tal com arriba).
+    Qui la crida confirma els canvis (`with db`).
     """
     camps = CAMPS[taula]
     valors = {c: _net(fila.get(c)) for c in camps}
     if not valors['codi']:
         raise Error('Falta el codi.')
     actual = db.execute(f'select {",".join(camps)} from {taula} where codi=?', (valors['codi'],)).fetchone()
-    if actual:
+    if actual and mode == 'nova':
+        on = f' al bloc «{actual[camps.index("bloc")]}»' if 'bloc' in camps else ''
+        raise Error(f'El codi «{valors["codi"]}» ja existeix{on}.')
+    if not actual and mode == 'edita':
+        raise Error(f'El codi «{valors["codi"]}» ja no existeix.')
+    if actual and mode == 'fusiona':
         valors = {c: valors[c] or actual[i] or '' for i, c in enumerate(camps)}
     if 'bloc' in camps and valors['bloc'] not in blocs(db):
         raise Error('Tria un bloc que existeixi.')

@@ -2,9 +2,9 @@
 
 Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest document explica en quin ordre es farà.
 
-## Punt de partida (24 de desembre de 2026)
+## On som
 
-Hi ha una primera versió de l'entrada de dades: blocs, professorat, grups, matèries i aules, a mà o important un fitxer. Passa 10 proves automàtiques. Només s'ha provat amb dades inventades.
+**Fase 1: programada, pendent que la provis amb els llistats reals.** Hi ha la interfície nova, l'entrada de dades (a mà o important un fitxer) i les còpies de seguretat. Només s'ha provat amb dades inventades.
 
 ## Com ha de ser la interfície
 

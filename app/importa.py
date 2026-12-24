@@ -62,8 +62,12 @@ def llegeix(contingut):
             raise Error('No s\'ha pogut obrir el fitxer com a Excel.') from e
         return [list(f) for f in llibre.worksheets[0].iter_rows(values_only=True)]
     if b'<table' in contingut.lower():
+        try:
+            text = contingut.decode('utf-8')
+        except UnicodeDecodeError:  # llistats antics, amb els accents en format de Windows
+            text = contingut.decode('cp1252', 'replace')
         taula = _TaulaHTML()
-        taula.feed(contingut.decode('utf-8', 'replace'))
+        taula.feed(text)
         return [f for f in taula.files if f]
     raise Error('El fitxer ha de ser un Excel .xlsx o un llistat d\'iEduca. Si és un .xls antic, desa\'l com a .xlsx.')
 

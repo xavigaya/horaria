@@ -1,19 +1,20 @@
 // La pantalla. Els textos s'escriuen sempre amb textContent, mai com a HTML.
 const LLISTES = {
-  professorat: {titol: 'Professorat', camps: ['codi', 'departament'],
-    explicacio: 'El professorat és comú a tots els blocs. Només es desa el codi i el departament.'},
-  grups: {titol: 'Grups', camps: ['codi', 'nom'],
-    explicacio: 'Grups del bloc triat.'},
-  materies: {titol: 'Matèries', camps: ['codi', 'nom', 'departament'],
-    explicacio: 'Matèries i mòduls del bloc triat.'},
-  aules: {titol: 'Aules', camps: ['codi', 'nom'],
-    explicacio: 'Les aules són comunes a tots els blocs.'},
+  professorat: {titol: 'Professorat', nou: 'Afegeix un docent', plural: 'docents', camps: ['codi', 'departament'],
+    explicacio: 'Comú a tots els blocs. Només es desen el codi i el departament.'},
+  grups: {titol: 'Grups', nou: 'Afegeix un grup', plural: 'grups', camps: ['codi', 'nom'],
+    explicacio: 'Els grups del bloc triat.'},
+  materies: {titol: 'Matèries', nou: 'Afegeix una matèria', plural: 'matèries', camps: ['codi', 'nom', 'departament'],
+    explicacio: 'Les matèries i els mòduls del bloc triat.'},
+  aules: {titol: 'Aules', nou: 'Afegeix una aula', plural: 'aules', camps: ['codi', 'nom'],
+    explicacio: 'Comunes a tots els blocs.'},
 };
 const AMB_BLOC = ['grups', 'materies'];
 const ETIQUETES = {codi: 'Codi', nom: 'Nom', departament: 'Departament'};
 
 let dades;
 let pestanya = 'professorat';
+let temporitzador;
 const $ = id => document.getElementById(id);
 
 function el(nom, atributs = {}, ...fills) {
@@ -22,120 +23,228 @@ function el(nom, atributs = {}, ...fills) {
   return node;
 }
 
-function digues(text, error = false) {
-  $('missatge').textContent = text;
-  $('missatge').className = error ? 'error' : 'be';
+function avisa(text, error = false) {
+  clearTimeout(temporitzador);
+  $('avis').textContent = text;
+  $('avis').className = text ? (error ? 'visible error' : 'visible') : '';
+  temporitzador = setTimeout(() => { $('avis').className = ''; }, error ? 12000 : 5000);
 }
 
-async function envia(cami, cos, parametres = {}) {
-  const resposta = await fetch(`${cami}?${new URLSearchParams(parametres)}`, {
-    method: 'POST', headers: {'X-Horaria': '1'}, body: cos,
-  });
+async function demana(cami, opcions) {
+  let resposta;
+  try {
+    resposta = await fetch(cami, opcions);
+  } catch {
+    throw new Error('No puc parlar amb el programa. Comprova que Horaria encara està obert.');
+  }
   const resultat = await resposta.json();
   if (!resposta.ok) throw new Error(resultat.error);
   return resultat;
 }
 
-// Fa una acció, torna a llegir les dades i explica què ha passat.
-async function accio(fes) {
-  try {
-    const text = await fes();
-    await carrega();
-    digues(text);
-  } catch (e) {
-    digues(e.message, true);
-  }
+function envia(cami, cos, parametres = {}) {
+  return demana(`${cami}?${new URLSearchParams(parametres)}`,
+    {method: 'POST', headers: {'X-Horaria': '1'}, body: cos});
+}
+
+// Obre la finestra per escriure o confirmar. `fes` rep els valors; si falla, la finestra no es tanca.
+function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fes}) {
+  $('dialeg-titol').textContent = titol;
+  $('dialeg-text').textContent = text;
+  $('dialeg-error').textContent = '';
+  $('dialeg-camps').replaceChildren(...camps.map(c => el('label', {}, c.etiqueta,
+    el('input', {name: c.nom, value: c.valor || '', readOnly: !!c.fix, autocomplete: 'off'}))));
+  $('dialeg-si').textContent = boto;
+  $('dialeg-si').className = perill ? 'perill' : 'principal';
+  $('dialeg-form').onsubmit = async e => {
+    e.preventDefault();
+    const valors = Object.fromEntries(new FormData(e.target));
+    $('dialeg-si').disabled = true;
+    try {
+      const missatge = await fes(valors);
+      $('dialeg').close();
+      avisa(missatge);
+    } catch (error) {
+      $('dialeg-error').textContent = error.message;
+    } finally {
+      $('dialeg-si').disabled = false;
+    }
+  };
+  $('dialeg').showModal();
+  const primer = $('dialeg-camps').querySelector('input:not([readonly])');
+  if (primer) primer.focus();
 }
 
 async function carrega(bloc = $('bloc').value) {
-  dades = await (await fetch('/api/dades')).json();
+  dades = await demana('/api/dades');
   $('bloc').replaceChildren(...dades.blocs.map(b => el('option', {value: b, textContent: b})));
   if (dades.blocs.includes(bloc)) $('bloc').value = bloc;
   pinta();
 }
 
-function visibles(llista) {
+function delBloc(llista) {
   const files = dades[llista];
   return AMB_BLOC.includes(llista) ? files.filter(f => f.bloc === $('bloc').value) : files;
 }
 
+const senseAccents = text => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
 function pinta() {
-  const {camps, explicacio} = LLISTES[pestanya];
+  const {camps, explicacio, plural} = LLISTES[pestanya];
   $('pestanyes').replaceChildren(...Object.entries(LLISTES).map(([clau, l]) => el('button', {
-    textContent: `${l.titol} (${visibles(clau).length})`,
     className: clau === pestanya ? 'activa' : '',
-    onclick: () => { pestanya = clau; $('formulari').replaceChildren(); digues(''); pinta(); },
-  })));
+    onclick: () => { pestanya = clau; $('cerca').value = ''; pinta(); },
+  }, l.titol, el('span', {className: 'compte', textContent: delBloc(clau).length}))));
   $('explicacio').textContent = explicacio;
   $('plantilla').href = `/plantilla?taula=${pestanya}`;
 
-  // El formulari només es refà en canviar de pestanya, per no perdre el que s'està escrivint.
-  if (!$('formulari').children.length) {
-    $('formulari').replaceChildren(
-      ...camps.map(c => el('label', {}, ETIQUETES[c], el('input', {name: c, required: c === 'codi'}))),
-      el('button', {textContent: 'Desa'}),
-    );
-  }
+  const cerca = senseAccents($('cerca').value.trim());
+  const totes = delBloc(pestanya);
+  const files = totes.filter(f => camps.some(c => senseAccents(f[c] || '').includes(cerca)));
   $('capcalera').replaceChildren(el('tr', {}, ...camps.map(c => el('th', {textContent: ETIQUETES[c]})), el('th')));
-
-  const files = visibles(pestanya).map(fila => el('tr', {},
-    ...camps.map(c => el('td', {textContent: fila[c]})),
-    el('td', {}, el('button', {textContent: 'Esborra', className: 'secundari', onclick: () => {
-      if (confirm(`Vols esborrar «${fila.codi}»?`)) accio(async () => {
-        await envia('/api/esborra', JSON.stringify({codi: fila.codi}), {taula: pestanya});
-        return `S'ha esborrat «${fila.codi}».`;
-      });
-    }})),
-  ));
-  $('files').replaceChildren(...(files.length ? files
-    : [el('tr', {}, el('td', {colSpan: camps.length + 1, textContent: 'Encara no hi ha res.'}))]));
+  $('files').replaceChildren(...files.map(fila => el('tr', {},
+    ...camps.map(c => el('td', {textContent: fila[c] || ''})),
+    el('td', {},
+      el('button', {textContent: 'Edita', className: 'discret', onclick: () => edita(fila)}),
+      el('button', {textContent: 'Esborra', className: 'discret vermell', onclick: () => esborra(fila)}),
+    ),
+  )));
+  $('buit').textContent = files.length ? ''
+    : totes.length ? 'Cap resultat per a aquesta cerca.'
+    : `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`;
 }
 
-$('bloc').onchange = () => { digues(''); pinta(); };
-
-$('nou-bloc').onsubmit = e => {
-  e.preventDefault();
-  const nom = $('nom-bloc').value.trim();
-  accio(async () => {
-    await envia('/api/bloc', JSON.stringify({nom}));
-    $('nom-bloc').value = '';
-    await carrega(nom);
-    return `S'ha creat el bloc «${nom}».`;
+function formulariFila(titol, fila, mode) {
+  const taula = pestanya;
+  const bloc = $('bloc').value;
+  dialeg({
+    titol,
+    camps: LLISTES[taula].camps.map(c => ({nom: c, etiqueta: ETIQUETES[c], valor: fila[c],
+      fix: c === 'codi' && mode === 'edita'})),
+    fes: async valors => {
+      if (AMB_BLOC.includes(taula)) valors.bloc = bloc;
+      await envia('/api/desa', JSON.stringify(valors), {taula, mode});
+      await carrega();
+      return `S'ha desat «${valors.codi.trim()}».`;
+    },
   });
-};
+}
+
+const edita = fila => formulariFila(`Edita «${fila.codi}»`, fila, 'edita');
+$('afegeix').onclick = () => formulariFila(LLISTES[pestanya].nou, {}, 'nova');
+
+function esborra(fila) {
+  const taula = pestanya;
+  dialeg({
+    titol: `Esborrar «${fila.codi}»?`,
+    text: 'Abans es desa una còpia de seguretat.',
+    boto: 'Esborra',
+    perill: true,
+    fes: async () => {
+      await envia('/api/esborra', JSON.stringify({codi: fila.codi}), {taula});
+      await carrega();
+      return `S'ha esborrat «${fila.codi}».`;
+    },
+  });
+}
+
+$('nou-bloc').onclick = () => dialeg({
+  titol: 'Nou bloc',
+  text: 'Cada família de cicles té el seu bloc.',
+  camps: [{nom: 'nom', etiqueta: 'Nom del bloc'}],
+  boto: 'Crea',
+  fes: async ({nom}) => {
+    await envia('/api/bloc', JSON.stringify({nom}));
+    await carrega(nom.trim());
+    return `S'ha creat el bloc «${nom.trim()}».`;
+  },
+});
 
 $('esborra-bloc').onclick = () => {
   const nom = $('bloc').value;
-  if (nom && confirm(`Vols esborrar el bloc «${nom}»?`)) accio(async () => {
-    await envia('/api/esborra-bloc', JSON.stringify({nom}));
-    return `S'ha esborrat el bloc «${nom}».`;
+  if (!nom) return;
+  dialeg({
+    titol: `Esborrar el bloc «${nom}»?`,
+    text: 'Només es pot esborrar si no té grups ni matèries.',
+    boto: 'Esborra',
+    perill: true,
+    fes: async () => {
+      await envia('/api/esborra-bloc', JSON.stringify({nom}));
+      await carrega();
+      return `S'ha esborrat el bloc «${nom}».`;
+    },
   });
 };
 
-$('formulari').onsubmit = e => {
-  e.preventDefault();
-  const formulari = e.target;
-  const fila = Object.fromEntries(new FormData(formulari));
-  if (AMB_BLOC.includes(pestanya)) fila.bloc = $('bloc').value;
-  accio(async () => {
-    const {resultat} = await envia('/api/desa', JSON.stringify(fila), {taula: pestanya});
-    formulari.reset();
-    return `«${fila.codi.trim()}»: fila ${resultat}.`;
-  });
-};
+$('bloc').onchange = () => pinta();
+$('cerca').oninput = () => pinta();
+$('importa').onclick = () => $('fitxer').click();
 
-$('fitxer').onchange = e => {
+$('fitxer').onchange = async e => {
   const fitxer = e.target.files[0];
   if (!fitxer) return;
-  accio(async () => {
-    try {
-      const r = await envia('/api/importa', fitxer, {taula: pestanya, bloc: $('bloc').value});
-      const saltades = r.saltada ? ` ${r.saltada} files sense codi no s'han carregat.` : '';
-      return `Importat: ${r.nova} de noves i ${r.actualitzada} d'actualitzades.${saltades}`;
-    } finally {
-      e.target.value = '';
-    }
-  });
+  $('importa').disabled = true;
+  avisa('Important…');
+  try {
+    const r = await envia('/api/importa', fitxer, {taula: pestanya, bloc: $('bloc').value});
+    await carrega();
+    const saltades = r.saltada ? ` Files sense codi, no carregades: ${r.saltada}.` : '';
+    avisa(`Importació feta. Noves: ${r.nova}. Actualitzades: ${r.actualitzada}.${saltades}`);
+  } catch (error) {
+    avisa(error.message, true);
+  } finally {
+    e.target.value = '';
+    $('importa').disabled = false;
+  }
 };
 
-carrega();
+async function pintaCopies() {
+  const copies = await demana('/api/copies');
+  $('copies').replaceChildren(...copies.map(c => el('tr', {},
+    el('td', {textContent: c.data}),
+    el('td', {textContent: c.explicacio}),
+    el('td', {}, el('button', {textContent: 'Recupera', className: 'discret', onclick: () => recupera(c)})),
+  )));
+  $('sense-copies').hidden = copies.length > 0;
+}
+
+function recupera(copia) {
+  dialeg({
+    titol: `Recuperar la còpia del ${copia.data}?`,
+    text: 'Les dades tornaran a ser les d\'aquell moment. Com estan ara també es desarà en una còpia.',
+    boto: 'Recupera',
+    fes: async () => {
+      await envia('/api/recupera', JSON.stringify({nom: copia.nom}));
+      await carrega();
+      await pintaCopies();
+      return 'Dades recuperades.';
+    },
+  });
+}
+
+$('fes-copia').onclick = async () => {
+  try {
+    await envia('/api/copia', '{}');
+    await pintaCopies();
+    avisa('Còpia feta.');
+  } catch (error) {
+    avisa(error.message, true);
+  }
+};
+
+async function mostra(vista) {
+  for (const boto of document.querySelectorAll('[data-vista]')) {
+    boto.classList.toggle('actiu', boto.dataset.vista === vista);
+  }
+  $('vista-dades').hidden = vista !== 'dades';
+  $('vista-copies').hidden = vista !== 'copies';
+  try {
+    await (vista === 'copies' ? pintaCopies() : carrega());
+  } catch (error) {
+    avisa(error.message, true);
+  }
+}
+
+for (const boto of document.querySelectorAll('[data-vista]')) boto.onclick = () => mostra(boto.dataset.vista);
+$('dialeg-no').onclick = () => $('dialeg').close();
+mostra('dades');

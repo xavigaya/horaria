@@ -7,41 +7,90 @@
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <header>
-    <h1>Horaria</h1>
-    <p>Pas 1: les dades bàsiques</p>
-  </header>
+  <aside>
+    <p class="marca">Horaria</p>
+    <nav aria-label="Passos">
+      <button class="pas" data-vista="dades"><span class="num">1</span>Dades</button>
+      <button class="pas" disabled><span class="num">2</span>Càrrega<small>aviat</small></button>
+      <button class="pas" disabled><span class="num">3</span>Desiderates<small>aviat</small></button>
+      <button class="pas" disabled><span class="num">4</span>Genera<small>aviat</small></button>
+      <button class="pas" disabled><span class="num">5</span>Retoca<small>aviat</small></button>
+      <button class="pas" disabled><span class="num">6</span>Exporta<small>aviat</small></button>
+    </nav>
+    <button class="pas peu" data-vista="copies">Còpies de seguretat</button>
+  </aside>
+
   <main>
-    <section class="targeta">
-      <h2>Quin horari prepares?</h2>
-      <div class="fila">
-        <label>Bloc <select id="bloc"></select></label>
-        <button id="esborra-bloc" class="secundari">Esborra el bloc</button>
+    <section id="vista-dades">
+      <header>
+        <div>
+          <h1>Dades</h1>
+          <p>Les llistes de partida del nou horari.</p>
+        </div>
+        <div class="blocs">
+          <label for="bloc">Bloc</label>
+          <select id="bloc"></select>
+          <button id="nou-bloc">Nou bloc</button>
+          <button id="esborra-bloc" class="discret">Esborra el bloc</button>
+        </div>
+      </header>
+
+      <nav id="pestanyes" aria-label="Llistes"></nav>
+
+      <div class="targeta">
+        <div class="eines">
+          <input type="search" id="cerca" placeholder="Cerca…" aria-label="Cerca a la llista">
+          <span class="espai"></span>
+          <button id="afegeix">Afegeix</button>
+          <button id="importa" class="principal">Importa un fitxer</button>
+          <input type="file" id="fitxer" accept=".xlsx,.xls,.html,.htm" hidden>
+        </div>
+        <p class="nota"><span id="explicacio"></span> <a id="plantilla">Descarrega la plantilla Excel</a></p>
+        <table>
+          <thead id="capcalera"></thead>
+          <tbody id="files"></tbody>
+        </table>
+        <p id="buit" class="buit"></p>
       </div>
-      <form id="nou-bloc" class="fila">
-        <label>Nova família de cicles <input id="nom-bloc" placeholder="p. ex. CF Informàtica"></label>
-        <button>Afegeix el bloc</button>
-      </form>
     </section>
 
-    <nav id="pestanyes"></nav>
-    <p id="missatge" role="status"></p>
-
-    <section class="targeta">
-      <p id="explicacio"></p>
-      <h3>Importa un fitxer</h3>
-      <div class="fila">
-        <input type="file" id="fitxer" accept=".xlsx,.xls,.html,.htm">
-        <a id="plantilla">Descarrega la plantilla Excel</a>
+    <section id="vista-copies" hidden>
+      <header>
+        <div>
+          <h1>Còpies de seguretat</h1>
+          <p>El programa en fa soles abans d'importar, modificar o esborrar.</p>
+        </div>
+        <div>
+          <a class="boto" href="/copia">Descarrega les dades</a>
+          <button id="fes-copia" class="principal">Fes una còpia ara</button>
+        </div>
+      </header>
+      <div class="targeta">
+        <p class="nota">Les còpies es desen en aquest ordinador. Per si s'espatlla, descarrega les dades de tant en tant i desa-les en un altre lloc.</p>
+        <table>
+          <thead><tr><th>Quan</th><th>Motiu</th><th></th></tr></thead>
+          <tbody id="copies"></tbody>
+        </table>
+        <p id="sense-copies" class="buit">Encara no hi ha cap còpia.</p>
       </div>
-      <h3>O afegeix-ne a mà</h3>
-      <form id="formulari" class="fila"></form>
-      <table>
-        <thead id="capcalera"></thead>
-        <tbody id="files"></tbody>
-      </table>
     </section>
   </main>
+
+  <p id="avis" role="status" aria-live="polite"></p>
+
+  <dialog id="dialeg" aria-labelledby="dialeg-titol">
+    <form id="dialeg-form" novalidate>
+      <h2 id="dialeg-titol"></h2>
+      <p id="dialeg-text"></p>
+      <div id="dialeg-camps"></div>
+      <p id="dialeg-error" class="error" role="alert"></p>
+      <div class="botons">
+        <button type="button" id="dialeg-no">Cancel·la</button>
+        <button id="dialeg-si"></button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/app.js"></script>
 </body>
 </html>

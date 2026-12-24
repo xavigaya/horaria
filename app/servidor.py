@@ -1,13 +1,16 @@
 """Servidor local: ensenya la pantalla i respon les seves peticions. Només s'hi accedeix des d'aquest ordinador."""
 import argparse
+import datetime
 import json
+import sqlite3
+import traceback
 import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import dades, importa
+from . import copies, dades, importa
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -36,6 +39,9 @@ class Peticio(BaseHTTPRequestHandler):
     def _json(self, valor, codi=200):
         self._envia(codi, json.dumps(valor).encode(), 'application/json; charset=utf-8')
 
+    def _descarrega(self, cos, nom, tipus):
+        self._envia(200, cos, tipus, [('Content-Disposition', f'attachment; filename="{nom}"')])
+
     def _local(self):
         # Evita que una web externa arribi al programa amb un altre nom de domini.
         port = self.server.server_address[1]
@@ -51,10 +57,15 @@ class Peticio(BaseHTTPRequestHandler):
         if url.path == '/api/dades':
             with closing(dades.obre(self.server.cami)) as db:
                 return self._json(dades.tot(db))
+        if url.path == '/api/copies':
+            return self._json(copies.llista(self.server.cami))
+        if url.path == '/copia':
+            with closing(dades.obre(self.server.cami)) as db:
+                nom = f'horaria-{datetime.date.today():%Y-%m-%d}.db'
+                return self._descarrega(db.serialize(), nom, 'application/octet-stream')
         taula = parse_qs(url.query).get('taula', [''])[0]
         if url.path == '/plantilla' and taula in dades.CAMPS:
-            nom = f'attachment; filename="plantilla-{taula}.xlsx"'
-            return self._envia(200, importa.plantilla(taula), EXCEL, [('Content-Disposition', nom)])
+            return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         self._json({'error': 'No existeix.'}, 404)
 
     def do_POST(self):
@@ -72,21 +83,35 @@ class Peticio(BaseHTTPRequestHandler):
                 self._json(self._fes(db, url.path, parametres, cos))
         except dades.Error as e:
             self._json({'error': str(e)}, 400)
+        except (OSError, sqlite3.Error, ValueError):
+            traceback.print_exc()
+            self._json({'error': 'Ha fallat una cosa inesperada i no s\'ha desat res.'}, 500)
 
-    def _fes(self, db, cami, parametres, cos):
+    def _fes(self, db, ruta, parametres, cos):
+        cami = self.server.cami
         taula = parametres.get('taula')
-        if cami == '/api/importa' and taula in dades.CAMPS:
+        if ruta == '/api/importa' and taula in dades.CAMPS:
+            copies.fes(cami, 'importar')
             return importa.importa(db, taula, cos, parametres.get('bloc', ''))
         x = json.loads(cos or b'{}')
-        if cami == '/api/desa' and taula in dades.CAMPS:
+        if ruta == '/api/desa' and taula in dades.CAMPS:
+            mode = 'edita' if parametres.get('mode') == 'edita' else 'nova'
+            if mode == 'edita':
+                copies.fes(cami, 'canviar')
             with db:
-                return {'resultat': dades.desa(db, taula, x)}
-        if cami == '/api/esborra' and taula in dades.CAMPS:
+                return {'resultat': dades.desa(db, taula, x, mode)}
+        if ruta == '/api/esborra' and taula in dades.CAMPS:
+            copies.fes(cami, 'canviar')
             dades.esborra(db, taula, x.get('codi'))
-        elif cami == '/api/bloc':
+        elif ruta == '/api/bloc':
             dades.afegeix_bloc(db, x.get('nom'))
-        elif cami == '/api/esborra-bloc':
+        elif ruta == '/api/esborra-bloc':
+            copies.fes(cami, 'canviar')
             dades.esborra_bloc(db, x.get('nom'))
+        elif ruta == '/api/copia':
+            copies.fes(cami, 'manual')
+        elif ruta == '/api/recupera':
+            copies.recupera(cami, x.get('nom'))
         else:
             raise dades.Error('Acció desconeguda.')
         return {}
@@ -104,8 +129,12 @@ def main():
     ap.add_argument('--port', type=int, default=8766)
     ap.add_argument('--sense-navegador', action='store_true')
     a = ap.parse_args()
-    servidor = crea(a.dades, a.port)
     adreca = f'http://127.0.0.1:{a.port}'
+    try:
+        servidor = crea(a.dades, a.port)
+    except OSError:
+        raise SystemExit(f'No es pot obrir {adreca}. Potser Horaria ja està obert.')
+    copies.fes(servidor.cami, 'inici')
     print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)')
     if not a.sense_navegador:
         webbrowser.open(adreca)
