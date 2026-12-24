@@ -130,3 +130,16 @@ dialog input[readonly] { background: var(--fons); color: var(--suau); }
 #dialeg-text:empty, .error:empty { display: none; }
 p.error { color: var(--vermell); }
 .botons { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+
+/* Horari */
+.marca-opcio { display: flex; align-items: center; gap: .4rem; }
+#resultat { margin-top: 1rem; }
+.graella { table-layout: fixed; margin-top: .75rem; }
+.graella th:first-child { width: 6.5rem; }
+.graella td { vertical-align: top; border-left: 1px solid var(--vora); }
+.graella td:first-child { border-left: 0; white-space: nowrap; color: var(--suau); font-size: .85rem; }
+.graella td:last-child { text-align: left; white-space: normal; width: auto; }
+.classe { background: var(--accent-suau); border-radius: .4rem; padding: .2rem .45rem; font-size: .85rem; }
+.classe + .classe { margin-top: .25rem; }
+.classe small { display: block; color: var(--suau); }
+.graella tr.esbarjo td { padding-top: .1rem; padding-bottom: .1rem; font-size: .75rem; color: var(--suau); }

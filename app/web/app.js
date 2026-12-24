@@ -99,11 +99,10 @@ function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fe
   if (primer) primer.focus();
 }
 
-// Baixa en Excel les files que es veuen a la pantalla, en el mateix ordre.
-async function baixaExcel(llista, claus) {
+// Demana un fitxer al programa i el desa amb el nom que li proposa.
+async function baixaFitxer(cami, opcions) {
   try {
-    const resposta = await fetch(adreca('/api/exporta', {llista}),
-      {method: 'POST', headers: {'X-Horaria': '1'}, body: JSON.stringify({claus})});
+    const resposta = await fetch(cami, opcions);
     if (!resposta.ok) throw new Error((await resposta.json()).error);
     const nom = /filename="(.+?)"/.exec(resposta.headers.get('Content-Disposition'))[1];
     const url = URL.createObjectURL(await resposta.blob());
@@ -113,6 +112,10 @@ async function baixaExcel(llista, claus) {
     avisa(error.message, true);
   }
 }
+
+// Baixa en Excel les files que es veuen a la pantalla, en el mateix ordre.
+const baixaExcel = (llista, claus) => baixaFitxer(adreca('/api/exporta', {llista}),
+  {method: 'POST', headers: {'X-Horaria': '1'}, body: JSON.stringify({claus})});
 
 async function carrega(bloc = $('bloc').value) {
   dades = await demana(adreca('/api/dades'));
@@ -224,6 +227,7 @@ $('esborra-bloc').onclick = () => {
 $('bloc').onchange = () => {
   pinta();
   if (!$('vista-carrega').hidden) pintaFeina();
+  if (!$('vista-genera').hidden) llegeixGenera().catch(error => avisa(error.message, true));
 };
 $('cerca').oninput = () => pinta();
 $('importa').onclick = () => $('fitxer').click();
@@ -285,9 +289,9 @@ async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  for (const nom of ['horaris', 'dades', 'carrega', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
+  for (const nom of ['horaris', 'dades', 'carrega', 'genera', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
   // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
-  const ambBloc = vista === 'dades' || vista === 'carrega';
+  const ambBloc = ['dades', 'carrega', 'genera'].includes(vista);
   if (ambBloc) $(`vista-${vista}`).querySelector('header').append($('blocs'));
   $('nou-bloc').hidden = $('esborra-bloc').hidden = vista !== 'dades';
   try {
@@ -298,6 +302,7 @@ async function mostra(vista) {
     } else {
       await carrega();
       if (vista === 'carrega') await llegeixFeina();
+      if (vista === 'genera') await llegeixGenera();
     }
   } catch (error) {
     avisa(error.message, true);

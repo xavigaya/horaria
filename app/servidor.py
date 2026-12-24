@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrega, copies, dades, exporta, horaris, importa
+from . import carrega, copies, dades, exporta, genera, horaris, importa
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -21,6 +21,7 @@ FITXERS = {
     '/taules.js': ('taules.js', 'text/javascript'),
     '/carrega.js': ('carrega.js', 'text/javascript'),
     '/horaris.js': ('horaris.js', 'text/javascript'),
+    '/genera.js': ('genera.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -83,7 +84,8 @@ class Peticio(BaseHTTPRequestHandler):
                 return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
-        if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/copia', '/exporta'):
+        if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
+                        '/copia', '/exporta', '/exporta-horari'):
             return self._json({'error': 'No existeix.'}, 404)
 
         cami = horaris.cami(self.server.carpeta, parametres.get('h'))
@@ -94,6 +96,14 @@ class Peticio(BaseHTTPRequestHandler):
                 return self._json(dades.tot(db))
             if ruta == '/api/carrega':
                 return self._json(carrega.tot(db))
+            bloc, vista, codi = (parametres.get(k, '') for k in ('bloc', 'vista', 'codi'))
+            if ruta == '/api/genera':
+                return self._json(genera.estat(db, bloc))
+            if ruta == '/api/graella':
+                return self._json(genera.graella(db, bloc, vista, codi))
+            if ruta == '/exporta-horari':
+                nom = f'{horaris.nom_descarrega(cami)}_horari_{vista if vista in genera.VISTES else ""}.xlsx'
+                return self._descarrega(exporta.horari(db, bloc, vista, codi), nom, EXCEL)
             if ruta == '/copia':
                 return self._descarrega(db.serialize(), f'{horaris.nom_descarrega(cami)}.db',
                                         'application/octet-stream')
@@ -146,6 +156,9 @@ class Peticio(BaseHTTPRequestHandler):
             copies.fes(cami, 'importar')
             return carrega.importa(db, cos)
         x = json.loads(cos or b'{}')
+        if ruta == '/api/genera':
+            copies.fes(cami, 'generar')
+            return genera.genera(db, x.get('bloc'), bool(x.get('sense_forats', True)))
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),

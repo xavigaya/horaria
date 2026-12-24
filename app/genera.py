@@ -1,0 +1,345 @@
+"""Genera l'horari d'un bloc amb el FET i en fa les graelles per grup, docent i aula.
+
+El FET (AGPL) és un programa lliure que s'executa a part; aquí no hi ha codi seu. No rep cap codi del centre:
+docents, aules, grups i matèries hi van amb noms neutres.
+"""
+import datetime
+import hashlib
+import itertools
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from . import carrega
+from .dades import Error
+
+DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
+SEGONS = 120  # temps màxim per trobar una solució
+PES_DIES_DIFERENTS = 95  # les sessions d'una matèria en dies diferents: gairebé sempre
+VISTES = ('grup', 'docent', 'aula')
+
+
+def troba_fet():
+    return os.environ.get('FET_CL') or shutil.which('fet-cl')
+
+
+# --- Què s'ha de col·locar -------------------------------------------------------------------
+
+def _durades(a):
+    """Les durades de les sessions d'una assignació, de la més llarga a la més curta."""
+    parts = [int(p) for p in a['repartiment'].split('+')] if a['repartiment'] else [1] * a['hores']
+    return sorted(parts, reverse=True)
+
+
+def _activitats(files):
+    """Ajunta les files que van alhora. Cada activitat és (unitat, durada, files que hi participen)."""
+    unitats = {}
+    for a in files:
+        unitats.setdefault(a['alhora'].casefold() or a['id'], []).append(a)
+    activitats = []
+    for unitat, grup in enumerate(unitats.values()):
+        parts = [_durades(a) for a in grup]
+        for i in range(max(map(len, parts))):
+            hi_son = [(a, p[i]) for a, p in zip(grup, parts) if i < len(p)]
+            if len({d for _, d in hi_son}) > 1:
+                raise Error(f'Les files amb «Alhora» {grup[0]["alhora"]} no es poden fer coincidir: '
+                            'posa-hi el mateix repartiment.')
+            activitats.append((unitat, hi_son[0][1], [a for a, _ in hi_son]))
+    return activitats
+
+
+def _comprova_alhora(activitats):
+    """Les files que van alhora es col·loquen juntes: aquí es mira que ningú no hagi de ser a dos llocs.
+
+    Retorna els avisos de coses que poden ser correctes però convé mirar.
+    """
+    avisos = set()
+    for _, _, hi_son in activitats:
+        if len(hi_son) < 2:
+            continue
+        nom = hi_son[0]['alhora']
+        aules, materies = {}, {}
+        for a in hi_son:
+            for p in carrega._separa(a['profs']):
+                materies.setdefault(p, set()).add(a['materia'])
+                if a['aula']:
+                    aules.setdefault(p, set()).add(a['aula'])
+        for p, on in sorted(aules.items()):
+            if len(on) > 1:
+                raise Error(f'Alhora «{nom}»: el docent {p} hauria de ser a la vegada a les aules '
+                            f'{" i ".join(sorted(on))}.')
+        for a, b in itertools.combinations(hi_son, 2):
+            docents = set(carrega._separa(a['profs'])) & set(carrega._separa(b['profs']))
+            if a['aula'] and a['aula'] == b['aula'] and a['materia'] != b['materia'] and not docents:
+                raise Error(f'Alhora «{nom}»: {a["materia"]} i {b["materia"]} no es poden fer a la vegada a l\'aula '
+                            f'{a["aula"]} amb docents diferents.')
+        avisos |= {f'Alhora «{nom}»: el docent {p} hi fa {" i ".join(sorted(m))} a la vegada. Comprova-ho.'
+                   for p, m in materies.items() if len(m) > 1}
+    return sorted(avisos)
+
+
+def problema(db, bloc):
+    """Tot el que cal per generar un bloc, comprovat."""
+    franges = carrega.franges(db)
+    grups = {g['codi']: g for g in carrega.quadre(db)['grups'] if g['bloc'] == bloc}
+    files = [a for a in carrega.assignacions(db) if a['grup'] in grups]
+    if not files:
+        raise Error('Aquest bloc no té cap assignació. Afegeix-ne al pas «Càrrega».')
+    for a in files:
+        # Sense aula pròpia, la del grup; les que van alhora no, perquè el grup es reparteix.
+        a['aula'] = a['aula'] or ('' if a['alhora'] else grups[a['grup']]['aula'])
+
+    classes = [i for i, f in enumerate(franges) if f['tipus'] == 'classe']
+    torns = {
+        'mati': [i for i in classes if franges[i]['inici'] < carrega.INICI_TARDA],
+        'tarda': [i for i in classes if franges[i]['inici'] >= carrega.INICI_TARDA],
+        'tot': classes,
+    }
+    hores_grup = {codi: torns[g['torn']] for codi, g in grups.items()}
+    activitats = _activitats(files)
+
+    ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
+    for _, durada, hi_son in activitats:
+        for tipus, codis in (('El grup', {a['grup'] for a in hi_son}),
+                             ('El docent', {p for a in hi_son for p in carrega._separa(a['profs'])}),
+                             ('L\'aula', {a['aula'] for a in hi_son if a['aula']})):
+            for codi in codis:
+                ocupades[tipus, codi] = ocupades.get((tipus, codi), 0) + durada
+        for a in hi_son:
+            lliures = hores_grup[a['grup']]
+            if not any(all(i + k in lliures for k in range(durada)) for i in lliures):
+                raise Error(f'El grup {a["grup"]} no té {durada} hores seguides, sense esbarjo, '
+                            f'per a la matèria {a["materia"]}.')
+    for (tipus, codi), hores in sorted(ocupades.items()):
+        caben = carrega.DIES * len(hores_grup[codi] if tipus == 'El grup' else classes)
+        if hores > caben:
+            raise Error(f'{tipus} {codi} necessita {hores} hores i només n\'hi caben {caben}.')
+
+    avisos = _comprova_alhora(activitats)
+    return {'franges': franges, 'torns': hores_grup, 'activitats': activitats, 'avisos': avisos}
+
+
+def _empremta(p):
+    """Canvia si canvia res del que s'ha fet servir per generar."""
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
+
+
+def _ocupat_per_altres_blocs(db, bloc, franges):
+    """Les hores que docents i aules ja tenen als horaris generats dels altres blocs."""
+    index = {f['num']: i for i, f in enumerate(franges)}
+    ocupat = {}
+    for dia, franja, profs, aula in db.execute('select dia, franja, profs, aula from sessio where bloc<>?', (bloc,)):
+        if franja in index:
+            for recurs in [('P', p) for p in carrega._separa(profs)] + ([('A', aula)] if aula else []):
+                ocupat.setdefault(recurs, set()).add((dia, index[franja]))
+    return ocupat
+
+
+# --- El fitxer del FET -----------------------------------------------------------------------
+
+def _node(pare, nom, text=None):
+    node = ET.SubElement(pare, nom)
+    if text is not None:
+        node.text = str(text)
+    return node
+
+
+def _omple(pare, camps):
+    """`camps` és una llista de (nom, valor); un valor que és una llista fa un node amb fills."""
+    for nom, valor in camps:
+        if isinstance(valor, list):
+            _omple(_node(pare, nom), valor)
+        else:
+            _node(pare, nom, valor)
+
+
+def _restriccio(llista, tipus, camps=(), pes=100):
+    _omple(_node(llista, tipus), [('Weight_Percentage', pes), *camps, ('Active', 'true'), ('Comments', None)])
+
+
+def _hores(etiqueta, caselles):
+    return [(etiqueta, [('Day', DIES[d]), ('Hour', f'H{h}')]) for d, h in sorted(caselles)]
+
+
+def escriu(p, ocupat, sense_forats, cami):
+    arrel = ET.Element('fet', version='7.0.8')
+    _omple(arrel, [('Mode', 'Official'), ('Institution_Name', 'Centre'), ('Comments', None)])
+    _omple(arrel, [('Days_List', [('Number_of_Days', len(DIES))] + [('Day', [('Name', d)]) for d in DIES])])
+    n = len(p['franges'])
+    _omple(arrel, [('Hours_List', [('Number_of_Hours', n)] + [('Hour', [('Name', f'H{i}')]) for i in range(n)])])
+
+    noms = {}
+    nom = lambda tipus, codi: noms.setdefault((tipus, codi), f'{tipus}{len(noms)}')
+    # Les aules van com si fossin docents: així cap no pot tenir dues classes a la mateixa hora.
+    activitats = [(unitat, durada,
+                   sorted({nom('P', x) for a in hi_son for x in carrega._separa(a['profs'])}
+                          | {nom('A', a['aula']) for a in hi_son if a['aula']}),
+                   sorted({nom('G', a['grup']) for a in hi_son}))
+                  for unitat, durada, hi_son in p['activitats']]
+
+    _omple(arrel, [
+        ('Subjects_List', [('Subject', [('Name', f'M{u}')]) for u in sorted({u for u, *_ in activitats})]),
+        ('Activity_Tags_List', None),
+        ('Teachers_List', [('Teacher', [('Name', x)]) for (tipus, _), x in noms.items() if tipus != 'G']),
+        ('Students_List', [('Year', [('Name', x), ('Number_of_Students', 0)])
+                           for (tipus, _), x in noms.items() if tipus == 'G']),
+        ('Activities_List', [('Activity', [
+            *[('Teacher', x) for x in profs], ('Subject', f'M{unitat}'), *[('Students', g) for g in grups],
+            ('Duration', durada), ('Total_Duration', durada), ('Id', ident), ('Activity_Group_Id', 0),
+            ('Active', 'true')]) for ident, (unitat, durada, profs, grups) in enumerate(activitats, 1)]),
+        ('Buildings_List', None),
+        ('Rooms_List', None),
+    ])
+
+    temps = _node(arrel, 'Time_Constraints_List')
+    _restriccio(temps, 'ConstraintBasicCompulsoryTime')
+    esbarjos = [(d, i) for i, f in enumerate(p['franges']) if f['tipus'] != 'classe' for d in range(len(DIES))]
+    if esbarjos:
+        _restriccio(temps, 'ConstraintBreakTimes',
+                    [('Number_of_Break_Times', len(esbarjos)), *_hores('Break_Time', esbarjos)])
+    for codi, lliures in p['torns'].items():
+        fora = [(d, i) for i, f in enumerate(p['franges']) if f['tipus'] == 'classe' and i not in lliures
+                for d in range(len(DIES))]
+        if ('G', codi) in noms and fora:
+            _restriccio(temps, 'ConstraintStudentsSetNotAvailableTimes', [
+                ('Students', noms['G', codi]), ('Number_of_Not_Available_Times', len(fora)),
+                *_hores('Not_Available_Time', fora)])
+    for recurs, caselles in sorted(ocupat.items()):
+        if recurs in noms:
+            _restriccio(temps, 'ConstraintTeacherNotAvailableTimes', [
+                ('Teacher', noms[recurs]), ('Number_of_Not_Available_Times', len(caselles)),
+                *_hores('Not_Available_Time', caselles)])
+    for unitat in sorted({u for u, *_ in activitats}):
+        ids = [i for i, a in enumerate(activitats, 1) if a[0] == unitat]
+        if 1 < len(ids) <= len(DIES):
+            _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
+                ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(ids)),
+                *[('Activity_Id', i) for i in ids], ('MinDays', 1)], PES_DIES_DIFERENTS)
+    if sense_forats:
+        _restriccio(temps, 'ConstraintStudentsMaxGapsPerWeek', [('Max_Gaps', 0)])
+        _restriccio(temps, 'ConstraintStudentsEarlyMaxBeginningsAtSecondHour', [('Max_Beginnings_At_Second_Hour', 0)])
+
+    espai = _node(arrel, 'Space_Constraints_List')
+    _restriccio(espai, 'ConstraintBasicCompulsorySpace')
+    ET.ElementTree(arrel).write(cami, encoding='utf-8', xml_declaration=True)
+
+
+def executa(fet, entrada, sortida, segons):
+    """Retorna {activitat: (dia, hora)}, o None si no hi ha solució dins del temps."""
+    ordre = [fet, f'--inputfile={entrada}', f'--outputdir={sortida}', f'--timelimitseconds={segons}',
+             '--htmllevel=0'] + [f'--writetimetables{x}=false' for x in (
+                 'statistics', 'xml', 'activities', 'dayshorizontal', 'daysvertical', 'timehorizontal',
+                 'timevertical', 'subgroups', 'groups', 'years', 'teachers', 'teachersfreeperiods', 'rooms',
+                 'subjects', 'activitytags')]
+    try:
+        subprocess.run(ordre, capture_output=True, timeout=segons + 30,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except subprocess.TimeoutExpired:
+        return None
+    for fitxer in Path(sortida).rglob('*_data_and_timetable.fet'):
+        if 'highest' in fitxer.parent.name:
+            continue
+        return {int(x.findtext('Activity_Id')): (DIES.index(x.findtext('Preferred_Day')),
+                                                 int(x.findtext('Preferred_Hour')[1:]))
+                for x in ET.parse(fitxer).getroot().iter('ConstraintActivityPreferredStartingTime')}
+    return None
+
+
+def genera(db, bloc, sense_forats=True, segons=SEGONS):
+    """Genera l'horari d'un bloc i el desa, substituint el que hi hagués d'aquest bloc."""
+    fet = troba_fet()
+    if not fet:
+        raise Error('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).')
+    p = problema(db, bloc)
+    ocupat = _ocupat_per_altres_blocs(db, bloc, p['franges'])
+    inici = datetime.datetime.now()
+    with tempfile.TemporaryDirectory(prefix='horaria_') as temporal:
+        entrada = Path(temporal) / 'bloc.fet'
+        escriu(p, ocupat, sense_forats, entrada)
+        llocs = executa(fet, entrada, Path(temporal) / 'sortida', segons)
+    if not llocs or len(llocs) != len(p['activitats']):
+        raise Error(f'No s\'ha trobat cap horari que ho compleixi tot (màxim {segons} segons). Revisa les hores '
+                    'del professorat i les aules' + (', o desmarca «sense hores lliures».' if sense_forats else '.'))
+
+    sessions = [(bloc, dia, p['franges'][hora + k]['num'], a['grup'], a['materia'], a['profs'], a['aula'])
+                for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
+                for dia, hora in [llocs[ident]] for k in range(durada) for a in hi_son]
+    with db:
+        db.execute('delete from sessio where bloc=?', (bloc,))
+        db.executemany('insert into sessio values(?,?,?,?,?,?,?)', sessions)
+        db.execute('insert or replace into generat values(?,?,?,?)',
+                   (bloc, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(p)))
+    return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds())}
+
+
+# --- Ensenyar l'horari -----------------------------------------------------------------------
+
+def _sessions(db):
+    camps = ('bloc', 'dia', 'franja', 'grup', 'materia', 'profs', 'aula')
+    return [dict(zip(camps, f)) for f in db.execute(f'select {",".join(camps)} from sessio')]
+
+
+def _codis_de(sessio, vista):
+    if vista == 'docent':
+        return carrega._separa(sessio['profs'])
+    codi = sessio['grup' if vista == 'grup' else 'aula']
+    return [codi] if codi else []
+
+
+def codis(db, bloc):
+    """Els grups, docents i aules que surten a l'horari del bloc."""
+    del_bloc = [s for s in _sessions(db) if s['bloc'] == bloc]
+    return {v: sorted({c for s in del_bloc for c in _codis_de(s, v)}) for v in VISTES}
+
+
+def estat(db, bloc):
+    """Què es pot veure del bloc triat."""
+    fila = db.execute('select quan, sense_forats, empremta from generat where bloc=?', (bloc,)).fetchone()
+    try:
+        p = problema(db, bloc)
+        avisos, empremta = p['avisos'], _empremta(p)
+    except Error as e:
+        avisos, empremta = [str(e)], None  # el que ara impediria generar
+    generat = None
+    if fila:
+        generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
+    return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos}
+
+
+def graella(db, bloc, vista, codi):
+    """La setmana d'un grup, docent o aula: per a cada franja i dia, les classes com a parelles de línies.
+
+    Del docent i de l'aula surten les classes de tots els blocs; del grup, les del seu.
+    """
+    if vista not in VISTES:
+        raise Error('Aquesta vista no existeix.')
+    triades = {}
+    for s in _sessions(db):
+        if codi in _codis_de(s, vista) and (vista != 'grup' or s['bloc'] == bloc):
+            # Els grups que van junts amb el mateix docent i aula es mostren en una sola entrada.
+            clau = (s['materia'], s['profs'], s['aula'])
+            triades.setdefault((s['franja'], s['dia']), {}).setdefault(clau, set()).add(s['grup'])
+
+    def linies(clau, grups):
+        materia, profs, aula = clau
+        que = f'{", ".join(sorted(grups))} · {materia}'
+        primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
+        return [primera, ' · '.join(x for x in segona if x)]
+
+    return {'files': [{'franja': f, 'caselles': [
+        [linies(c, g) for c, g in sorted(triades.get((f['num'], d), {}).items())] for d in range(len(DIES))]}
+        for f in carrega.franges(db)]}
+
+
+def llista_de_sessions(db):
+    """Totes les sessions generades, per a la descàrrega completa."""
+    franges = {f['num']: (i, f) for i, f in enumerate(carrega.franges(db))}
+    sessions = sorted((s for s in _sessions(db) if s['franja'] in franges),
+                      key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup']))
+    return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula'],
+            [[s['bloc'], DIES[s['dia']], franges[s['franja']][1]['inici'], franges[s['franja']][1]['final'],
+              s['grup'], s['materia'], s['profs'], s['aula']] for s in sessions])

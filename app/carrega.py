@@ -17,6 +17,7 @@ COLUMNES = {
     'hores': ('hores',),
     'repartiment': ('repartiment', 'sessions'),
     'alhora': ('alhora',),
+    'aula': ('aula', 'codi aula'),
 }
 # Columnes de la plantilla: títol, exemple i explicació.
 PLANTILLA = [
@@ -27,6 +28,7 @@ PLANTILLA = [
     ('Repartiment', '2+1', 'Com es reparteixen les hores. Buit: totes d\'una hora.'),
     ('Alhora', 'OPT1', 'Les files amb la mateixa etiqueta van a la mateixa hora (optatives, desdoblaments). '
                        'Normalment es deixa buit.'),
+    ('Aula', 'A01', 'El codi de l\'aula. Buit: la del grup, si la fila no va «Alhora».'),
 ]
 TITOLS = [titol for titol, _, _ in PLANTILLA]
 INSTRUCCIONS = [
@@ -85,7 +87,7 @@ def esborra_franja(db, num):
 # --- Assignacions -----------------------------------------------------------------------------
 
 def assignacions(db):
-    camps = ('id', 'grup', 'materia', 'profs', 'hores', 'repartiment', 'alhora')
+    camps = ('id', 'grup', 'materia', 'profs', 'hores', 'repartiment', 'alhora', 'aula')
     files = db.execute(f'select {", ".join(camps)} from carrega order by grup, materia, profs')
     return [dict(zip(camps, f)) for f in files]
 
@@ -93,7 +95,7 @@ def assignacions(db):
 def _codis(db):
     """Per a cada llista, el codi escrit de qualsevol manera → el codi desat."""
     return {taula: {c.casefold(): c for c, in db.execute(f'select codi from {taula}')}
-            for taula in ('grups', 'materies', 'professorat')}
+            for taula in ('grups', 'materies', 'professorat', 'aules')}
 
 
 def _revisa(x, codis):
@@ -120,13 +122,15 @@ def _revisa(x, codis):
         parts = [int(p) for p in repartiment.split('+')]
         if 0 in parts or sum(parts) != hores:
             raise Error(f'El repartiment {repartiment} no suma {hores} hores.')
+    aula = _text(x.get('aula'))
     return {'grup': grup, 'materia': materia, 'profs': ', '.join(profs), 'hores': hores,
-            'repartiment': repartiment, 'alhora': _text(x.get('alhora'))}
+            'repartiment': repartiment, 'alhora': _text(x.get('alhora')),
+            'aula': codi('aules', aula, 'l\'aula') if aula else ''}
 
 
 def _insereix(db, a):
-    db.execute('insert into carrega(grup, materia, profs, hores, repartiment, alhora) '
-               'values(:grup, :materia, :profs, :hores, :repartiment, :alhora)', a)
+    db.execute('insert into carrega(grup, materia, profs, hores, repartiment, alhora, aula) '
+               'values(:grup, :materia, :profs, :hores, :repartiment, :alhora, :aula)', a)
 
 
 def desa(db, x):
@@ -140,7 +144,7 @@ def desa(db, x):
         if not ident:
             _insereix(db, a)
         elif not db.execute('update carrega set grup=:grup, materia=:materia, profs=:profs, hores=:hores, '
-                            'repartiment=:repartiment, alhora=:alhora where id=:id', {**a, 'id': ident}).rowcount:
+                            'repartiment=:repartiment, alhora=:alhora, aula=:aula where id=:id', {**a, 'id': ident}).rowcount:
             raise Error('Aquesta assignació ja no existeix.')
 
 
@@ -226,7 +230,11 @@ def desa_previsio(db, x):
             hores = _enter(x.get('hores'), 'Hores', 1, 60) if _text(x.get('hores')) else None
             if x.get('torn') not in TORNS:
                 raise Error('Tria el torn.')
-            db.execute('insert or replace into grup_config values(?,?,?)', (codi, hores, x['torn']))
+            aula = _text(x.get('aula'))
+            if aula and not db.execute('select 1 from aules where codi=?', (aula,)).fetchone():
+                raise Error(f'No existeix l\'aula «{aula}».')
+            db.execute('insert or replace into grup_config(codi, hores, torn, aula) values(?,?,?,?)',
+                       (codi, hores, x['torn'], aula))
 
 
 def quadre(db):
@@ -243,11 +251,11 @@ def quadre(db):
                 'assignades': _suma([a for a in totes if codi in _separa(a['profs'])])}
                for codi, departament in db.execute('select codi, departament from professorat order by codi')]
 
-    config = {codi: (hores, torn) for codi, hores, torn in db.execute('select codi, hores, torn from grup_config')}
+    config = {f[0]: f[1:] for f in db.execute('select codi, hores, torn, aula from grup_config')}
     grups = []
     for codi, nom, bloc in db.execute('select codi, nom, bloc from grups order by codi'):
-        hores, torn = config.get(codi, (None, 'mati' if bloc == BLOC_INICIAL else 'tot'))
-        grups.append({'codi': codi, 'nom': nom, 'bloc': bloc, 'torn': torn, 'previstes': hores,
+        hores, torn, aula = config.get(codi, (None, 'mati' if bloc == BLOC_INICIAL else 'tot', ''))
+        grups.append({'codi': codi, 'nom': nom, 'bloc': bloc, 'torn': torn, 'aula': aula, 'previstes': hores,
                       'disponibles': disponibles[torn],
                       'assignades': _suma([a for a in totes if a['grup'] == codi])})
 

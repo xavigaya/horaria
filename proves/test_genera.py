@@ -1,0 +1,164 @@
+"""Proves de la generació d'horaris amb el FET, amb una escola inventada."""
+import io
+import sqlite3
+import unittest
+
+import openpyxl
+
+from test_dades import Base
+
+from app import carrega, dades, exporta, genera
+
+BLOC = 'ESO i Batxillerat'
+CICLES = 'CF Inventats'
+
+
+class Escola(Base):
+    """Dos grups de matí que comparteixen optatives, i un grup de tarda en un altre bloc."""
+
+    def setUp(self):
+        super().setUp()
+        dades.afegeix_bloc(self.db, CICLES)
+        with self.db:
+            for codi, bloc in (('1A', BLOC), ('1B', BLOC), ('CF1', CICLES)):
+                dades.desa(self.db, 'grups', {'codi': codi, 'bloc': bloc}, 'nova')
+            for codi in ('MAT', 'LLE', 'FRA', 'ALE', 'TAL'):
+                dades.desa(self.db, 'materies', {'codi': codi, 'bloc': BLOC}, 'nova')
+            for codi in ('P1', 'P2', 'P3'):
+                dades.desa(self.db, 'professorat', {'codi': codi}, 'nova')
+            for codi in ('A1', 'A2', 'A3'):
+                dades.desa(self.db, 'aules', {'codi': codi}, 'nova')
+        for codi, torn, aula in (('1A', 'mati', 'A1'), ('1B', 'mati', 'A2'), ('CF1', 'tarda', 'A1')):
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': codi, 'torn': torn, 'aula': aula})
+        for grup, materia, profs, hores, repartiment, alhora, aula in (
+                ('1A', 'MAT', 'P1', 4, '2+1+1', '', ''), ('1B', 'MAT', 'P1', 4, '2+1+1', '', ''),
+                ('1A', 'LLE', 'P2', 3, '', '', ''), ('1B', 'LLE', 'P2', 3, '', '', ''),
+                ('1A', 'FRA', 'P2', 2, '', 'OPT', 'A1'), ('1B', 'FRA', 'P2', 2, '', 'OPT', 'A1'),
+                ('1A', 'ALE', 'P3', 2, '', 'OPT', 'A3'), ('CF1', 'TAL', 'P1', 12, '3+3+3+3', '', '')):
+            carrega.desa(self.db, {'grup': grup, 'materia': materia, 'profs': profs, 'hores': str(hores),
+                                   'repartiment': repartiment, 'alhora': alhora, 'aula': aula})
+
+    def sessions(self):
+        return genera._sessions(self.db)
+
+
+@unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+class ProvesGenera(Escola):
+    def genera_tot(self):
+        genera.genera(self.db, BLOC)
+        genera.genera(self.db, CICLES)
+        return self.sessions()
+
+    def test_cap_xoc_i_totes_les_hores(self):
+        sessions = self.genera_tot()
+        hores = lambda g: len({(s['dia'], s['franja']) for s in sessions if s['grup'] == g})
+        self.assertEqual([hores(g) for g in ('1A', '1B', 'CF1')], [9, 9, 12])
+        for camp, codis in (('profs', ('P1', 'P2', 'P3')), ('aula', ('A1', 'A2', 'A3'))):
+            for codi in codis:
+                # A cada hora, un docent o una aula només pot fer una matèria.
+                fa = {}
+                for s in sessions:
+                    if s[camp] == codi:
+                        fa.setdefault((s['dia'], s['franja']), set()).add(s['materia'])
+                self.assertTrue(all(len(m) == 1 for m in fa.values()), codi)
+        for g in ('1A', '1B'):
+            llocs = [(s['dia'], s['franja']) for s in sessions if s['grup'] == g and s['materia'] != 'ALE']
+            self.assertEqual(len(llocs), len(set(llocs)))
+
+    def test_alhora_torns_i_sense_hores_lliures(self):
+        sessions = self.genera_tot()
+        quan = lambda grup, materia: {(s['dia'], s['franja']) for s in sessions
+                                      if s['grup'] == grup and s['materia'] == materia}
+        self.assertEqual(quan('1A', 'FRA'), quan('1A', 'ALE'))
+        self.assertEqual(quan('1A', 'FRA'), quan('1B', 'FRA'))
+        self.assertLessEqual({f for _, f in quan('CF1', 'TAL')}, {7, 8, 9, 10, 11, 12})
+        torns = {'1A': [1, 2, 3, 4, 5, 6], '1B': [1, 2, 3, 4, 5, 6], 'CF1': [7, 8, 9, 10, 11, 12]}
+        for grup, torn in torns.items():
+            for dia in range(5):
+                ocupades = {torn.index(s['franja']) for s in sessions if s['grup'] == grup and s['dia'] == dia}
+                self.assertEqual(sorted(ocupades), list(range(len(ocupades))), f'{grup}, dia {dia}')
+
+    def test_les_sessions_seguides_no_salten_l_esbarjo_i_van_en_dies_diferents(self):
+        genera.genera(self.db, CICLES)
+        per_dia = {}
+        for s in self.sessions():
+            per_dia.setdefault(s['dia'], []).append(s['franja'])
+        self.assertEqual(len(per_dia), 4)
+        # De tarda hi ha tres franges abans de l'últim esbarjo i tres després.
+        self.assertTrue(all(sorted(h) in ([7, 8, 9], [10, 11, 12]) for h in per_dia.values()), per_dia)
+
+    def test_les_graelles_i_les_descarregues(self):
+        genera.genera(self.db, BLOC)
+        self.assertEqual(genera.codis(self.db, BLOC),
+                         {'grup': ['1A', '1B'], 'docent': ['P1', 'P2', 'P3'], 'aula': ['A1', 'A2', 'A3']})
+        entrades = [e for f in genera.graella(self.db, BLOC, 'docent', 'P2')['files']
+                    for casella in f['caselles'] for e in casella]
+        self.assertEqual(len(entrades), 8)
+        self.assertIn(['1A, 1B · FRA', 'A1'], entrades)
+        llibre = openpyxl.load_workbook(io.BytesIO(exporta.horari(self.db, BLOC, 'grup')))
+        self.assertEqual(llibre.sheetnames, ['1A', '1B'])
+        self.assertEqual(llibre['1A'].max_row, 1 + len(carrega.franges(self.db)))
+        tot = openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, 'tot')))
+        self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()))
+
+    def test_avisa_si_les_dades_canvien(self):
+        self.assertIsNone(genera.estat(self.db, BLOC)['generat'])
+        genera.genera(self.db, BLOC)
+        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': 'P3', 'hores': '1'})
+        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+
+
+class ProvesComprovacions(Escola):
+    def falla(self, text):
+        with self.assertRaisesRegex(dades.Error, text):
+            genera.problema(self.db, BLOC)
+
+    def test_massa_hores(self):
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': '', 'hores': '30'})
+        self.falla('El grup 1A necessita 39 hores')
+
+    def test_alhora_amb_repartiments_diferents(self):
+        carrega.desa(self.db, {'grup': '1B', 'materia': 'ALE', 'profs': '', 'hores': '2', 'repartiment': '2',
+                               'alhora': 'OPT'})
+        self.falla('OPT')
+
+    def test_alhora_ningu_a_dos_llocs(self):
+        fila = {'grup': '1B', 'materia': 'ALE', 'hores': '2', 'alhora': 'OPT'}
+        for profs, aula, text in (('P2', 'A2', 'P2 hauria de ser a la vegada'), ('P1', 'A3', None),
+                                  ('', 'A1', 'docents diferents')):
+            db_fila = {**fila, 'profs': profs, 'aula': aula}
+            carrega.desa(self.db, db_fila)
+            if text:
+                self.falla(text)
+            else:
+                genera.problema(self.db, BLOC)
+            with self.db:
+                self.db.execute("delete from carrega where grup='1B' and materia='ALE'")
+        carrega.desa(self.db, {**fila, 'profs': 'P2', 'aula': 'A1'})
+        self.assertIn('P2 hi fa ALE i FRA', genera.problema(self.db, BLOC)['avisos'][0])
+
+    def test_sessio_massa_llarga_per_cabre_entre_esbarjos(self):
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': '', 'hores': '3', 'repartiment': '3'})
+        self.falla('3 hores seguides')
+
+    def test_una_aula_usada_no_es_pot_esborrar(self):
+        for codi in ('A1', 'A3'):
+            with self.assertRaises(dades.Error):
+                dades.esborra(self.db, 'aules', codi)
+
+    def test_un_fitxer_anterior_guanya_la_columna_aula(self):
+        cami = self.cami.parent / 'antic.db'
+        antic = sqlite3.connect(cami)
+        antic.execute('create table carrega(id integer primary key, grup text, materia text, profs text, '
+                      'hores integer, repartiment text, alhora text)')
+        antic.execute("insert into carrega values(1, '1A', 'MAT', '', 3, '', '')")
+        antic.commit()
+        antic.close()
+        db = dades.obre(cami)
+        self.assertEqual(carrega.assignacions(db)[0]['aula'], '')
+        db.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

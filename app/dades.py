@@ -18,7 +18,12 @@ TAULES_CARREGA = (
     'repartiment text, alhora text)',
     'prof_hores(codi text primary key, hores integer)',
     'grup_config(codi text primary key, hores integer, torn text)',
+    # L'horari generat: una fila per cada hora de classe de cada assignació.
+    'sessio(bloc text, dia integer, franja integer, grup text, materia text, profs text, aula text)',
+    'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
 )
+# Columnes afegides després de la primera versió: s'afegeixen als fitxers que ja existien.
+COLUMNES_NOVES = (('carrega', 'aula'), ('grup_config', 'aula'))
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.
 FRANGES_INICIALS = (
@@ -49,6 +54,9 @@ def obre(cami):
         db.execute('create table if not exists info(clau text primary key, valor text)')  # institut i curs
         for definicio in TAULES_CARREGA:
             db.execute(f'create table if not exists {definicio}')
+        for taula, columna in COLUMNES_NOVES:
+            if columna not in [c[1] for c in db.execute(f'pragma table_info({taula})')]:
+                db.execute(f"alter table {taula} add column {columna} text not null default ''")
         # Les franges s'omplen només en crear la taula: si després se n'esborren, no tornen.
         if not db.execute("select 1 from sqlite_master where name='franja'").fetchone():
             db.execute('create table franja(num integer primary key, inici text, final text, tipus text)')
@@ -80,6 +88,8 @@ def esborra_bloc(db, nom):
             raise Error(f'El bloc «{nom}» té grups o matèries. Esborra\'ls abans.')
     with db:
         db.execute('delete from bloc where nom=?', (nom,))
+        db.execute('delete from sessio where bloc=?', (nom,))
+        db.execute('delete from generat where bloc=?', (nom,))
 
 
 def desa(db, taula, fila, mode='fusiona'):
@@ -115,12 +125,15 @@ def _te_carrega(db, taula, codi):
         return db.execute('select 1 from carrega where materia=?', (codi,)).fetchone()
     if taula == 'professorat':
         return any(codi in profs.split(', ') for profs, in db.execute('select profs from carrega'))
+    if taula == 'aules':
+        return db.execute('select 1 from carrega where aula=? union all select 1 from grup_config where aula=?',
+                          (codi, codi)).fetchone()
     return False
 
 
 def esborra(db, taula, codi):
     if _te_carrega(db, taula, codi):
-        raise Error(f'«{codi}» té càrrega assignada. Esborra abans aquestes assignacions.')
+        raise Error(f'«{codi}» es fa servir a la càrrega. Treu-ho abans d\'allà.')
     with db:
         db.execute(f'delete from {taula} where codi=?', (codi,))
         if taula == 'professorat':

@@ -16,7 +16,7 @@
       <button class="pas" data-vista="dades"><span class="num">1</span>Dades</button>
       <button class="pas" data-vista="carrega"><span class="num">2</span>Càrrega</button>
       <button class="pas" disabled><span class="num">3</span>Desiderates<small>aviat</small></button>
-      <button class="pas" disabled><span class="num">4</span>Genera<small>aviat</small></button>
+      <button class="pas" data-vista="genera"><span class="num">4</span>Genera</button>
       <button class="pas" disabled><span class="num">5</span>Retoca<small>aviat</small></button>
       <button class="pas" disabled><span class="num">6</span>Exporta<small>aviat</small></button>
     </nav>
@@ -126,6 +126,43 @@
       </div>
     </section>
 
+    <section id="vista-genera" hidden>
+      <header>
+        <div>
+          <h1>Genera</h1>
+          <p>El programa col·loca les classes del bloc triat.</p>
+        </div>
+      </header>
+
+      <div class="targeta">
+        <div class="eines">
+          <button id="genera" class="principal">Genera l'horari</button>
+          <label class="marca-opcio"><input type="checkbox" id="sense-forats" checked> Els grups sense hores lliures entremig</label>
+        </div>
+        <p class="nota" id="estat-genera" role="status"></p>
+        <ul id="avisos-genera" class="avisos"></ul>
+        <p class="error" id="error-genera" role="alert"></p>
+        <p class="nota">Es respecten els torns, els esbarjos, el repartiment i les files «Alhora», i cap docent, grup ni aula
+          té dues classes a la vegada. Les regles del centre i les desiderates encara no hi són.</p>
+      </div>
+
+      <div id="resultat">
+        <nav id="vistes-horari" class="pestanyes" aria-label="Com es veu l'horari"></nav>
+        <div class="targeta">
+          <div class="eines">
+            <select id="codi-horari" aria-label="Tria què vols veure"></select>
+            <span class="espai"></span>
+            <button id="baixa-graella">Descarrega l'Excel</button>
+            <button id="baixa-graelles">Descarrega'ls tots</button>
+          </div>
+          <table class="graella">
+            <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
+            <tbody id="graella"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section id="vista-copies" hidden>
       <header>
         <div>
@@ -166,6 +203,7 @@
   <script src="/app.js"></script>
   <script src="/taules.js"></script>
   <script src="/carrega.js"></script>
+  <script src="/genera.js"></script>
   <script src="/horaris.js"></script>
 </body>
 </html>

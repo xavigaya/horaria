@@ -7,8 +7,8 @@ const PESTANYES_FEINA = {
 };
 // Columnes que es filtren triant d'una llista; a la resta s'hi escriu.
 const PER_TRIAR_FEINA = {
-  assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora'],
-  grups: ['Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+  assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula'],
+  grups: ['Torn', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
   docents: ['Departament', 'Assignades', 'Previstes', 'Estat'],
   franges: ['Tipus'],
 };
@@ -45,6 +45,9 @@ function assignacionsDelBloc() {
   return feina.assignacions.filter(a => grups.has(a.grup));
 }
 
+// La llista per triar una aula; `buit` explica què passa si no se'n tria cap.
+const opcionsAula = buit => [['', buit], ...dades.aules.map(a => [a.codi, [a.codi, a.nom].filter(Boolean).join(' · ')])];
+
 const nomMateria = codi => dades.materies.find(m => m.codi === codi)?.nom || '';
 
 // Cada taula: columnes, files (amb el text per cercar) i botons de cada fila.
@@ -53,15 +56,15 @@ function taulaFeina() {
     el('button', {textContent, onclick, className: `discret ${classe}`});
   if (pestanyaFeina === 'assignacions') {
     return {
-      columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora'],
+      columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula'],
       files: assignacionsDelBloc().map(a => {
         const materia = [a.materia, nomMateria(a.materia)].filter(Boolean).join(' · ');
         return {
           clau: a.id,
-          cerca: [a.grup, materia, a.profs, a.alhora].join(' '),
+          cerca: [a.grup, materia, a.profs, a.alhora, a.aula].join(' '),
           caselles: [a.grup, materia,
             a.profs || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
-            a.hores, a.repartiment, a.alhora],
+            a.hores, a.repartiment, a.alhora, a.aula],
           botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a), 'vermell')],
         };
       }),
@@ -70,11 +73,11 @@ function taulaFeina() {
   }
   if (pestanyaFeina === 'grups') {
     return {
-      columnes: ['Grup', 'Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+      columnes: ['Grup', 'Torn', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
       files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value).map(g => ({
         clau: g.codi,
         cerca: `${g.codi} ${g.nom}`,
-        caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], g.assignades, g.previstes ?? '', g.disponibles,
+        caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], g.aula, g.assignades, g.previstes ?? '', g.disponibles,
           estat(g.assignades, g.previstes, g.disponibles)],
         botons: [boto('Edita', () => editaGrup(g))],
       })),
@@ -161,6 +164,8 @@ function formulariAssignacio(titol, a = {}) {
         ajuda: 'Per exemple 2+1. Buit: totes d\'una hora.'},
       {nom: 'alhora', etiqueta: 'Alhora (opcional)', valor: a.alhora, suggeriments: etiquetes.map(e => [e, '']),
         ajuda: 'Les files amb la mateixa etiqueta van a la mateixa hora.'},
+      {nom: 'aula', etiqueta: 'Aula (opcional)', valor: a.aula, opcions: opcionsAula('La del grup'),
+        ajuda: 'Les files «Alhora» no agafen la del grup: tria-la aquí.'},
     ],
     fes: ({docent, codocents, ...valors}) => canviaFeina('/api/carrega/desa',
       {...valors, id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
@@ -188,6 +193,8 @@ function editaGrup(g) {
     camps: [
       {nom: 'torn', etiqueta: 'Torn', valor: g.torn, opcions: TORNS},
       {nom: 'hores', etiqueta: 'Hores setmanals previstes (opcional)', valor: g.previstes},
+      {nom: 'aula', etiqueta: 'Aula del grup (opcional)', valor: g.aula, opcions: opcionsAula('Cap'),
+        ajuda: 'On fa les classes si no se\'n diu una altra.'},
     ],
     fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'grup', codi: g.codi}, 'S\'ha desat.'),
   });

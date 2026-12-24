@@ -15,6 +15,7 @@ MOTIUS = {
     'importar': 'Abans d\'importar un fitxer',
     'canviar': 'Abans de modificar o esborrar',
     'recuperar': 'Abans de recuperar una còpia',
+    'generar': 'Abans de generar un horari',
 }
 _NOM = re.compile(r'^(\d{8}-\d{6}-\d{6})-(' + '|'.join(MOTIUS) + r')\.db$')
 _FORMAT = '%Y%m%d-%H%M%S-%f'

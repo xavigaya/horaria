@@ -7,7 +7,8 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 1: donada per bona.** Interfície, entrada de dades i còpies de seguretat.
 - **Fase 2: saltada.**
 - **Fase 3: donada per bona.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent.
-- **Millores abans de la fase 4: programades, pendent que les provis.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de totes les llistes en Excel, plantilles amb exemple i ordre i filtres per columna. Només s'han provat amb dades inventades.
+- **Millores abans de la fase 4: fetes.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de les llistes en Excel, plantilles amb exemple i ordre i filtres per columna.
+- **Fase 4: programada, pendent que la provis.** Es genera un bloc amb el FET i es veu per grup, docent i aula. Només s'ha provat amb dades inventades (20 grups de 30 hores: menys d'un segon).
 
 Queda per a més endavant: matèries que només es fan una part del curs i hores sense grup (guàrdies, reunions, càrrecs).
 
@@ -61,7 +62,9 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 
 ### Els blocs comparteixen professorat i aules
 
-**Proposta, per confirmar:** generar primer ESO i Batxillerat i després cada família de cicles. En generar un bloc, les hores ja ocupades del professorat i les aules compartides queden bloquejades.
+**Aplicat a la fase 4:** en generar un bloc, les hores que el professorat i les aules ja tenen als altres blocs generats queden bloquejades.
+
+**Per confirmar:** l'ordre proposat és primer ESO i Batxillerat i després cada família de cicles.
 
 Inconvenient: els últims blocs tenen menys marge. Si algun no hi cap, caldrà canviar l'ordre o generar junts els blocs afectats.
 

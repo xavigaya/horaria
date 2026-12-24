@@ -1,7 +1,10 @@
 """Descàrregues en Excel amb les dades de l'horari en curs, i la càrrega d'una descàrrega completa."""
-import openpyxl
+import re
 
-from . import carrega, dades, importa
+import openpyxl
+from openpyxl.styles import Alignment
+
+from . import carrega, dades, genera, importa
 from .dades import CAMPS, Error
 
 # Clau de cada llista → nom del full.
@@ -29,10 +32,10 @@ def _taules(db):
     taules = {t: ([c.capitalize() for c in camps], [[f[c] or '' for c in camps] for f in llistes[t]])
               for t, camps in CAMPS.items()}
     taules['assignacions'] = (carrega.TITOLS, [
-        [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora']]
+        [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula']]
         for a in feina['assignacions']])
-    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
-        [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], g['assignades'], g['previstes'],
+    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
+        [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], g['aula'], g['assignades'], g['previstes'],
          g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles'])]
         for g in feina['quadre']['grups']])
     taules['hores-docents'] = (['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'], [
@@ -66,6 +69,38 @@ def excel(db, llista, claus=None):
     llibre.remove(llibre.active)
     for clau in (FULLS if llista == 'tot' else [llista]):
         importa.escriu_full(llibre.create_sheet(FULLS[clau]), *taules[clau])
+    if llista == 'tot':
+        titols, sessions = genera.llista_de_sessions(db)
+        if sessions:
+            importa.escriu_full(llibre.create_sheet('Horari'), titols, sessions)
+    return importa.desa_llibre(llibre)
+
+
+def horari(db, bloc, vista, codi=''):
+    """Les graelles de l'horari: la d'un codi, o un full per a cadascun si no se'n diu cap."""
+    if vista not in genera.VISTES:
+        raise Error('Aquesta vista no existeix.')
+    triats = [codi] if codi else genera.codis(db, bloc)[vista]
+    if not triats:
+        raise Error('Encara no hi ha cap horari generat d\'aquest bloc.')
+    llibre = openpyxl.Workbook()
+    llibre.remove(llibre.active)
+    for un in triats:
+        full = llibre.create_sheet(re.sub(r'[\\/*?:\[\]]', '-', un)[:31])
+        files = []
+        for f in genera.graella(db, bloc, vista, un)['files']:
+            franja = f['franja']
+            hora = f'{franja["inici"]}–{franja["final"]}'
+            if franja['tipus'] != 'classe':
+                files.append([hora] + ['Esbarjo'] * len(genera.DIES))
+            else:
+                files.append([hora] + ['\n'.join(' / '.join(x for x in entrada if x) for entrada in casella)
+                                       for casella in f['caselles']])
+        importa.escriu_full(full, ['Hora', *genera.DIES], files)
+        full.column_dimensions['A'].width = 14
+        for fila in full.iter_rows(min_row=2):
+            for cella in fila:
+                cella.alignment = Alignment(wrap_text=True, vertical='top')
     return importa.desa_llibre(llibre)
 
 
@@ -100,6 +135,6 @@ def importa_tot(db, contingut):
     torns = {nom: clau for clau, nom in NOMS_TORN.items()}
     for f in files('hores-grups'):
         carrega.desa_previsio(db, {'tipus': 'grup', 'codi': f['Grup'], 'hores': f['Previstes'],
-                                   'torn': torns.get(f['Torn'])})
+                                   'torn': torns.get(f['Torn']), 'aula': f.get('Aula', '')})
     for f in files('hores-docents'):
         carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})

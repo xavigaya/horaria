@@ -122,8 +122,11 @@ def crea(carpeta, institut, curs, origen='', contingut=None, amb_carrega=True):
         _prepara(nou, font, contingut)
         with closing(dades.obre(nou)) as db:
             _posa_nom(db, institut, curs)
-            if not amb_carrega:
-                with db:
+            with db:
+                # Un horari nou comença sense res generat.
+                db.execute('delete from sessio')
+                db.execute('delete from generat')
+                if not amb_carrega:
                     db.execute('delete from carrega')
         nou.rename(carpeta / f'{ident}.db')
     return ident
