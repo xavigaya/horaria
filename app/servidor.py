@@ -10,12 +10,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import copies, dades, importa
+from . import carrega, copies, dades, importa
 
 ARREL = Path(__file__).parent
 FITXERS = {
     '/': ('index.html', 'text/html'),
     '/app.js': ('app.js', 'text/javascript'),
+    '/carrega.js': ('carrega.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -57,6 +58,9 @@ class Peticio(BaseHTTPRequestHandler):
         if url.path == '/api/dades':
             with closing(dades.obre(self.server.cami)) as db:
                 return self._json(dades.tot(db))
+        if url.path == '/api/carrega':
+            with closing(dades.obre(self.server.cami)) as db:
+                return self._json(carrega.tot(db))
         if url.path == '/api/copies':
             return self._json(copies.llista(self.server.cami))
         if url.path == '/copia':
@@ -64,6 +68,8 @@ class Peticio(BaseHTTPRequestHandler):
                 nom = f'horaria-{datetime.date.today():%Y-%m-%d}.db'
                 return self._descarrega(db.serialize(), nom, 'application/octet-stream')
         taula = parse_qs(url.query).get('taula', [''])[0]
+        if url.path == '/plantilla' and taula == 'carrega':
+            return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
         if url.path == '/plantilla' and taula in dades.CAMPS:
             return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         self._json({'error': 'No existeix.'}, 404)
@@ -93,7 +99,21 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/importa' and taula in dades.CAMPS:
             copies.fes(cami, 'importar')
             return importa.importa(db, taula, cos, parametres.get('bloc', ''))
+        if ruta == '/api/carrega/importa':
+            copies.fes(cami, 'importar')
+            return carrega.importa(db, cos)
         x = json.loads(cos or b'{}')
+        feina = {
+            '/api/carrega/desa': lambda: carrega.desa(db, x),
+            '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),
+            '/api/franja/desa': lambda: carrega.desa_franja(db, x, parametres.get('mode')),
+            '/api/franja/esborra': lambda: carrega.esborra_franja(db, x.get('num')),
+            '/api/previsio': lambda: carrega.desa_previsio(db, x),
+        }
+        if ruta in feina:
+            copies.fes(cami, 'canviar')
+            feina[ruta]()
+            return {}
         if ruta == '/api/desa' and taula in dades.CAMPS:
             mode = 'edita' if parametres.get('mode') == 'edita' else 'nova'
             if mode == 'edita':

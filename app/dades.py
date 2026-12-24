@@ -12,6 +12,24 @@ CAMPS = {
 }
 AMB_BLOC = tuple(t for t, camps in CAMPS.items() if 'bloc' in camps)
 
+# Taules de la càrrega lectiva. `profs` pot tenir més d'un codi, separats per comes.
+TAULES_CARREGA = (
+    'carrega(id integer primary key, grup text, materia text, profs text, hores integer, '
+    'repartiment text, alhora text)',
+    'prof_hores(codi text primary key, hores integer)',
+    'grup_config(codi text primary key, hores integer, torn text)',
+)
+
+# Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.
+FRANGES_INICIALS = (
+    (1, '08:40', '09:35', 'classe'), (2, '09:35', '10:30', 'classe'), (17, '10:30', '10:50', 'esbarjo'),
+    (3, '10:50', '11:45', 'classe'), (4, '11:45', '12:40', 'classe'), (18, '12:40', '12:50', 'esbarjo'),
+    (5, '12:50', '13:50', 'classe'), (6, '13:50', '14:50', 'classe'), (19, '14:50', '15:05', 'esbarjo'),
+    (7, '15:05', '16:00', 'classe'), (8, '16:00', '16:55', 'classe'), (9, '16:55', '17:50', 'classe'),
+    (20, '17:50', '18:15', 'esbarjo'), (10, '18:15', '19:10', 'classe'), (11, '19:10', '20:05', 'classe'),
+    (12, '20:05', '21:00', 'classe'),
+)
+
 
 class Error(Exception):
     """Error que s'ensenya tal qual a la persona."""
@@ -28,6 +46,12 @@ def obre(cami):
             db.execute(f'create table if not exists {taula}(codi text primary key, {columnes})')
         if nova:
             db.execute('insert into bloc values(?)', (BLOC_INICIAL,))
+        for definicio in TAULES_CARREGA:
+            db.execute(f'create table if not exists {definicio}')
+        # Les franges s'omplen només en crear la taula: si després se n'esborren, no tornen.
+        if not db.execute("select 1 from sqlite_master where name='franja'").fetchone():
+            db.execute('create table franja(num integer primary key, inici text, final text, tipus text)')
+            db.executemany('insert into franja values(?,?,?,?)', FRANGES_INICIALS)
     return db
 
 
@@ -83,9 +107,25 @@ def desa(db, taula, fila, mode='fusiona'):
     return 'actualitzada' if actual else 'nova'
 
 
+def _te_carrega(db, taula, codi):
+    if taula == 'grups':
+        return db.execute('select 1 from carrega where grup=?', (codi,)).fetchone()
+    if taula == 'materies':
+        return db.execute('select 1 from carrega where materia=?', (codi,)).fetchone()
+    if taula == 'professorat':
+        return any(codi in profs.split(', ') for profs, in db.execute('select profs from carrega'))
+    return False
+
+
 def esborra(db, taula, codi):
+    if _te_carrega(db, taula, codi):
+        raise Error(f'«{codi}» té càrrega assignada. Esborra abans aquestes assignacions.')
     with db:
         db.execute(f'delete from {taula} where codi=?', (codi,))
+        if taula == 'professorat':
+            db.execute('delete from prof_hores where codi=?', (codi,))
+        elif taula == 'grups':
+            db.execute('delete from grup_config where codi=?', (codi,))
 
 
 def tot(db):

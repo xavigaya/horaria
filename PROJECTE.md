@@ -4,7 +4,11 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 
 ## On som
 
-**Fase 1: programada, pendent que la provis amb els llistats reals.** Hi ha la interfície nova, l'entrada de dades (a mà o important un fitxer) i les còpies de seguretat. Només s'ha provat amb dades inventades.
+- **Fase 1: donada per bona.** Interfície, entrada de dades i còpies de seguretat.
+- **Fase 2: saltada.**
+- **Fase 3: programada, pendent que la provis.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent. Només s'ha provat amb dades inventades.
+
+Queda per a més endavant: matèries que només es fan una part del curs i hores sense grup (guàrdies, reunions, càrrecs).
 
 ## Com ha de ser la interfície
 
@@ -75,6 +79,6 @@ El programari previst és gratuït. Abans de qualsevol despesa, de publicar el f
 
 ## Preguntes obertes
 
-- Com arriba ara la càrrega lectiva de cada departament? (cal abans de la fase 3)
+- Com arriba ara la càrrega lectiva de cada departament? (hi ha una plantilla Excel; cal veure si els serveix)
 - És bo l'ordre de generació dels blocs? (cal abans de la fase 5)
 - El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)

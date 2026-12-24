@@ -11,7 +11,7 @@
     <p class="marca">Horaria</p>
     <nav aria-label="Passos">
       <button class="pas" data-vista="dades"><span class="num">1</span>Dades</button>
-      <button class="pas" disabled><span class="num">2</span>Càrrega<small>aviat</small></button>
+      <button class="pas" data-vista="carrega"><span class="num">2</span>Càrrega</button>
       <button class="pas" disabled><span class="num">3</span>Desiderates<small>aviat</small></button>
       <button class="pas" disabled><span class="num">4</span>Genera<small>aviat</small></button>
       <button class="pas" disabled><span class="num">5</span>Retoca<small>aviat</small></button>
@@ -27,7 +27,7 @@
           <h1>Dades</h1>
           <p>Les llistes de partida del nou horari.</p>
         </div>
-        <div class="blocs">
+        <div class="blocs" id="blocs">
           <label for="bloc">Bloc</label>
           <select id="bloc"></select>
           <button id="nou-bloc">Nou bloc</button>
@@ -35,7 +35,7 @@
         </div>
       </header>
 
-      <nav id="pestanyes" aria-label="Llistes"></nav>
+      <nav id="pestanyes" class="pestanyes" aria-label="Llistes"></nav>
 
       <div class="targeta">
         <div class="eines">
@@ -51,6 +51,34 @@
           <tbody id="files"></tbody>
         </table>
         <p id="buit" class="buit"></p>
+      </div>
+    </section>
+
+    <section id="vista-carrega" hidden>
+      <header>
+        <div>
+          <h1>Càrrega</h1>
+          <p>Qui fa què, amb quin grup i quantes hores.</p>
+        </div>
+      </header>
+
+      <nav id="pestanyes-feina" class="pestanyes" aria-label="Càrrega lectiva"></nav>
+
+      <div class="targeta">
+        <div class="eines">
+          <input type="search" id="cerca-feina" placeholder="Cerca…" aria-label="Cerca a la taula">
+          <span class="espai"></span>
+          <button id="afegeix-feina">Afegeix</button>
+          <button id="importa-feina" class="principal">Importa un fitxer</button>
+          <input type="file" id="fitxer-feina" accept=".xlsx,.xls,.html,.htm" hidden>
+        </div>
+        <p class="nota"><span id="explicacio-feina"></span> <a id="plantilla-feina" href="/plantilla?taula=carrega">Descarrega la plantilla Excel</a></p>
+        <ul id="avisos-feina" class="avisos"></ul>
+        <table>
+          <thead id="capcalera-feina"></thead>
+          <tbody id="files-feina"></tbody>
+        </table>
+        <p id="buit-feina" class="buit"></p>
       </div>
     </section>
 
@@ -92,5 +120,6 @@
   </dialog>
 
   <script src="/app.js"></script>
+  <script src="/carrega.js"></script>
 </body>
 </html>

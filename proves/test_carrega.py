@@ -1,0 +1,136 @@
+"""Proves de les franges i la càrrega lectiva, amb dades inventades."""
+import json
+import sqlite3
+import threading
+import unittest
+import urllib.request
+
+from test_dades import Base, excel
+
+from app import carrega, dades, servidor
+
+BLOC = 'ESO i Batxillerat'
+
+
+class AmbLlistes(Base):
+    def setUp(self):
+        super().setUp()
+        with self.db:
+            for taula, fila in (('grups', {'codi': '1A', 'bloc': BLOC}), ('materies', {'codi': 'MAT', 'bloc': BLOC}),
+                                ('materies', {'codi': 'ANG', 'bloc': BLOC}), ('professorat', {'codi': 'P001'}),
+                                ('professorat', {'codi': 'P002'})):
+                dades.desa(self.db, taula, fila, 'nova')
+
+    def posa(self, **x):
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': 'P001', 'hores': '3', **x})
+
+
+class ProvesFranges(Base):
+    def test_hi_ha_franges_de_partida_i_les_esborrades_no_tornen(self):
+        self.assertEqual(len(carrega.franges(self.db)), 16)
+        carrega.esborra_franja(self.db, 12)
+        self.db.close()
+        self.db = dades.obre(self.cami)
+        self.assertEqual(len(carrega.franges(self.db)), 15)
+
+    def test_dues_franges_no_es_poden_trepitjar(self):
+        with self.assertRaisesRegex(dades.Error, 'trepitja'):
+            carrega.desa_franja(self.db, {'num': '30', 'inici': '9:00', 'final': '9:30'}, 'nova')
+
+    def test_una_base_de_dades_de_la_fase_1_conserva_les_dades(self):
+        self.db.close()
+        self.cami.unlink()
+        antiga = sqlite3.connect(self.cami)
+        antiga.executescript("create table bloc(nom text primary key); insert into bloc values('ESO i Batxillerat');"
+                             "create table aules(codi text primary key, nom text); insert into aules values('A1','Aula');")
+        antiga.close()
+        self.db = dades.obre(self.cami)
+        self.assertEqual(dades.tot(self.db)['aules'], [{'codi': 'A1', 'nom': 'Aula'}])
+        self.assertEqual(len(carrega.franges(self.db)), 16)
+
+
+class ProvesAssignacions(AmbLlistes):
+    def test_els_codis_han_d_existir_i_s_escriuen_com_estan_desats(self):
+        self.posa(grup='1a', profs='p001, P002')
+        [a] = carrega.assignacions(self.db)
+        self.assertEqual((a['grup'], a['profs'], a['hores']), ('1A', 'P001, P002', 3))
+        with self.assertRaisesRegex(dades.Error, 'P999'):
+            self.posa(materia='ANG', profs='P999')
+
+    def test_el_repartiment_ha_de_sumar_les_hores(self):
+        self.posa(repartiment='2 + 1')
+        with self.assertRaisesRegex(dades.Error, 'no suma'):
+            self.posa(materia='ANG', repartiment='2+2')
+
+    def test_no_es_pot_repetir_ni_esborrar_un_codi_en_us(self):
+        self.posa()
+        with self.assertRaisesRegex(dades.Error, 'ja té'):
+            self.posa()
+        for taula, codi in (('grups', '1A'), ('materies', 'MAT'), ('professorat', 'P001')):
+            with self.assertRaisesRegex(dades.Error, 'càrrega'):
+                dades.esborra(self.db, taula, codi)
+
+
+class ProvesQuadre(AmbLlistes):
+    def test_les_files_que_van_alhora_compten_una_vegada_al_grup(self):
+        self.posa(profs='P001', alhora='OPT')
+        self.posa(materia='ANG', profs='P002', alhora='opt')
+        q = carrega.quadre(self.db)
+        self.assertEqual(q['grups'][0]['assignades'], 3)
+        self.assertEqual([d['assignades'] for d in q['docents']], [3, 3])
+        self.assertEqual(q['avisos'], [])
+
+    def test_hores_previstes_i_torn(self):
+        grup = carrega.quadre(self.db)['grups'][0]
+        self.assertEqual((grup['torn'], grup['disponibles']), ('mati', 30))
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'hores': '30', 'torn': 'tot'})
+        carrega.desa_previsio(self.db, {'tipus': 'docent', 'codi': 'P001', 'hores': '12'})
+        q = carrega.quadre(self.db)
+        self.assertEqual((q['grups'][0]['previstes'], q['grups'][0]['disponibles']), (30, 60))
+        self.assertEqual([d['previstes'] for d in q['docents']], [12, 18])
+
+
+class ProvesImportarCarrega(AmbLlistes):
+    CAPCALERA = ('Grup', 'Matèria', 'Professor', 'Hores', 'Repartiment', 'Alhora')
+
+    def test_substitueix_nomes_les_parelles_del_fitxer(self):
+        self.posa()
+        self.posa(materia='ANG', hores='2')
+        r = carrega.importa(self.db, excel(self.CAPCALERA, ('1A', 'MAT', 'P002', 4, '2+2', None)))
+        self.assertEqual((r['importades'], r['substituides']), (1, 1))
+        self.assertEqual([(a['materia'], a['profs']) for a in carrega.assignacions(self.db)],
+                         [('ANG', 'P001'), ('MAT', 'P002')])
+
+    def test_amb_un_error_no_s_importa_res(self):
+        self.posa()
+        fitxer = excel(self.CAPCALERA, ('1A', 'MAT', 'P002', 4, None, None), ('9Z', 'MAT', 'P001', 1, None, None))
+        with self.assertRaisesRegex(dades.Error, 'Fila 3'):
+            carrega.importa(self.db, fitxer)
+        self.assertEqual([a['profs'] for a in carrega.assignacions(self.db)], ['P001'])
+
+    def test_la_plantilla_es_pot_importar(self):
+        self.assertEqual(carrega.importa(self.db, carrega.plantilla())['importades'], 0)
+
+
+class ProvesServidorCarrega(AmbLlistes):
+    def setUp(self):
+        super().setUp()
+        self.servidor = servidor.crea(self.cami, port=0)
+        threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
+        self.adreca = f'http://127.0.0.1:{self.servidor.server_address[1]}'
+
+    def tearDown(self):
+        self.servidor.shutdown()
+        self.servidor.server_close()
+        super().tearDown()
+
+    def test_desar_i_llegir_la_carrega(self):
+        cos = json.dumps({'grup': '1A', 'materia': 'MAT', 'profs': '', 'hores': '2'}).encode()
+        peticio = urllib.request.Request(self.adreca + '/api/carrega/desa', data=cos, headers={'X-Horaria': '1'})
+        urllib.request.urlopen(peticio).close()
+        with urllib.request.urlopen(self.adreca + '/api/carrega') as resposta:
+            self.assertEqual(json.load(resposta)['assignacions'][0]['hores'], 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

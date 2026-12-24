@@ -47,13 +47,33 @@ function envia(cami, cos, parametres = {}) {
     {method: 'POST', headers: {'X-Horaria': '1'}, body: cos});
 }
 
+const opcio = ([value, textContent]) => el('option', {value, textContent});
+
+// Un camp de la finestra: una llista per triar (`opcions`) o un text, amb suggeriments si n'hi ha.
+function campDialeg(c) {
+  const etiqueta = el('label', {}, c.etiqueta);
+  if (c.opcions) {
+    const select = el('select', {name: c.nom}, ...c.opcions.map(opcio));
+    if (c.valor) select.value = c.valor;
+    etiqueta.append(select);
+  } else {
+    const input = el('input', {name: c.nom, value: c.valor ?? '', readOnly: !!c.fix, autocomplete: 'off'});
+    etiqueta.append(input);
+    if (c.suggeriments) {
+      input.setAttribute('list', `llista-${c.nom}`);
+      etiqueta.append(el('datalist', {id: `llista-${c.nom}`}, ...c.suggeriments.map(opcio)));
+    }
+  }
+  if (c.ajuda) etiqueta.append(el('small', {textContent: c.ajuda}));
+  return etiqueta;
+}
+
 // Obre la finestra per escriure o confirmar. `fes` rep els valors; si falla, la finestra no es tanca.
 function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fes}) {
   $('dialeg-titol').textContent = titol;
   $('dialeg-text').textContent = text;
   $('dialeg-error').textContent = '';
-  $('dialeg-camps').replaceChildren(...camps.map(c => el('label', {}, c.etiqueta,
-    el('input', {name: c.nom, value: c.valor || '', readOnly: !!c.fix, autocomplete: 'off'}))));
+  $('dialeg-camps').replaceChildren(...camps.map(campDialeg));
   $('dialeg-si').textContent = boto;
   $('dialeg-si').className = perill ? 'perill' : 'principal';
   $('dialeg-form').onsubmit = async e => {
@@ -71,7 +91,7 @@ function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fe
     }
   };
   $('dialeg').showModal();
-  const primer = $('dialeg-camps').querySelector('input:not([readonly])');
+  const primer = $('dialeg-camps').querySelector('select, input:not([readonly])');
   if (primer) primer.focus();
 }
 
@@ -176,7 +196,10 @@ $('esborra-bloc').onclick = () => {
   });
 };
 
-$('bloc').onchange = () => pinta();
+$('bloc').onchange = () => {
+  pinta();
+  if (!$('vista-carrega').hidden) pintaFeina();
+};
 $('cerca').oninput = () => pinta();
 $('importa').onclick = () => $('fitxer').click();
 
@@ -236,10 +259,17 @@ async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  $('vista-dades').hidden = vista !== 'dades';
-  $('vista-copies').hidden = vista !== 'copies';
+  for (const nom of ['dades', 'carrega', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
+  // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
+  if (vista !== 'copies') $(`vista-${vista}`).querySelector('header').append($('blocs'));
+  $('nou-bloc').hidden = $('esborra-bloc').hidden = vista !== 'dades';
   try {
-    await (vista === 'copies' ? pintaCopies() : carrega());
+    if (vista === 'copies') {
+      await pintaCopies();
+    } else {
+      await carrega();
+      if (vista === 'carrega') await llegeixFeina();
+    }
   } catch (error) {
     avisa(error.message, true);
   }

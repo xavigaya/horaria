@@ -1,0 +1,237 @@
+// El pas 2: assignacions, quadre d'hores i franges. Fa servir les funcions d'app.js.
+const PESTANYES_FEINA = {
+  assignacions: {titol: 'Assignacions', explicacio: 'Les assignacions dels grups del bloc triat.'},
+  grups: {titol: 'Hores per grup', explicacio: 'Els grups del bloc triat. Les files que van alhora compten una vegada.'},
+  docents: {titol: 'Hores per docent', explicacio: 'Tot el professorat, sumant tots els blocs.'},
+  franges: {titol: 'Franges horàries', explicacio: 'Són les mateixes per a tots els blocs, de dilluns a divendres.'},
+};
+const TORNS = [['mati', 'Matí'], ['tarda', 'Tarda'], ['tot', 'Tot el dia']];
+
+let feina;
+let pestanyaFeina = 'assignacions';
+
+async function llegeixFeina() {
+  feina = await demana('/api/carrega');
+  pintaFeina();
+}
+
+// Desa o esborra, torna a llegir les dades i retorna el missatge per a la persona.
+async function canviaFeina(cami, cos, missatge, parametres = {}) {
+  await envia(cami, JSON.stringify(cos), parametres);
+  await llegeixFeina();
+  return missatge;
+}
+
+function estat(assignades, previstes, disponibles = Infinity) {
+  const marca = (classe, textContent) => el('span', {className: `estat ${classe}`, textContent});
+  if (assignades > disponibles) return marca('sobra', 'No hi caben');
+  if (previstes === null) return el('span', {className: 'apagat', textContent: '—'});
+  if (assignades < previstes) return marca('falta', `Falten ${previstes - assignades}`);
+  if (assignades > previstes) return marca('sobra', `Sobren ${assignades - previstes}`);
+  return marca('be', 'Quadra');
+}
+
+const delBlocTriat = () => dades.grups.filter(g => g.bloc === $('bloc').value);
+
+function assignacionsDelBloc() {
+  const grups = new Set(delBlocTriat().map(g => g.codi));
+  return feina.assignacions.filter(a => grups.has(a.grup));
+}
+
+const nomMateria = codi => dades.materies.find(m => m.codi === codi)?.nom || '';
+
+// Cada taula: columnes, files (amb el text per cercar) i botons de cada fila.
+function taulaFeina() {
+  const boto = (textContent, onclick, classe = '') =>
+    el('button', {textContent, onclick, className: `discret ${classe}`});
+  if (pestanyaFeina === 'assignacions') {
+    return {
+      columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora'],
+      files: assignacionsDelBloc().map(a => {
+        const materia = [a.materia, nomMateria(a.materia)].filter(Boolean).join(' · ');
+        return {
+          cerca: [a.grup, materia, a.profs, a.alhora].join(' '),
+          caselles: [a.grup, materia,
+            a.profs || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
+            a.hores, a.repartiment, a.alhora],
+          botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a), 'vermell')],
+        };
+      }),
+      buit: 'Encara no hi ha cap assignació en aquest bloc. Importa un fitxer o fes servir «Afegeix».',
+    };
+  }
+  if (pestanyaFeina === 'grups') {
+    return {
+      columnes: ['Grup', 'Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+      files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value).map(g => ({
+        cerca: `${g.codi} ${g.nom}`,
+        caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], g.assignades, g.previstes ?? '', g.disponibles,
+          estat(g.assignades, g.previstes, g.disponibles)],
+        botons: [boto('Edita', () => editaGrup(g))],
+      })),
+      buit: 'Aquest bloc encara no té grups. Afegeix-los al pas «Dades».',
+    };
+  }
+  if (pestanyaFeina === 'docents') {
+    return {
+      columnes: ['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'],
+      files: feina.quadre.docents.map(d => ({
+        cerca: `${d.codi} ${d.departament || ''}`,
+        caselles: [d.codi, d.departament || '', d.assignades, d.previstes, estat(d.assignades, d.previstes)],
+        botons: [boto('Edita', () => editaDocent(d))],
+      })),
+      buit: 'Encara no hi ha professorat. Afegeix-lo al pas «Dades».',
+    };
+  }
+  return {
+    columnes: ['Número', 'Inici', 'Final', 'Tipus'],
+    files: feina.franges.map(f => ({
+      cerca: `${f.num} ${f.inici} ${f.final} ${f.tipus}`,
+      caselles: [f.num, f.inici, f.final, f.tipus === 'classe' ? 'Classe' : 'Esbarjo'],
+      botons: [boto('Edita', () => formulariFranja(f)), boto('Esborra', () => esborraFranja(f), 'vermell')],
+    })),
+    buit: 'No hi ha cap franja. Fes servir «Afegeix».',
+  };
+}
+
+function pintaFeina() {
+  if (!feina) return;
+  const comptes = {
+    assignacions: assignacionsDelBloc().length,
+    grups: delBlocTriat().length,
+    docents: feina.quadre.docents.length,
+    franges: feina.franges.length,
+  };
+  $('pestanyes-feina').replaceChildren(...Object.entries(PESTANYES_FEINA).map(([clau, p]) => el('button', {
+    className: clau === pestanyaFeina ? 'activa' : '',
+    onclick: () => { pestanyaFeina = clau; $('cerca-feina').value = ''; pintaFeina(); },
+  }, p.titol, el('span', {className: 'compte', textContent: comptes[clau]}))));
+
+  $('explicacio-feina').textContent = PESTANYES_FEINA[pestanyaFeina].explicacio;
+  $('afegeix-feina').hidden = !['assignacions', 'franges'].includes(pestanyaFeina);
+  $('importa-feina').hidden = $('plantilla-feina').hidden = pestanyaFeina !== 'assignacions';
+  $('avisos-feina').replaceChildren(...feina.quadre.avisos.map(textContent => el('li', {textContent})));
+
+  const taula = taulaFeina();
+  const cerca = senseAccents($('cerca-feina').value.trim());
+  const files = taula.files.filter(f => senseAccents(f.cerca).includes(cerca));
+  $('capcalera-feina').replaceChildren(el('tr', {},
+    ...taula.columnes.map(textContent => el('th', {textContent})), el('th')));
+  $('files-feina').replaceChildren(...files.map(f => el('tr', {},
+    ...f.caselles.map(c => el('td', {}, c)), el('td', {}, ...f.botons))));
+  $('buit-feina').textContent = files.length ? ''
+    : taula.files.length ? 'Cap resultat per a aquesta cerca.' : taula.buit;
+}
+
+// --- Assignacions ---------------------------------------------------------------------------
+
+function formulariAssignacio(titol, a = {}) {
+  const grups = delBlocTriat();
+  if (!grups.length) return avisa('Primer afegeix els grups d\'aquest bloc al pas «Dades».', true);
+  const bloc = $('bloc').value;
+  // Primer les matèries del bloc triat, que són les més probables.
+  const materies = [...dades.materies].sort((x, y) => (y.bloc === bloc) - (x.bloc === bloc));
+  const docents = dades.professorat.map(p => [p.codi, p.departament || '']);
+  const [docent = '', ...altres] = (a.profs || '').split(', ');
+  const etiquetes = [...new Set(feina.assignacions.map(x => x.alhora).filter(Boolean))];
+  dialeg({
+    titol,
+    camps: [
+      {nom: 'grup', etiqueta: 'Grup', valor: a.grup, opcions: grups.map(g => [g.codi, g.codi])},
+      {nom: 'materia', etiqueta: 'Matèria', valor: a.materia, ajuda: 'Escriu el codi o el nom i tria.',
+        suggeriments: materies.map(m => [m.codi, m.nom || ''])},
+      {nom: 'docent', etiqueta: 'Docent', valor: docent, suggeriments: docents,
+        ajuda: 'Deixa-ho buit si encara no se sap.'},
+      {nom: 'codocents', etiqueta: 'Codocents (opcional)', valor: altres.join(', '),
+        ajuda: 'Si n\'hi ha més d\'un, separa\'ls amb comes.'},
+      {nom: 'hores', etiqueta: 'Hores setmanals', valor: a.hores},
+      {nom: 'repartiment', etiqueta: 'Repartiment (opcional)', valor: a.repartiment,
+        ajuda: 'Per exemple 2+1. Buit: totes d\'una hora.'},
+      {nom: 'alhora', etiqueta: 'Alhora (opcional)', valor: a.alhora, suggeriments: etiquetes.map(e => [e, '']),
+        ajuda: 'Les files amb la mateixa etiqueta van a la mateixa hora.'},
+    ],
+    fes: ({docent, codocents, ...valors}) => canviaFeina('/api/carrega/desa',
+      {...valors, id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
+      'S\'ha desat l\'assignació.'),
+  });
+}
+
+const editaAssignacio = a => formulariAssignacio('Edita l\'assignació', a);
+
+function esborraAssignacio(a) {
+  dialeg({
+    titol: 'Esborrar l\'assignació?',
+    text: `${a.materia} amb el grup ${a.grup} (${a.profs || 'sense assignar'}).`,
+    boto: 'Esborra',
+    perill: true,
+    fes: () => canviaFeina('/api/carrega/esborra', {id: a.id}, 'S\'ha esborrat l\'assignació.'),
+  });
+}
+
+// --- Previsions i franges -------------------------------------------------------------------
+
+function editaGrup(g) {
+  dialeg({
+    titol: `Grup «${g.codi}»`,
+    camps: [
+      {nom: 'torn', etiqueta: 'Torn', valor: g.torn, opcions: TORNS},
+      {nom: 'hores', etiqueta: 'Hores setmanals previstes (opcional)', valor: g.previstes},
+    ],
+    fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'grup', codi: g.codi}, 'S\'ha desat.'),
+  });
+}
+
+function editaDocent(d) {
+  dialeg({
+    titol: `Docent «${d.codi}»`,
+    camps: [{nom: 'hores', etiqueta: 'Hores lectives previstes', valor: d.previstes,
+      ajuda: 'Jornada completa: 18. Dos terços: 12. Mitja: 9. Resta-hi les reduccions.'}],
+    fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'docent', codi: d.codi}, 'S\'ha desat.'),
+  });
+}
+
+function formulariFranja(f) {
+  dialeg({
+    titol: f ? `Franja ${f.num}` : 'Afegeix una franja',
+    camps: [
+      {nom: 'num', etiqueta: 'Número (el d\'iEduca)', valor: f?.num, fix: !!f},
+      {nom: 'inici', etiqueta: 'Inici', valor: f?.inici, ajuda: 'Per exemple 08:40.'},
+      {nom: 'final', etiqueta: 'Final', valor: f?.final},
+      {nom: 'tipus', etiqueta: 'Tipus', valor: f?.tipus, opcions: [['classe', 'Classe'], ['esbarjo', 'Esbarjo']]},
+    ],
+    fes: valors => canviaFeina('/api/franja/desa', valors, 'S\'ha desat la franja.', {mode: f ? 'edita' : 'nova'}),
+  });
+}
+
+function esborraFranja(f) {
+  dialeg({
+    titol: `Esborrar la franja ${f.num}?`,
+    text: `${f.inici}–${f.final}. Abans es desa una còpia de seguretat.`,
+    boto: 'Esborra',
+    perill: true,
+    fes: () => canviaFeina('/api/franja/esborra', {num: f.num}, 'S\'ha esborrat la franja.'),
+  });
+}
+
+$('cerca-feina').oninput = () => pintaFeina();
+$('afegeix-feina').onclick = () =>
+  pestanyaFeina === 'franges' ? formulariFranja() : formulariAssignacio('Afegeix una assignació');
+$('importa-feina').onclick = () => $('fitxer-feina').click();
+
+$('fitxer-feina').onchange = async e => {
+  const fitxer = e.target.files[0];
+  if (!fitxer) return;
+  $('importa-feina').disabled = true;
+  try {
+    const r = await envia('/api/carrega/importa', fitxer);
+    await llegeixFeina();
+    const saltades = r.saltada ? ` Files sense grup ni matèria: ${r.saltada}.` : '';
+    avisa(`Importació feta. Assignacions: ${r.importades}. Substituïdes: ${r.substituides}.${saltades}`);
+  } catch (error) {
+    // La llista d'errors pot ser llarga: es mostra en una finestra que no desapareix sola.
+    dialeg({titol: 'No s\'ha pogut importar', text: error.message, boto: 'D\'acord', fes: async () => ''});
+  } finally {
+    e.target.value = '';
+    $('importa-feina').disabled = false;
+  }
+};
