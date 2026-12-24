@@ -18,6 +18,7 @@ ARREL = Path(__file__).parent
 FITXERS = {
     '/': ('index.html', 'text/html'),
     '/app.js': ('app.js', 'text/javascript'),
+    '/taules.js': ('taules.js', 'text/javascript'),
     '/carrega.js': ('carrega.js', 'text/javascript'),
     '/horaris.js': ('horaris.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),

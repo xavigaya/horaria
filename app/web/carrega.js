@@ -5,6 +5,13 @@ const PESTANYES_FEINA = {
   docents: {titol: 'Hores per docent', explicacio: 'Tot el professorat, sumant tots els blocs.'},
   franges: {titol: 'Franges horàries', explicacio: 'Són les mateixes per a tots els blocs, de dilluns a divendres.'},
 };
+// Columnes que es filtren triant d'una llista; a la resta s'hi escriu.
+const PER_TRIAR_FEINA = {
+  assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora'],
+  grups: ['Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+  docents: ['Departament', 'Assignades', 'Previstes', 'Estat'],
+  franges: ['Tipus'],
+};
 const TORNS = [['mati', 'Matí'], ['tarda', 'Tarda'], ['tot', 'Tot el dia']];
 
 let feina;
@@ -116,14 +123,13 @@ function pintaFeina() {
   $('avisos-feina').replaceChildren(...feina.quadre.avisos.map(textContent => el('li', {textContent})));
 
   const taula = taulaFeina();
-  const cerca = senseAccents($('cerca-feina').value.trim());
-  const files = taula.files.filter(f => senseAccents(f.cerca).includes(cerca));
-  $('capcalera-feina').replaceChildren(el('tr', {},
-    ...taula.columnes.map(textContent => el('th', {textContent})), el('th')));
-  $('files-feina').replaceChildren(...files.map(f => el('tr', {},
-    ...f.caselles.map(c => el('td', {}, c)), el('td', {}, ...f.botons))));
-  $('buit-feina').textContent = files.length ? ''
-    : taula.files.length ? 'Cap resultat per a aquesta cerca.' : taula.buit;
+  pintaTaula(`feina-${pestanyaFeina}`, {
+    capcalera: $('capcalera-feina'), cos: $('files-feina'), buit: $('buit-feina'),
+    recompte: $('recompte-feina'), cercador: $('cerca-feina'),
+    columnes: taula.columnes.map(titol => ({titol, tria: PER_TRIAR_FEINA[pestanyaFeina].includes(titol)})),
+    files: taula.files,
+    senseFiles: taula.buit,
+  });
 }
 
 // --- Assignacions ---------------------------------------------------------------------------

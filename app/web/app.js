@@ -11,6 +11,7 @@ const LLISTES = {
 };
 const AMB_BLOC = ['grups', 'materies'];
 const ETIQUETES = {codi: 'Codi', nom: 'Nom', departament: 'Departament'};
+const PER_TRIAR = ['departament'];  // columnes que es filtren triant d'una llista
 
 let dades;
 let horari = sessionStorage.getItem('horari') || '';  // l'institut i curs amb què es treballa
@@ -123,20 +124,19 @@ function pinta() {
   $('descarrega').href = adreca('/exporta', {llista: pestanya});
   $('descarrega').title = AMB_BLOC.includes(pestanya) ? 'Totes les files, de tots els blocs' : 'Totes les files';
 
-  const cerca = senseAccents($('cerca').value.trim());
-  const totes = delBloc(pestanya);
-  const files = totes.filter(f => camps.some(c => senseAccents(f[c] || '').includes(cerca)));
-  $('capcalera').replaceChildren(el('tr', {}, ...camps.map(c => el('th', {textContent: ETIQUETES[c]})), el('th')));
-  $('files').replaceChildren(...files.map(fila => el('tr', {},
-    ...camps.map(c => el('td', {textContent: fila[c] || ''})),
-    el('td', {},
-      el('button', {textContent: 'Edita', className: 'discret', onclick: () => edita(fila)}),
-      el('button', {textContent: 'Esborra', className: 'discret vermell', onclick: () => esborra(fila)}),
-    ),
-  )));
-  $('buit').textContent = files.length ? ''
-    : totes.length ? 'Cap resultat per a aquesta cerca.'
-    : `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`;
+  pintaTaula(pestanya, {
+    capcalera: $('capcalera'), cos: $('files'), buit: $('buit'), recompte: $('recompte'), cercador: $('cerca'),
+    columnes: camps.map(c => ({titol: ETIQUETES[c], tria: PER_TRIAR.includes(c)})),
+    files: delBloc(pestanya).map(fila => ({
+      cerca: camps.map(c => fila[c] || '').join(' '),
+      caselles: camps.map(c => fila[c] || ''),
+      botons: [
+        el('button', {textContent: 'Edita', className: 'discret', onclick: () => edita(fila)}),
+        el('button', {textContent: 'Esborra', className: 'discret vermell', onclick: () => esborra(fila)}),
+      ],
+    })),
+    senseFiles: `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`,
+  });
 }
 
 // Els departaments que ja té algun docent, sense repetits i per ordre alfabètic.

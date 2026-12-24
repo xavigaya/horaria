@@ -25,6 +25,7 @@ async function obreHorari(id) {
   horari = id;
   sessionStorage.setItem('horari', id);
   dades = feina = undefined;
+  oblidaVistes();
   pestanya = 'professorat';
   pestanyaFeina = 'assignacions';
   $('cerca').value = $('cerca-feina').value = '';

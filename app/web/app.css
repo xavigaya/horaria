@@ -94,6 +94,16 @@ th, td { padding: .45rem .6rem; border-bottom: 1px solid var(--vora); }
 tbody tr:hover { background: var(--fons); }
 td:last-child { text-align: right; white-space: nowrap; width: 1%; }
 td button { padding: .2rem .5rem; font-size: .9rem; }
+th .ordena { border: 0; background: transparent; padding: 0; font-weight: inherit; color: inherit; }
+th .ordena::after { content: '↕'; margin-left: .35rem; opacity: .35; }
+th[aria-sort] { color: var(--accent); }
+th[aria-sort=ascending] .ordena::after { content: '▲'; opacity: 1; }
+th[aria-sort=descending] .ordena::after { content: '▼'; opacity: 1; }
+thead tr:has(+ tr.filtres) th { border-bottom: 0; }
+tr.filtres th { padding-top: 0; font-weight: 400; }
+tr.filtres input, tr.filtres select { width: 100%; min-width: 4.5rem; padding: .2rem .4rem; color: var(--text); }
+thead tr:hover { background: none; }
+.recompte { font-size: .85rem; color: var(--suau); white-space: nowrap; }
 .buit { text-align: center; color: var(--suau); padding: 1.5rem 0; margin: 0; }
 .buit:empty { display: none; }
 

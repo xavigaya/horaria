@@ -14,6 +14,7 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Abans de treballar es tria l'institut i el curs. Cada parella institut i curs és un horari independent.
 - Un horari nou pot partir de les dades d'un curs anterior, per modificar-les, sense tocar l'original.
 - Totes les llistes s'han de poder descarregar amb les dades de l'horari en curs.
+- Totes les llistes s'han de poder ordenar per qualsevol columna i filtrar per columnes.
 - Les plantilles d'importació expliquen amb un exemple què s'ha d'escriure a cada columna.
 - Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.

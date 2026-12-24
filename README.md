@@ -24,6 +24,11 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica.
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
 
+## Ordenar i filtrar
+
+A les llistes de Dades i Càrrega, un clic al títol d'una columna l'ordena (el segon inverteix l'ordre i el tercer
+el treu). Sota cada títol hi ha el filtre d'aquella columna; «Treu els filtres» ho torna a ensenyar tot.
+
 ## Descàrregues i plantilles
 
 Cada llista té el botó «Descarrega l'Excel», amb totes les files de l'horari obert. «Descarrega-ho tot» les posa en un sol

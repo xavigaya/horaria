@@ -7,7 +7,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 1: donada per bona.** Interfície, entrada de dades i còpies de seguretat.
 - **Fase 2: saltada.**
 - **Fase 3: donada per bona.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent.
-- **Millores abans de la fase 4: programades, pendent que les provis.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de totes les llistes en Excel i plantilles amb exemple. Només s'han provat amb dades inventades.
+- **Millores abans de la fase 4: programades, pendent que les provis.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de totes les llistes en Excel, plantilles amb exemple i ordre i filtres per columna. Només s'han provat amb dades inventades.
 
 Queda per a més endavant: matèries que només es fan una part del curs i hores sense grup (guàrdies, reunions, càrrecs).
 
