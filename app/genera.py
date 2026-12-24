@@ -83,6 +83,34 @@ def _comprova_alhora(activitats):
     return sorted(avisos)
 
 
+def _comprova_primera_hora(activitats, primera, hores_grup):
+    """Atura de seguida un cas impossible que el FET buscaria en va durant minuts.
+
+    Si totes les classes d'uns grups que comencen cada dia a primera hora són d'un mateix docent (o a una mateixa
+    aula), cada dia de classe de cada grup gasta una primera hora d'aquest docent, i només n'hi ha una per dia.
+    """
+    d_un = {}  # (docent o aula, franja inicial) → {grup: dies que necessita}
+    for grup in primera:
+        seves = [(u, hi_son) for u, _, hi_son in activitats if any(a['grup'] == grup for a in hi_son)]
+        if not seves or not hores_grup[grup] or any({a['grup'] for a in hi_son} != {grup} for _, hi_son in seves):
+            continue  # els grups que van junts amb altres poden compartir la mateixa primera hora
+        recursos = [{('El docent', p) for a in hi_son for p in carrega._separa(a['profs'])}
+                    | {('L\'aula', a['aula']) for a in hi_son if a['aula']} for _, hi_son in seves]
+        # Les sessions d'una matèria van en dies diferents: la que en té més marca els dies.
+        unitats = [u for u, _ in seves]
+        dies = min(carrega.DIES, max(unitats.count(u) for u in unitats))
+        for recurs in set.intersection(*recursos):
+            d_un.setdefault((recurs, hores_grup[grup][0]), {})[grup] = dies
+    for ((tipus, codi), _), grups in sorted(d_un.items()):
+        total = sum(grups.values())
+        if total > carrega.DIES:
+            unic = 'l\'únic' if tipus == 'El docent' else 'l\'única'
+            raise Error(f'{tipus} {codi} és {unic} de {", ".join(sorted(grups))}, que han de començar cada dia a '
+                        f'primera hora: serien {total} primeres hores i la setmana només té {carrega.DIES} dies. '
+                        'Posa «Comença cada dia a la primera hora: No» a algun d\'aquests grups '
+                        '(a «Càrrega», «Hores per grup»).')
+
+
 def problema(db, bloc):
     """Tot el que cal per generar un bloc, comprovat."""
     franges = carrega.franges(db)
@@ -118,8 +146,10 @@ def problema(db, bloc):
             raise Error(f'{tipus} {codi} necessita {hores} hores i només n\'hi caben {caben}.')
 
     avisos = _comprova_alhora(activitats)
+    primera = sorted(codi for codi, g in grups.items() if g['primera'])
+    _comprova_primera_hora(activitats, primera, hores_grup)
     return {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
-            'primera': sorted(codi for codi, g in grups.items() if g['primera'])}
+            'primera': primera}
 
 
 def _empremta(p):

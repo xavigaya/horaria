@@ -38,6 +38,19 @@ class Escola(Base):
             carrega.desa(self.db, {'grup': grup, 'materia': materia, 'profs': profs, 'hores': str(hores),
                                    'repartiment': repartiment, 'alhora': alhora, 'aula': aula})
 
+    def poques_hores(self, grups, docents):
+        """Un bloc de cicles on cada grup fa una hora amb cada docent i ha de començar a primera hora."""
+        dades.afegeix_bloc(self.db, 'CF Poques')
+        with self.db:
+            for p in docents:
+                dades.desa(self.db, 'professorat', {'codi': p}, 'nova')
+            for n in range(grups):
+                dades.desa(self.db, 'grups', {'codi': f'Q{n:02}', 'bloc': 'CF Poques'}, 'nova')
+        for n in range(grups):
+            for materia, p in zip(('TAL', 'MAT'), docents):
+                carrega.desa(self.db, {'grup': f'Q{n:02}', 'materia': materia, 'profs': p, 'hores': '1'})
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': f'Q{n:02}', 'torn': 'tot', 'primera': '1'})
+
     def sessions(self):
         return genera._sessions(self.db)
 
@@ -120,18 +133,8 @@ class ProvesGenera(Escola):
             carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'desde': '5', 'fins': '2'})
 
     def test_diu_que_impedeix_l_horari_quan_no_tots_poden_comencar_a_primera_hora(self):
-        # Sis grups amb una sola hora i el mateix docent: no poden començar tots a primera hora en cinc dies.
-        dades.afegeix_bloc(self.db, 'CF Poques')
-        with self.db:
-            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
-            for n in range(6):
-                dades.desa(self.db, 'grups', {'codi': f'Q{n}', 'bloc': 'CF Poques'}, 'nova')
-        for n in range(6):
-            carrega.desa(self.db, {'grup': f'Q{n}', 'materia': 'TAL', 'profs': 'P9', 'hores': '1'})
-        # Per defecte, els cicles no obliguen a començar a primera hora.
-        genera.genera(self.db, 'CF Poques')
-        for n in range(6):
-            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': f'Q{n}', 'torn': 'tot', 'primera': '1'})
+        # Onze grups amb dues hores de dos docents: hi ha deu primeres hores entre tots dos, i en calen onze.
+        self.poques_hores(11, ('P8', 'P9'))
         with self.assertRaisesRegex(dades.Error, 'no ha de començar cada dia a primera hora'):
             genera.genera(self.db, 'CF Poques', segons=3)
 
@@ -147,6 +150,14 @@ class ProvesComprovacions(Escola):
     def falla(self, text):
         with self.assertRaisesRegex(dades.Error, text):
             genera.problema(self.db, BLOC)
+
+    def test_primera_hora_impossible_es_diu_sense_esperar(self):
+        self.poques_hores(6, ('P9',))
+        with self.assertRaisesRegex(dades.Error, 'El docent P9 és l.únic de Q00.*6 primeres hores'):
+            genera.problema(self.db, 'CF Poques')
+        # Amb un grup que no hagi de començar a primera hora, ja hi cap.
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q00', 'torn': 'tot', 'primera': '0'})
+        genera.problema(self.db, 'CF Poques')
 
     def test_massa_hores(self):
         carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': '', 'hores': '30'})

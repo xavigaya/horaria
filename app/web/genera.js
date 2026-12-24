@@ -76,8 +76,9 @@ $('genera').onclick = async () => {
   generant = false;
   if (horari !== obert) return;
   await llegeixGenera().catch(error => avisa(error.message, true));
-  // Si el motiu ja surt com a avís, no cal repetir-lo.
-  $('error-genera').textContent = generacio.avisos.includes(problema) ? '' : problema;
+  $('error-genera').textContent = problema;
+  // Si el motiu ja sortia com a avís, ara només es deixa com a error.
+  for (const avis of [...$('avisos-genera').children]) if (avis.textContent === problema) avis.remove();
 };
 
 $('codi-horari').onchange = () => pintaGraella().catch(error => avisa(error.message, true));
