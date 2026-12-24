@@ -1,0 +1,80 @@
+# Horaria: pla de desenvolupament
+
+Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest document explica en quin ordre es farà.
+
+## Punt de partida (24 de desembre de 2026)
+
+Hi ha una primera versió de l'entrada de dades: blocs, professorat, grups, matèries i aules, a mà o important un fitxer. Passa 10 proves automàtiques. Només s'ha provat amb dades inventades.
+
+## Com ha de ser la interfície
+
+- **Moderna i minimalista:** fons clar, molt d'espai, un sol color per destacar.
+- **Intuïtiva:** un menú lateral amb els passos en ordre i una sola acció principal a cada pantalla.
+- **En català:** textos, missatges d'error i ajudes.
+- **Per a ordinador:** pensada per a pantalles de 1366 × 768 o més, a Windows i Linux. No es dissenya per a mòbil.
+- **Sense sorpreses:** demana confirmació abans d'esborrar i diu sempre què ha passat.
+
+```
++----------------+---------------------------------------------+
+| Horaria        | Grups            Bloc: [ESO i Batxillerat] |
+|                |                                             |
+| 1 Dades        |  [ Importa un fitxer ]   + Afegeix un grup  |
+| 2 Càrrega      |                                             |
+| 3 Desiderates  |  Codi     Nom                               |
+| 4 Genera       |  ...      ...                               |
+| 5 Retoca       |                                             |
+| 6 Exporta      |                                             |
++----------------+---------------------------------------------+
+```
+
+## Fases
+
+Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, i llavors comença la següent.
+
+| Fase | Què tindràs | Com ho comprovaràs |
+|---|---|---|
+| 1. Nova interfície i dades | El disseny nou aplicat a l'entrada de dades. Còpies de seguretat automàtiques | Importes els llistats reals i no hi falta res |
+| 2. Prova a Windows | El programa obert en un ordinador Windows del centre, i el motor funcionant-hi | S'obre i genera un exemple petit |
+| 3. Franges i càrrega lectiva | Hores de classe i qui fa què, amb quin grup i quantes hores | Les hores de cada grup i professor quadren |
+| 4. Primer horari | Generar un bloc i veure'l per grup, professor i aula | Cap professor, grup ni aula a dos llocs alhora |
+| 5. Regles i diversos blocs | Regles del centre i generació de tots els blocs sense xocs | La direcció revisa un horari sencer |
+| 6. Desiderates | Formulari de Google i importació de les respostes | El programa mostra què s'ha complert i què xoca |
+| 7. Retocs i sortides | Moure classes amb avisos, i exportar a iEduca, Excel i calendari | iEduca accepta un fitxer de prova |
+| 8. Ús real | Instal·lador, guia curta i correccions | Es prepara un horari real del centre |
+
+## Decisions tècniques
+
+| Decisió | Què vol dir | Per què |
+|---|---|---|
+| Aplicació local que s'obre al navegador | El programa és al teu ordinador; el navegador només fa de pantalla | No cal servidor ni internet, i les dades no surten del centre |
+| Python | El llenguatge en què s'escriu el programa | És llegible i treballa bé amb fitxers Excel |
+| HTML, CSS i JavaScript sense afegits | Les peces bàsiques d'una pàgina | Menys coses per instal·lar i actualitzar |
+| SQLite | Totes les dades en un sol fitxer | Fer una còpia és copiar el fitxer |
+| FET com a motor | Un programa gratuït que col·loca les classes | A l'intent anterior va resoldre el centre sencer en pocs minuts, sense desiderates reals |
+| Formulari de Google sense connexió directa | Descarregues les respostes i les importes | No cal donar al programa accés a cap compte |
+| Historial de versions local (Git) | Desa cada pas al teu ordinador | Si un canvi espatlla res, es pot tornar enrere |
+
+### Els blocs comparteixen professorat i aules
+
+**Proposta, per confirmar:** generar primer ESO i Batxillerat i després cada família de cicles. En generar un bloc, les hores ja ocupades del professorat i les aules compartides queden bloquejades.
+
+Inconvenient: els últims blocs tenen menys marge. Si algun no hi cap, caldrà canviar l'ordre o generar junts els blocs afectats.
+
+## Riscos
+
+| Risc | Què farem |
+|---|---|
+| El motor no troba solució amb moltes desiderates | Distingir obligatòries de preferències i provar-ho aviat |
+| Windows bloqueja el programa | Provar-ho a la fase 2. Signar-lo costa diners: es consultaria abans |
+| Els codis de grup no coincideixen amb els d'iEduca | Revisar-ho amb els llistats reals a la fase 1 |
+| Perdre dades | Còpies automàtiques des de la fase 1 |
+
+## Costos i publicacions
+
+El programari previst és gratuït. Abans de qualsevol despesa, de publicar el formulari o de pujar res a internet, es consulta.
+
+## Preguntes obertes
+
+- Com arriba ara la càrrega lectiva de cada departament? (cal abans de la fase 3)
+- És bo l'ordre de generació dels blocs? (cal abans de la fase 5)
+- El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)

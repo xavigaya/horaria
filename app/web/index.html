@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Horaria</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <h1>Horaria</h1>
+    <p>Pas 1: les dades bàsiques</p>
+  </header>
+  <main>
+    <section class="targeta">
+      <h2>Quin horari prepares?</h2>
+      <div class="fila">
+        <label>Bloc <select id="bloc"></select></label>
+        <button id="esborra-bloc" class="secundari">Esborra el bloc</button>
+      </div>
+      <form id="nou-bloc" class="fila">
+        <label>Nova família de cicles <input id="nom-bloc" placeholder="p. ex. CF Informàtica"></label>
+        <button>Afegeix el bloc</button>
+      </form>
+    </section>
+
+    <nav id="pestanyes"></nav>
+    <p id="missatge" role="status"></p>
+
+    <section class="targeta">
+      <p id="explicacio"></p>
+      <h3>Importa un fitxer</h3>
+      <div class="fila">
+        <input type="file" id="fitxer" accept=".xlsx,.xls,.html,.htm">
+        <a id="plantilla">Descarrega la plantilla Excel</a>
+      </div>
+      <h3>O afegeix-ne a mà</h3>
+      <form id="formulari" class="fila"></form>
+      <table>
+        <thead id="capcalera"></thead>
+        <tbody id="files"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Dades del centre: mai al repositori
+dades/
+*.db
+*.xlsx
+*.xls
+*.csv
+*.html
+!app/web/index.html
+__pycache__/

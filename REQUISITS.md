@@ -1,0 +1,23 @@
+# Horaria: requisits
+
+## Objectiu
+Crear els horaris de l'institut abans de l'inici del curs, sense pagar la llicència del Kronowin.
+Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-horaris`, per consultar.
+
+## Usuaris
+- La direcció del centre fa servir l'aplicació.
+- El professorat només envia la desiderata, amb un formulari de Google (fase posterior).
+
+## Decisions
+- Es comença de nou. El primer pas és crear o importar les dades d'un horari nou, sense partir d'un horari fet.
+- L'horari d'ESO i Batxillerat es crea separat del de cada família de Cicles Formatius. Cada part és un «bloc».
+- Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
+- Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
+- Del professorat només es desa el codi i el departament: ni noms ni DNI.
+- Al formulari no es demanaran mai els motius de la desiderata.
+
+## Interfície
+Moderna, minimalista, intuïtiva, en català i pensada per a ordinadors.
+
+## Pla
+Les fases, les decisions tècniques i les preguntes obertes són a [PROJECTE.md](PROJECTE.md).
