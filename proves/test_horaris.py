@@ -1,0 +1,138 @@
+"""Proves dels horaris per institut i curs, de les descàrregues i de les plantilles, amb dades inventades."""
+import io
+import json
+import threading
+import unittest
+import urllib.request
+
+import openpyxl
+
+from test_dades import Base
+
+from app import carrega, copies, dades, exporta, horaris, importa, servidor
+
+BLOC = 'ESO i Batxillerat'
+
+
+class AmbHorari(Base):
+    def setUp(self):
+        super().setUp()
+        self.arrel = self.cami.parent
+        horaris.anomena(self.arrel, 'prova', 'Institut Inventat', '2026-2027')
+        with self.db:
+            for taula, fila in (('grups', {'codi': '1A', 'bloc': BLOC}), ('materies', {'codi': 'MAT', 'bloc': BLOC}),
+                                ('professorat', {'codi': 'P001', 'departament': 'Mates'})):
+                dades.desa(self.db, taula, fila, 'nova')
+            dades.desa(self.db, 'aules', {'codi': 'A1', 'nom': '=1+1'}, 'nova')
+        dades.afegeix_bloc(self.db, 'CF Inventats')
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': 'P001', 'hores': '3', 'repartiment': '2+1'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'hores': '30', 'torn': 'tot'})
+        carrega.desa_previsio(self.db, {'tipus': 'docent', 'codi': 'P001', 'hores': '12'})
+        carrega.esborra_franja(self.db, 12)
+
+    def resum(self, ident):
+        db = dades.obre(horaris.cami(self.arrel, ident))
+        try:
+            return dades.tot(db), carrega.tot(db)
+        finally:
+            db.close()
+
+
+class ProvesHoraris(AmbHorari):
+    def test_copiar_el_curs_anterior_no_toca_l_original(self):
+        nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', origen='prova')
+        self.assertEqual(nou, 'institut-inventat_2027-2028')
+        self.assertEqual(self.resum(nou), self.resum('prova'))
+        self.assertEqual([h['curs'] for h in horaris.llista(self.arrel)], ['2027-2028', '2026-2027'])
+
+    def test_copiar_nomes_les_dades(self):
+        nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', origen='prova', amb_carrega=False)
+        llistes, feina = self.resum(nou)
+        self.assertEqual((len(llistes['materies']), feina['assignacions']), (1, []))
+
+    def test_un_horari_de_zero_es_buit(self):
+        llistes, feina = self.resum(horaris.crea(self.arrel, 'Altre', '2027-2028'))
+        self.assertEqual((llistes['blocs'], llistes['grups'], len(feina['franges'])), ([BLOC], [], 16))
+
+    def test_la_descarrega_completa_reconstrueix_l_horari(self):
+        fitxer = exporta.excel(self.db, 'tot')
+        nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', contingut=fitxer)
+        self.assertEqual(self.resum(nou), self.resum('prova'))
+
+    def test_tambe_es_pot_partir_del_fitxer_de_dades(self):
+        nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', contingut=self.cami.read_bytes())
+        self.assertEqual(self.resum(nou), self.resum('prova'))
+
+    def test_un_fitxer_dolent_no_deixa_res_a_mig_fer(self):
+        for contingut in (b'res', importa.plantilla('aules')):
+            with self.assertRaises(dades.Error):
+                horaris.crea(self.arrel, 'Altre', '2027-2028', contingut=contingut)
+        self.assertEqual([h['id'] for h in horaris.llista(self.arrel)], ['prova'])
+
+    def test_institut_i_curs_obligatoris_i_sense_repetir(self):
+        for institut, curs in (('', '2027-2028'), ('X', '2027'), ('X', '2027-2029'),
+                               ('institut  inventat', '2026-2027')):
+            with self.assertRaises(dades.Error):
+                horaris.crea(self.arrel, institut, curs)
+
+    def test_no_es_surt_de_la_carpeta(self):
+        with self.assertRaises(dades.Error):
+            horaris.cami(self.arrel, '../prova')
+
+    def test_recuperar_una_copia_antiga_no_perd_el_nom(self):
+        nom = copies.fes(self.cami, 'manual')
+        horaris.anomena(self.arrel, 'prova', 'Nom Nou', '2026-2027')
+        copies.recupera(self.cami, nom)
+        self.assertEqual(horaris.llista(self.arrel)[0]['institut'], 'Nom Nou')
+
+
+class ProvesDescarregues(AmbHorari):
+    def llibre(self, llista):
+        return openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, llista)))
+
+    def test_cada_llista_porta_les_dades_actuals(self):
+        for llista, nom in exporta.FULLS.items():
+            llibre = self.llibre(llista)
+            self.assertEqual(llibre.sheetnames, [nom])
+            self.assertGreater(llibre.active.max_row, 1, llista)
+
+    def test_un_text_que_comenca_per_igual_no_es_una_formula(self):
+        self.assertEqual(self.llibre('aules').active['B2'].data_type, 's')
+
+    def test_la_fila_d_exemple_hi_es_pero_no_s_importa(self):
+        for taula in (*dades.CAMPS, 'carrega'):
+            contingut = carrega.plantilla() if taula == 'carrega' else importa.plantilla(taula)
+            full = openpyxl.load_workbook(io.BytesIO(contingut)).worksheets[0]
+            self.assertTrue(full['A2'].value.startswith('Exemple: '))
+            self.assertTrue(full['A1'].comment.text)
+            r = (carrega.importa(self.db, contingut) if taula == 'carrega'
+                 else importa.importa(self.db, taula, contingut, BLOC))
+            self.assertEqual((r.get('nova', r.get('importades')), r['saltada']), (0, 0))
+
+
+class ProvesServidorHoraris(AmbHorari):
+    def setUp(self):
+        super().setUp()
+        self.servidor = servidor.crea(self.arrel, port=0)
+        threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
+        self.adreca = f'http://127.0.0.1:{self.servidor.server_address[1]}'
+
+    def tearDown(self):
+        self.servidor.shutdown()
+        self.servidor.server_close()
+        super().tearDown()
+
+    def demana(self, cami, cos=None):
+        peticio = urllib.request.Request(self.adreca + cami, data=cos, headers={'X-Horaria': '1'})
+        with urllib.request.urlopen(peticio) as resposta:
+            return resposta.read()
+
+    def test_crear_llistar_i_descarregar(self):
+        cos = json.dumps({'institut': 'Institut Inventat', 'curs': '2027-2028', 'origen': 'prova'}).encode()
+        nou = json.loads(self.demana('/api/horari/nou', cos))['id']
+        self.assertEqual(len(json.loads(self.demana('/api/horaris'))), 2)
+        self.assertTrue(self.demana(f'/exporta?h={nou}&llista=tot').startswith(b'PK'))
+
+
+if __name__ == '__main__':
+    unittest.main()

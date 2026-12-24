@@ -6,7 +6,8 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 
 - **Fase 1: donada per bona.** Interfície, entrada de dades i còpies de seguretat.
 - **Fase 2: saltada.**
-- **Fase 3: programada, pendent que la provis.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent. Només s'ha provat amb dades inventades.
+- **Fase 3: donada per bona.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent.
+- **Millores abans de la fase 4: programades, pendent que les provis.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de totes les llistes en Excel i plantilles amb exemple. Només s'han provat amb dades inventades.
 
 Queda per a més endavant: matèries que només es fan una part del curs i hores sense grup (guàrdies, reunions, càrrecs).
 
@@ -53,7 +54,7 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 | Aplicació local que s'obre al navegador | El programa és al teu ordinador; el navegador només fa de pantalla | No cal servidor ni internet, i les dades no surten del centre |
 | Python | El llenguatge en què s'escriu el programa | És llegible i treballa bé amb fitxers Excel |
 | HTML, CSS i JavaScript sense afegits | Les peces bàsiques d'una pàgina | Menys coses per instal·lar i actualitzar |
-| SQLite | Totes les dades en un sol fitxer | Fer una còpia és copiar el fitxer |
+| SQLite | Cada horari (institut i curs) en un fitxer | Fer una còpia és copiar el fitxer |
 | FET com a motor | Un programa gratuït que col·loca les classes | A l'intent anterior va resoldre el centre sencer en pocs minuts, sense desiderates reals |
 | Formulari de Google sense connexió directa | Descarregues les respostes i les importes | No cal donar al programa accés a cap compte |
 | Historial de versions (Git i GitHub privat) | Desa cada pas al teu ordinador i en puja una còpia a GitHub | Si un canvi espatlla res, es pot tornar enrere |
@@ -80,5 +81,6 @@ El programari previst és gratuït. Abans de qualsevol despesa, de publicar el f
 ## Preguntes obertes
 
 - Com arriba ara la càrrega lectiva de cada departament? (hi ha una plantilla Excel; cal veure si els serveix)
+- Cal poder treure la càrrega d'un horari ja fet del curs anterior (exportació d'iEduca o Kronowin)? Ara només es copia d'un horari fet amb Horaria.
 - És bo l'ordre de generació dels blocs? (cal abans de la fase 5)
 - El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)

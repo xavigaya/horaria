@@ -72,7 +72,7 @@ class ProvesCopies(Base):
 class ProvesServidorCopies(Base):
     def setUp(self):
         super().setUp()
-        self.servidor = servidor.crea(self.cami, port=0)
+        self.servidor = servidor.crea(self.cami.parent, port=0)
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
         self.adreca = f'http://127.0.0.1:{self.servidor.server_address[1]}'
 
@@ -91,14 +91,14 @@ class ProvesServidorCopies(Base):
             return resposta.read()
 
     def test_esborrar_fa_copia_i_es_pot_recuperar(self):
-        self.envia('/api/desa?taula=aules&mode=nova', {'codi': 'A1'})
-        self.envia('/api/esborra?taula=aules', {'codi': 'A1'})
-        [copia] = json.loads(self.llegeix('/api/copies'))
-        self.envia('/api/recupera', {'nom': copia['nom']})
-        self.assertEqual(json.loads(self.llegeix('/api/dades'))['aules'][0]['codi'], 'A1')
+        self.envia('/api/desa?h=prova&taula=aules&mode=nova', {'codi': 'A1'})
+        self.envia('/api/esborra?h=prova&taula=aules', {'codi': 'A1'})
+        [copia] = json.loads(self.llegeix('/api/copies?h=prova'))
+        self.envia('/api/recupera?h=prova', {'nom': copia['nom']})
+        self.assertEqual(json.loads(self.llegeix('/api/dades?h=prova'))['aules'][0]['codi'], 'A1')
 
     def test_descarregar_les_dades(self):
-        self.assertTrue(self.llegeix('/copia').startswith(b'SQLite format 3'))
+        self.assertTrue(self.llegeix('/copia?h=prova').startswith(b'SQLite format 3'))
 
 
 if __name__ == '__main__':

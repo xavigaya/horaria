@@ -1,9 +1,11 @@
-"""Importa una llista des d'un Excel (.xlsx) o des d'un llistat d'iEduca (una pàgina HTML)."""
+"""Llegeix fitxers (Excel .xlsx o llistats HTML d'iEduca) i escriu les plantilles Excel."""
 import io
 import unicodedata
 from html.parser import HTMLParser
 
 import openpyxl
+from openpyxl.comments import Comment
+from openpyxl.styles import Font, PatternFill
 
 from .dades import AMB_BLOC, CAMPS, Error, afegeix_bloc, blocs, desa
 
@@ -15,6 +17,19 @@ COLUMNES_CODI = {
     'aules': ('codi aula', 'codi'),
 }
 
+# Fila d'exemple i explicació de cada columna de les plantilles.
+EXEMPLE = 'Exemple:'
+AJUDES = {
+    'professorat': {'codi': ('P001', 'El codi del docent. Sense nom ni DNI.'),
+                    'departament': ('Matemàtiques', 'El departament. Es pot deixar buit.')},
+    'grups': {'codi': ('1ESOA', 'El codi del grup.'), 'nom': ('1r d\'ESO A', 'El nom del grup.'),
+              'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
+    'materies': {'codi': ('MAT', 'El codi de la matèria o mòdul.'), 'nom': ('Matemàtiques', 'El nom.'),
+                 'departament': ('Matemàtiques', 'El departament.'),
+                 'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
+    'aules': {'codi': ('A01', 'El codi de l\'aula.'), 'nom': ('Aula de 1r A', 'El nom o una descripció.')},
+}
+
 
 def _text(valor):
     if valor is None:
@@ -22,6 +37,12 @@ def _text(valor):
     if isinstance(valor, float) and valor.is_integer():
         valor = int(valor)
     return str(valor).strip()
+
+
+def _cella(valor):
+    """El text d'una cel·la importada. El que és només un exemple de la plantilla es considera buit."""
+    text = _text(valor)
+    return '' if text.startswith(EXEMPLE) else text
 
 
 def _capcalera(valor):
@@ -53,14 +74,17 @@ class _TaulaHTML(HTMLParser):
             self.files[-1][-1] += text
 
 
+def obre_excel(contingut):
+    try:
+        return openpyxl.load_workbook(io.BytesIO(contingut), read_only=True, data_only=True)
+    except Exception as e:
+        raise Error('No s\'ha pogut obrir el fitxer com a Excel.') from e
+
+
 def llegeix(contingut):
     """Retorna les files del primer full del fitxer."""
     if contingut[:2] == b'PK':
-        try:
-            llibre = openpyxl.load_workbook(io.BytesIO(contingut), read_only=True, data_only=True)
-        except Exception as e:
-            raise Error('No s\'ha pogut obrir el fitxer com a Excel.') from e
-        return [list(f) for f in llibre.worksheets[0].iter_rows(values_only=True)]
+        return [list(f) for f in obre_excel(contingut).worksheets[0].iter_rows(values_only=True)]
     if b'<table' in contingut.lower():
         try:
             text = contingut.decode('utf-8')
@@ -74,7 +98,10 @@ def llegeix(contingut):
 
 def importa(db, taula, contingut, bloc=''):
     """Afegeix o actualitza les files del fitxer. No esborra mai res."""
-    files = llegeix(contingut)
+    return importa_files(db, taula, llegeix(contingut), bloc)
+
+
+def importa_files(db, taula, files, bloc=''):
     for inici, fila in enumerate(files[:10]):
         capcalera = [_capcalera(x) for x in fila]
         columna_codi = next((c for c in COLUMNES_CODI[taula] if c in capcalera), None)
@@ -94,9 +121,9 @@ def importa(db, taula, contingut, bloc=''):
     resultat = {'nova': 0, 'actualitzada': 0, 'saltada': 0}
     with db:  # o s'importa tot, o no es canvia res
         for fila in files[inici + 1:]:
-            valors = {c: _text(fila[i]) if i < len(fila) else '' for c, i in posicions.items()}
+            valors = {c: _cella(fila[i]) if i < len(fila) else '' for c, i in posicions.items()}
             if not valors['codi']:
-                resultat['saltada'] += any(_text(x) != '' for x in fila)
+                resultat['saltada'] += any(_cella(x) for x in fila)
                 continue
             existeix = db.execute(f'select 1 from {taula} where codi=?', (valors['codi'],)).fetchone()
             if taula in AMB_BLOC:
@@ -111,11 +138,47 @@ def importa(db, taula, contingut, bloc=''):
     return resultat
 
 
-def plantilla(taula):
-    """Un Excel buit amb les capçaleres correctes, per omplir-lo."""
-    llibre = openpyxl.Workbook()
-    llibre.active.title = taula
-    llibre.active.append([c.capitalize() for c in CAMPS[taula]])
+def escriu_full(full, titols, files):
+    """Omple un full d'Excel amb una capçalera destacada."""
+    full.append(titols)
+    for fila in files:
+        full.append(fila)
+        for cella in full[full.max_row]:
+            if isinstance(cella.value, str):
+                cella.data_type = 's'  # un text que comenci per = no és cap fórmula
+    for cella in full[1]:
+        cella.font = Font(bold=True)
+        cella.fill = PatternFill('solid', fgColor='DDE3FA')
+        full.column_dimensions[cella.column_letter].width = 22
+    full.freeze_panes = 'A2'
+
+
+def desa_llibre(llibre):
     sortida = io.BytesIO()
     llibre.save(sortida)
     return sortida.getvalue()
+
+
+def plantilla_amb_exemple(titol, columnes, instruccions=()):
+    """Plantilla amb les capçaleres, una fila d'exemple i l'explicació de cada columna.
+
+    `columnes` és una llista de (títol, exemple, explicació).
+    """
+    llibre = openpyxl.Workbook()
+    full = llibre.active
+    full.title = titol
+    escriu_full(full, [t for t, _, _ in columnes], [[f'{EXEMPLE} {e}' for _, e, _ in columnes]])
+    for cella, (_, _, explicacio) in zip(full[1], columnes):
+        cella.comment = Comment(explicacio, 'Horaria')
+    for cella in full[2]:
+        cella.font = Font(italic=True, color='808080')
+    ajuda = llibre.create_sheet('Instruccions')
+    ajuda.column_dimensions['A'].width = 110
+    for text in ('La fila 2 és només un exemple: el programa no la importa. Escriu-hi a sobre o a sota.',
+                 *(f'{t}: {explicacio}' for t, _, explicacio in columnes), *instruccions):
+        ajuda.append([text])
+    return desa_llibre(llibre)
+
+
+def plantilla(taula):
+    return plantilla_amb_exemple(taula, [(c.capitalize(), *AJUDES[taula][c]) for c in CAMPS[taula]])

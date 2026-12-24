@@ -1,6 +1,8 @@
-"""Servidor local: ensenya la pantalla i respon les seves peticions. Només s'hi accedeix des d'aquest ordinador."""
+"""Servidor local: ensenya la pantalla i respon les seves peticions. Només s'hi accedeix des d'aquest ordinador.
+
+Les peticions sobre un horari porten el paràmetre `h`, que diu de quin institut i curs són.
+"""
 import argparse
-import datetime
 import json
 import sqlite3
 import traceback
@@ -10,13 +12,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrega, copies, dades, importa
+from . import carrega, copies, dades, exporta, horaris, importa
 
 ARREL = Path(__file__).parent
 FITXERS = {
     '/': ('index.html', 'text/html'),
     '/app.js': ('app.js', 'text/javascript'),
     '/carrega.js': ('carrega.js', 'text/javascript'),
+    '/horaris.js': ('horaris.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -48,53 +51,88 @@ class Peticio(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         return self.headers.get('Host') in (f'127.0.0.1:{port}', f'localhost:{port}')
 
-    def do_GET(self):
-        if not self._local():
-            return self._json({'error': 'Accés no permès.'}, 403)
-        url = urlsplit(self.path)
-        if url.path in FITXERS:
-            nom, tipus = FITXERS[url.path]
-            return self._envia(200, (ARREL / 'web' / nom).read_bytes(), f'{tipus}; charset=utf-8')
-        if url.path == '/api/dades':
-            with closing(dades.obre(self.server.cami)) as db:
-                return self._json(dades.tot(db))
-        if url.path == '/api/carrega':
-            with closing(dades.obre(self.server.cami)) as db:
-                return self._json(carrega.tot(db))
-        if url.path == '/api/copies':
-            return self._json(copies.llista(self.server.cami))
-        if url.path == '/copia':
-            with closing(dades.obre(self.server.cami)) as db:
-                nom = f'horaria-{datetime.date.today():%Y-%m-%d}.db'
-                return self._descarrega(db.serialize(), nom, 'application/octet-stream')
-        taula = parse_qs(url.query).get('taula', [''])[0]
-        if url.path == '/plantilla' and taula == 'carrega':
-            return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
-        if url.path == '/plantilla' and taula in dades.CAMPS:
-            return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
-        self._json({'error': 'No existeix.'}, 404)
-
-    def do_POST(self):
-        # La capçalera X-Horaria impedeix que una altra pàgina oberta al navegador canviï les dades.
-        if not self._local() or self.headers.get('X-Horaria') != '1':
-            return self._json({'error': 'Accés no permès.'}, 403)
-        url = urlsplit(self.path)
-        parametres = {k: v[0] for k, v in parse_qs(url.query).items()}
+    def _respon(self, fes):
+        """Executa una petició i converteix els errors en un missatge per a la persona."""
         try:
-            mida = int(self.headers.get('Content-Length') or 0)
-            if mida > MIDA_MAXIMA:
-                raise dades.Error('El fitxer és massa gran.')
-            cos = self.rfile.read(mida)
-            with closing(dades.obre(self.server.cami)) as db:
-                self._json(self._fes(db, url.path, parametres, cos))
+            fes()
         except dades.Error as e:
             self._json({'error': str(e)}, 400)
         except (OSError, sqlite3.Error, ValueError):
             traceback.print_exc()
             self._json({'error': 'Ha fallat una cosa inesperada i no s\'ha desat res.'}, 500)
 
-    def _fes(self, db, ruta, parametres, cos):
-        cami = self.server.cami
+    def _parametres(self):
+        url = urlsplit(self.path)
+        return url.path, {k: v[0] for k, v in parse_qs(url.query).items()}
+
+    def do_GET(self):
+        if not self._local():
+            return self._json({'error': 'Accés no permès.'}, 403)
+        self._respon(lambda: self._get(*self._parametres()))
+
+    def _get(self, ruta, parametres):
+        if ruta in FITXERS:
+            nom, tipus = FITXERS[ruta]
+            return self._envia(200, (ARREL / 'web' / nom).read_bytes(), f'{tipus}; charset=utf-8')
+        if ruta == '/api/horaris':
+            return self._json(horaris.llista(self.server.carpeta))
+        if ruta == '/plantilla':
+            taula = parametres.get('taula')
+            if taula == 'carrega':
+                return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
+            if taula in dades.CAMPS:
+                return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
+        if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/copia', '/exporta'):
+            return self._json({'error': 'No existeix.'}, 404)
+
+        cami = horaris.cami(self.server.carpeta, parametres.get('h'))
+        if ruta == '/api/copies':
+            return self._json(copies.llista(cami))
+        with closing(dades.obre(cami)) as db:
+            if ruta == '/api/dades':
+                return self._json(dades.tot(db))
+            if ruta == '/api/carrega':
+                return self._json(carrega.tot(db))
+            if ruta == '/copia':
+                return self._descarrega(db.serialize(), f'{horaris.nom_descarrega(cami)}.db',
+                                        'application/octet-stream')
+            llista = parametres.get('llista', '')
+            cos = exporta.excel(db, llista)
+            return self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{llista}.xlsx', EXCEL)
+
+    def do_POST(self):
+        # La capçalera X-Horaria impedeix que una altra pàgina oberta al navegador canviï les dades.
+        if not self._local() or self.headers.get('X-Horaria') != '1':
+            return self._json({'error': 'Accés no permès.'}, 403)
+        self._respon(self._post)
+
+    def _post(self):
+        ruta, parametres = self._parametres()
+        mida = int(self.headers.get('Content-Length') or 0)
+        if mida > MIDA_MAXIMA:
+            raise dades.Error('El fitxer és massa gran.')
+        cos = self.rfile.read(mida)
+        carpeta = self.server.carpeta
+
+        if ruta == '/api/horari/importa':
+            return self._json({'id': horaris.crea(
+                carpeta, parametres.get('institut'), parametres.get('curs'),
+                contingut=cos, amb_carrega=parametres.get('amb_carrega') != 'no')})
+        if ruta in ('/api/horari/nou', '/api/horari/anomena'):
+            x = json.loads(cos or b'{}')
+            if ruta == '/api/horari/anomena':
+                horaris.anomena(carpeta, x.get('id'), x.get('institut'), x.get('curs'))
+                return self._json({'id': x.get('id')})
+            return self._json({'id': horaris.crea(
+                carpeta, x.get('institut'), x.get('curs'), origen=x.get('origen', ''),
+                amb_carrega=x.get('amb_carrega') != 'no')})
+
+        cami = horaris.cami(carpeta, parametres.get('h'))
+        with closing(dades.obre(cami)) as db:
+            self._json(self._fes(db, cami, ruta, parametres, cos))
+
+    def _fes(self, db, cami, ruta, parametres, cos):
+        """Una acció sobre l'horari triat."""
         taula = parametres.get('taula')
         if ruta == '/api/importa' and taula in dades.CAMPS:
             copies.fes(cami, 'importar')
@@ -137,15 +175,15 @@ class Peticio(BaseHTTPRequestHandler):
         return {}
 
 
-def crea(cami, port=8766):
+def crea(carpeta, port=8766):
     servidor = ThreadingHTTPServer(('127.0.0.1', port), Peticio)
-    servidor.cami = Path(cami)
+    servidor.carpeta = Path(carpeta)
     return servidor
 
 
 def main():
     ap = argparse.ArgumentParser(description='Horaria: creador d\'horaris')
-    ap.add_argument('--dades', default=ARREL.parent / 'dades' / 'horari.db', help='fitxer on es desen les dades')
+    ap.add_argument('--dades', default=ARREL.parent / 'dades', help='carpeta on es desen els horaris')
     ap.add_argument('--port', type=int, default=8766)
     ap.add_argument('--sense-navegador', action='store_true')
     a = ap.parse_args()
@@ -154,7 +192,8 @@ def main():
         servidor = crea(a.dades, a.port)
     except OSError:
         raise SystemExit(f'No es pot obrir {adreca}. Potser Horaria ja està obert.')
-    copies.fes(servidor.cami, 'inici')
+    for horari in horaris.llista(servidor.carpeta):
+        copies.fes(horaris.cami(servidor.carpeta, horari['id']), 'inici')
     print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)')
     if not a.sense_navegador:
         webbrowser.open(adreca)

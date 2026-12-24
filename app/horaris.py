@@ -1,0 +1,129 @@
+"""Cada horari (un institut i un curs) és un fitxer propi dins de la carpeta de dades."""
+import re
+import sqlite3
+import tempfile
+import unicodedata
+from contextlib import closing
+from pathlib import Path
+
+from . import dades, exporta
+from .dades import Error
+
+_ID = re.compile(r'^[\w-]+$')
+_CAPCALERA_SQLITE = b'SQLite format 3\x00'
+
+
+def cami(carpeta, ident):
+    """El fitxer d'un horari que ja existeix."""
+    if not ident or not _ID.match(ident) or not (carpeta / f'{ident}.db').is_file():
+        raise Error('Tria un institut i un curs.')
+    return carpeta / f'{ident}.db'
+
+
+def _llegeix(fitxer):
+    """Nom i mida d'un horari, sense modificar el fitxer."""
+    with closing(sqlite3.connect(fitxer.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+        taules = {n for n, in db.execute("select name from sqlite_master where type='table'")}
+        if not {'bloc', 'grups', 'professorat'} <= taules:
+            return None
+        info = dict(db.execute('select clau, valor from info')) if 'info' in taules else {}
+        compta = lambda t: db.execute(f'select count(*) from {t}').fetchone()[0] if t in taules else 0
+        return {'id': fitxer.stem, 'institut': info.get('institut', ''), 'curs': info.get('curs', ''),
+                'grups': compta('grups'), 'docents': compta('professorat'), 'assignacions': compta('carrega')}
+
+
+def llista(carpeta):
+    horaris = []
+    for fitxer in sorted(carpeta.glob('*.db')):
+        if _ID.match(fitxer.stem):
+            try:
+                horari = _llegeix(fitxer)
+            except sqlite3.Error:
+                continue
+            if horari:
+                horaris.append(horari)
+    return sorted(horaris, key=lambda h: (h['curs'], h['institut'].casefold()), reverse=True)
+
+
+def _revisa(carpeta, institut, curs, excepte=None):
+    institut = ' '.join(str(institut or '').split())
+    curs = str(curs or '').strip()
+    if not institut:
+        raise Error('Escriu el nom de l\'institut.')
+    anys = re.fullmatch(r'(\d{4})-(\d{4})', curs)
+    if not anys or int(anys[2]) != int(anys[1]) + 1:
+        raise Error('El curs s\'escriu així: 2027-2028.')
+    for h in llista(carpeta):
+        if h['id'] != excepte and h['curs'] == curs and h['institut'].casefold() == institut.casefold():
+            raise Error(f'Ja hi ha un horari de «{h["institut"]}» per al curs {curs}.')
+    return institut, curs
+
+
+def _nom_de_fitxer(institut, curs):
+    pla = unicodedata.normalize('NFKD', institut).encode('ascii', 'ignore').decode().lower()
+    return f'{re.sub(r"[^a-z0-9]+", "-", pla).strip("-") or "horari"}_{curs}'
+
+
+def nom_descarrega(fitxer):
+    """El nom per als fitxers que es descarreguen d'un horari: institut i curs, si en té."""
+    horari = _llegeix(fitxer)
+    return _nom_de_fitxer(horari['institut'], horari['curs']) if horari and horari['institut'] else fitxer.stem
+
+
+def _nou_id(carpeta, institut, curs):
+    base = _nom_de_fitxer(institut, curs)
+    ident, n = base, 2
+    while (carpeta / f'{ident}.db').exists():
+        ident, n = f'{base}-{n}', n + 1
+    return ident
+
+
+def _posa_nom(db, institut, curs):
+    with db:
+        db.executemany('insert or replace into info values(?,?)', [('institut', institut), ('curs', curs)])
+
+
+def anomena(carpeta, ident, institut, curs):
+    """Posa o canvia l'institut i el curs d'un horari."""
+    fitxer = cami(carpeta, ident)
+    institut, curs = _revisa(carpeta, institut, curs, excepte=ident)
+    with closing(dades.obre(fitxer)) as db:
+        _posa_nom(db, institut, curs)
+
+
+def _prepara(nou, origen, contingut):
+    """Omple el fitxer d'un horari nou a partir d'un altre horari o d'un fitxer."""
+    if origen:
+        with closing(sqlite3.connect(origen)) as a, closing(sqlite3.connect(nou)) as b:
+            a.backup(b)
+    elif contingut and contingut.startswith(_CAPCALERA_SQLITE):
+        nou.write_bytes(contingut)
+        try:
+            if not _llegeix(nou):
+                raise Error('Aquest fitxer no és de l\'Horaria.')
+        except sqlite3.Error as e:
+            raise Error('Aquest fitxer està malmès.') from e
+    elif contingut is not None:
+        if not contingut.startswith(b'PK'):
+            raise Error('Tria l\'Excel de «Descarrega-ho tot» o el fitxer .db de «Descarrega les dades».')
+        with closing(dades.obre(nou)) as db:
+            exporta.importa_tot(db, contingut)
+
+
+def crea(carpeta, institut, curs, origen='', contingut=None, amb_carrega=True):
+    """Crea un horari: de zero, copiant-ne un altre (`origen`) o des d'un fitxer (`contingut`)."""
+    institut, curs = _revisa(carpeta, institut, curs)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    font = cami(carpeta, origen) if origen else None
+    ident = _nou_id(carpeta, institut, curs)
+    # Es prepara en una carpeta a part: si alguna cosa falla, no queda cap horari a mig fer.
+    with tempfile.TemporaryDirectory(dir=carpeta) as temporal:
+        nou = Path(temporal) / 'nou.db'
+        _prepara(nou, font, contingut)
+        with closing(dades.obre(nou)) as db:
+            _posa_nom(db, institut, curs)
+            if not amb_carrega:
+                with db:
+                    db.execute('delete from carrega')
+        nou.rename(carpeta / f'{ident}.db')
+    return ident

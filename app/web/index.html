@@ -9,6 +9,9 @@
 <body>
   <aside>
     <p class="marca">Horaria</p>
+    <button id="horari-actual" class="horari" data-vista="horaris">
+      <strong id="horari-institut"></strong><span id="horari-curs"></span><small>Canvia d'institut o curs</small>
+    </button>
     <nav aria-label="Passos">
       <button class="pas" data-vista="dades"><span class="num">1</span>Dades</button>
       <button class="pas" data-vista="carrega"><span class="num">2</span>Càrrega</button>
@@ -17,11 +20,48 @@
       <button class="pas" disabled><span class="num">5</span>Retoca<small>aviat</small></button>
       <button class="pas" disabled><span class="num">6</span>Exporta<small>aviat</small></button>
     </nav>
-    <button class="pas peu" data-vista="copies">Còpies de seguretat</button>
+    <div class="peu">
+      <a class="pas" id="descarrega-tot">Descarrega-ho tot (Excel)</a>
+      <button class="pas" data-vista="copies">Còpies de seguretat</button>
+    </div>
   </aside>
 
   <main>
-    <section id="vista-dades">
+    <section id="vista-horaris" hidden>
+      <header>
+        <div>
+          <h1>Institut i curs</h1>
+          <p>Tria l'horari en què vols treballar, o crea'n un de nou.</p>
+        </div>
+      </header>
+      <div class="targeta">
+        <table>
+          <thead><tr><th>Institut</th><th>Curs</th><th>Contingut</th><th></th></tr></thead>
+          <tbody id="horaris"></tbody>
+        </table>
+        <p id="sense-horaris" class="buit">Encara no hi ha cap horari. Crea el primer aquí sota.</p>
+      </div>
+      <form id="nou-horari" class="targeta" novalidate>
+        <h2>Nou horari</h2>
+        <div class="camps">
+          <label>Institut <input name="institut" list="llista-instituts" autocomplete="off"></label>
+          <datalist id="llista-instituts"></datalist>
+          <label>Curs <input name="curs" autocomplete="off"></label>
+          <label>Parteix de <select name="origen" id="origen"></select></label>
+          <label id="camp-fitxer" hidden>Fitxer descarregat d'Horaria (.xlsx o .db)
+            <input type="file" id="fitxer-curs" accept=".xlsx,.db"></label>
+          <label id="camp-copia" hidden>Què vols copiar
+            <select name="amb_carrega">
+              <option value="si">Les dades i la càrrega lectiva</option>
+              <option value="no">Només les dades</option>
+            </select></label>
+        </div>
+        <p id="error-horari" class="error" role="alert"></p>
+        <button class="principal">Crea i obre</button>
+      </form>
+    </section>
+
+    <section id="vista-dades" hidden>
       <header>
         <div>
           <h1>Dades</h1>
@@ -41,6 +81,7 @@
         <div class="eines">
           <input type="search" id="cerca" placeholder="Cerca…" aria-label="Cerca a la llista">
           <span class="espai"></span>
+          <a class="boto" id="descarrega">Descarrega l'Excel</a>
           <button id="afegeix">Afegeix</button>
           <button id="importa" class="principal">Importa un fitxer</button>
           <input type="file" id="fitxer" accept=".xlsx,.xls,.html,.htm" hidden>
@@ -68,6 +109,7 @@
         <div class="eines">
           <input type="search" id="cerca-feina" placeholder="Cerca…" aria-label="Cerca a la taula">
           <span class="espai"></span>
+          <a class="boto" id="descarrega-feina">Descarrega l'Excel</a>
           <button id="afegeix-feina">Afegeix</button>
           <button id="importa-feina" class="principal">Importa un fitxer</button>
           <input type="file" id="fitxer-feina" accept=".xlsx,.xls,.html,.htm" hidden>
@@ -89,7 +131,7 @@
           <p>El programa en fa soles abans d'importar, modificar o esborrar.</p>
         </div>
         <div>
-          <a class="boto" href="/copia">Descarrega les dades</a>
+          <a class="boto" id="descarrega-copia">Descarrega les dades</a>
           <button id="fes-copia" class="principal">Fes una còpia ara</button>
         </div>
       </header>
@@ -121,5 +163,6 @@
 
   <script src="/app.js"></script>
   <script src="/carrega.js"></script>
+  <script src="/horaris.js"></script>
 </body>
 </html>

@@ -91,7 +91,7 @@ class ProvesImportacio(Base):
 class ProvesServidor(Base):
     def setUp(self):
         super().setUp()
-        self.servidor = servidor.crea(self.cami, port=0)
+        self.servidor = servidor.crea(self.cami.parent, port=0)
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
         self.adreca = f'http://127.0.0.1:{self.servidor.server_address[1]}'
 
@@ -107,8 +107,8 @@ class ProvesServidor(Base):
 
     def test_desa_i_llegeix(self):
         fila = json.dumps({'codi': 'A01', 'nom': 'Aula 1'}).encode()
-        self.demana('/api/desa?taula=aules', fila, {'X-Horaria': '1'})
-        self.assertEqual(json.loads(self.demana('/api/dades'))['aules'][0]['codi'], 'A01')
+        self.demana('/api/desa?h=prova&taula=aules', fila, {'X-Horaria': '1'})
+        self.assertEqual(json.loads(self.demana('/api/dades?h=prova'))['aules'][0]['codi'], 'A01')
         self.assertIn(b'Horaria', self.demana('/'))
 
     def test_rebutja_escriure_sense_la_capcalera(self):

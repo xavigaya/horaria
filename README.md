@@ -13,17 +13,26 @@ python3 -m app
 S'obre al navegador, a http://127.0.0.1:8766. Per aturar-la, `Ctrl+C`.
 Cal Python 3.11 o més nou, amb `openpyxl`.
 
-Les dades es desen a `dades/horari.db`.
+Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.
 
 ## Passos
+
+Primer es tria l'**institut i el curs**. Un horari nou pot començar de zero, com a còpia d'un altre (amb la càrrega o sense)
+o des d'un fitxer descarregat d'Horaria. L'original no es modifica.
 
 1. **Dades:** blocs, professorat, grups, matèries i aules.
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
 
+## Descàrregues i plantilles
+
+Cada llista té el botó «Descarrega l'Excel», amb totes les files de l'horari obert. «Descarrega-ho tot» les posa en un sol
+Excel, que serveix per crear un altre horari.
+Les plantilles porten una fila d'exemple, que no s'importa, i una explicació de cada columna.
+
 ## Còpies de seguretat
 
-El programa en fa en obrir-se i abans d'importar, modificar, esborrar o recuperar. Són a `dades/copies/`.
+El programa en fa en obrir-se i abans d'importar, modificar, esborrar o recuperar. Són a `dades/copies/`, separades per horari.
 Es conserven les 30 últimes automàtiques i totes les fetes a mà.
 Per protegir-te si l'ordinador s'espatlla, fes servir «Descarrega les dades» i desa el fitxer en un altre lloc.
 

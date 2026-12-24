@@ -85,4 +85,10 @@ def recupera(cami, nom):
             raise Error('Aquesta còpia està malmesa i no es pot recuperar.') from e
         fes(cami, 'recuperar')
         with closing(sqlite3.connect(cami)) as desti:
+            # L'institut i el curs es mantenen: les còpies antigues potser no els tenen.
+            desti.execute('create table if not exists info(clau text primary key, valor text)')
+            info = desti.execute('select clau, valor from info').fetchall()
             memoria.backup(desti)
+            with desti:
+                desti.execute('create table if not exists info(clau text primary key, valor text)')
+                desti.executemany('insert or replace into info values(?,?)', info)

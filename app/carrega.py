@@ -1,11 +1,8 @@
 """Franges horàries i càrrega lectiva: qui fa què, amb quin grup i quantes hores."""
-import io
 import re
 
-import openpyxl
-
 from .dades import BLOC_INICIAL, Error
-from .importa import _capcalera, _text, llegeix
+from .importa import _capcalera, _cella, _text, llegeix, plantilla_amb_exemple
 
 HORES_DOCENT = 18  # hores lectives setmanals d'una jornada completa
 DIES = 5
@@ -21,13 +18,19 @@ COLUMNES = {
     'repartiment': ('repartiment', 'sessions'),
     'alhora': ('alhora',),
 }
-TITOLS = ['Grup', 'Matèria', 'Professor', 'Hores', 'Repartiment', 'Alhora']
+# Columnes de la plantilla: títol, exemple i explicació.
+PLANTILLA = [
+    ('Grup', '1ESOA', 'El codi del grup, tal com és al programa.'),
+    ('Matèria', 'MAT', 'El codi de la matèria o mòdul.'),
+    ('Professor', 'P001', 'El codi. Si n\'hi ha més d\'un (codocència), separa\'ls amb comes. Buit si no se sap.'),
+    ('Hores', '3', 'Hores setmanals.'),
+    ('Repartiment', '2+1', 'Com es reparteixen les hores. Buit: totes d\'una hora.'),
+    ('Alhora', 'OPT1', 'Les files amb la mateixa etiqueta van a la mateixa hora (optatives, desdoblaments). '
+                       'Normalment es deixa buit.'),
+]
+TITOLS = [titol for titol, _, _ in PLANTILLA]
 INSTRUCCIONS = [
-    'Una fila per cada matèria i grup. Escriu els codis tal com són al programa.',
-    'Professor: el codi. Si n\'hi ha més d\'un (codocència), separa\'ls amb comes. Buit si encara no se sap.',
-    'Hores: hores setmanals.',
-    'Repartiment: com es reparteixen les hores, per exemple 2+1. Buit vol dir totes d\'una hora.',
-    'Alhora: les files amb la mateixa etiqueta van a la mateixa hora (optatives, desdoblaments, grups que s\'ajunten).',
+    'Una fila per cada matèria i grup.',
     'En importar, se substitueix la càrrega de les parelles grup i matèria que surten al fitxer.',
 ]
 
@@ -148,7 +151,10 @@ def esborra(db, ident):
 
 def importa(db, contingut):
     """Importa la càrrega d'un Excel. O hi entra tot, o no es canvia res."""
-    files = llegeix(contingut)
+    return importa_files(db, llegeix(contingut))
+
+
+def importa_files(db, files):
     for inici, fila in enumerate(files[:10]):
         capcalera = [_capcalera(x) for x in fila]
         posicions = {camp: capcalera.index(nom) for camp, noms in COLUMNES.items()
@@ -161,9 +167,9 @@ def importa(db, contingut):
     codis = _codis(db)
     bones, errors, vistes, saltades = [], [], {}, 0
     for numero, fila in enumerate(files[inici + 1:], inici + 2):
-        x = {camp: _text(fila[i]) if i < len(fila) else '' for camp, i in posicions.items()}
+        x = {camp: _cella(fila[i]) if i < len(fila) else '' for camp, i in posicions.items()}
         if not x['grup'] and not x['materia']:
-            saltades += any(_text(v) for v in fila)
+            saltades += any(_cella(v) for v in fila)
             continue
         try:
             a = _revisa(x, codis)
@@ -189,16 +195,7 @@ def importa(db, contingut):
 
 
 def plantilla():
-    llibre = openpyxl.Workbook()
-    llibre.active.title = 'Càrrega'
-    llibre.active.append(TITOLS)
-    full = llibre.create_sheet('Instruccions')
-    full.column_dimensions['A'].width = 110
-    for text in INSTRUCCIONS:
-        full.append([text])
-    sortida = io.BytesIO()
-    llibre.save(sortida)
-    return sortida.getvalue()
+    return plantilla_amb_exemple('Càrrega', PLANTILLA, INSTRUCCIONS)
 
 
 # --- Quadre d'hores ---------------------------------------------------------------------------

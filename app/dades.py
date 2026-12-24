@@ -46,6 +46,7 @@ def obre(cami):
             db.execute(f'create table if not exists {taula}(codi text primary key, {columnes})')
         if nova:
             db.execute('insert into bloc values(?)', (BLOC_INICIAL,))
+        db.execute('create table if not exists info(clau text primary key, valor text)')  # institut i curs
         for definicio in TAULES_CARREGA:
             db.execute(f'create table if not exists {definicio}')
         # Les franges s'omplen només en crear la taula: si després se n'esborren, no tornen.

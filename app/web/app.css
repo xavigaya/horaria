@@ -31,7 +31,18 @@ aside nav { display: flex; flex-direction: column; gap: .15rem; }
 .pas small { margin-left: auto; font-size: .7rem; }
 .pas.actiu { background: var(--accent-suau); color: var(--accent); font-weight: 600; }
 .pas.actiu .num { background: var(--accent); border-color: var(--accent); color: var(--blanc); }
-.peu { margin-top: auto; }
+.peu { margin-top: auto; display: flex; flex-direction: column; gap: .15rem; }
+a.pas { border-radius: .5rem; padding: .45rem .8rem; color: var(--text); text-decoration: none; white-space: nowrap; font-size: .9rem; }
+a.pas:hover { background: var(--fons); }
+.horari { display: flex; flex-direction: column; align-items: flex-start; text-align: left; margin-bottom: .75rem; }
+.horari span { font-size: .85rem; }
+.horari small { font-size: .7rem; color: var(--accent); }
+.horari.actiu { border-color: var(--accent); }
+h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+form.targeta { margin-top: 1rem; }
+.camps { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin-bottom: 1rem; }
+.camps label { font-size: .9rem; color: var(--suau); }
+.camps input, .camps select { display: block; width: 100%; margin-top: .25rem; color: var(--text); }
 
 /* Contingut */
 main { flex: 1; min-width: 0; padding: 1.75rem 2rem; max-width: 76rem; }

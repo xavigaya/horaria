@@ -1,0 +1,92 @@
+"""Descàrregues en Excel amb les dades de l'horari en curs, i la càrrega d'una descàrrega completa."""
+import openpyxl
+
+from . import carrega, dades, importa
+from .dades import CAMPS, Error
+
+# Clau de cada llista → nom del full.
+FULLS = {
+    'professorat': 'Professorat', 'grups': 'Grups', 'materies': 'Matèries', 'aules': 'Aules',
+    'assignacions': 'Assignacions', 'hores-grups': 'Hores per grup', 'hores-docents': 'Hores per docent',
+    'franges': 'Franges', 'blocs': 'Blocs',
+}
+NOMS_TORN = {'mati': 'Matí', 'tarda': 'Tarda', 'tot': 'Tot el dia'}
+
+
+def _estat(assignades, previstes, disponibles=None):
+    if disponibles is not None and assignades > disponibles:
+        return 'No hi caben'
+    if previstes is None:
+        return ''
+    if assignades < previstes:
+        return f'Falten {previstes - assignades}'
+    return f'Sobren {assignades - previstes}' if assignades > previstes else 'Quadra'
+
+
+def _taules(db):
+    """Per a cada llista, les capçaleres i les files."""
+    llistes, feina = dades.tot(db), carrega.tot(db)
+    taules = {t: ([c.capitalize() for c in camps], [[f[c] or '' for c in camps] for f in llistes[t]])
+              for t, camps in CAMPS.items()}
+    taules['assignacions'] = (carrega.TITOLS, [
+        [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora']]
+        for a in feina['assignacions']])
+    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
+        [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], g['assignades'], g['previstes'],
+         g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles'])]
+        for g in feina['quadre']['grups']])
+    taules['hores-docents'] = (['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'], [
+        [d['codi'], d['departament'] or '', d['assignades'], d['previstes'], _estat(d['assignades'], d['previstes'])]
+        for d in feina['quadre']['docents']])
+    taules['franges'] = (['Número', 'Inici', 'Final', 'Tipus'], [
+        [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
+    taules['blocs'] = (['Bloc'], [[b] for b in llistes['blocs']])
+    return taules
+
+
+def excel(db, llista):
+    """Un Excel amb una llista, o amb totes si `llista` és 'tot'."""
+    if llista != 'tot' and llista not in FULLS:
+        raise Error('Aquesta llista no existeix.')
+    taules = _taules(db)
+    llibre = openpyxl.Workbook()
+    llibre.remove(llibre.active)
+    for clau in (FULLS if llista == 'tot' else [llista]):
+        importa.escriu_full(llibre.create_sheet(FULLS[clau]), *taules[clau])
+    return importa.desa_llibre(llibre)
+
+
+def importa_tot(db, contingut):
+    """Carrega una descàrrega completa dins d'un horari nou i buit."""
+    llibre = importa.obre_excel(contingut)
+    fulls = {f.title: [list(x) for x in f.iter_rows(values_only=True)] for f in llibre.worksheets}
+    if not all(FULLS[t] in fulls for t in CAMPS):
+        raise Error('Aquest Excel no és una descàrrega completa d\'Horaria («Descarrega-ho tot»).')
+
+    def files(clau):
+        """Les files d'un full, com a diccionaris segons la capçalera."""
+        full = fulls.get(FULLS[clau]) or [[]]
+        return [{t: importa._text(v) for t, v in zip(full[0], fila)} for fila in full[1:]]
+
+    if FULLS['blocs'] in fulls:
+        noms = [f['Bloc'] for f in files('blocs') if f.get('Bloc')]
+        with db:
+            db.execute('delete from bloc')
+            db.executemany('insert or ignore into bloc values(?)', [(n,) for n in noms])
+    for taula in CAMPS:
+        importa.importa_files(db, taula, fulls[FULLS[taula]], dades.BLOC_INICIAL)
+
+    if FULLS['franges'] in fulls:
+        with db:
+            db.execute('delete from franja')
+        for f in files('franges'):
+            carrega.desa_franja(db, {'num': f['Número'], 'inici': f['Inici'], 'final': f['Final'],
+                                     'tipus': f['Tipus']}, 'nova')
+    if FULLS['assignacions'] in fulls:
+        carrega.importa_files(db, fulls[FULLS['assignacions']])
+    torns = {nom: clau for clau, nom in NOMS_TORN.items()}
+    for f in files('hores-grups'):
+        carrega.desa_previsio(db, {'tipus': 'grup', 'codi': f['Grup'], 'hores': f['Previstes'],
+                                   'torn': torns.get(f['Torn'])})
+    for f in files('hores-docents'):
+        carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})

@@ -11,7 +11,7 @@ let feina;
 let pestanyaFeina = 'assignacions';
 
 async function llegeixFeina() {
-  feina = await demana('/api/carrega');
+  feina = await demana(adreca('/api/carrega'));
   pintaFeina();
 }
 
@@ -110,6 +110,9 @@ function pintaFeina() {
   $('explicacio-feina').textContent = PESTANYES_FEINA[pestanyaFeina].explicacio;
   $('afegeix-feina').hidden = !['assignacions', 'franges'].includes(pestanyaFeina);
   $('importa-feina').hidden = $('plantilla-feina').hidden = pestanyaFeina !== 'assignacions';
+  const llista = {grups: 'hores-grups', docents: 'hores-docents'}[pestanyaFeina] || pestanyaFeina;
+  $('descarrega-feina').href = adreca('/exporta', {llista});
+  $('descarrega-feina').title = 'Totes les files, de tots els blocs';
   $('avisos-feina').replaceChildren(...feina.quadre.avisos.map(textContent => el('li', {textContent})));
 
   const taula = taulaFeina();

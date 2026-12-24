@@ -11,6 +11,10 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 ## Decisions
 - Es comença de nou. El primer pas és crear o importar les dades d'un horari nou, sense partir d'un horari fet.
 - L'horari d'ESO i Batxillerat es crea separat del de cada família de Cicles Formatius. Cada part és un «bloc».
+- Abans de treballar es tria l'institut i el curs. Cada parella institut i curs és un horari independent.
+- Un horari nou pot partir de les dades d'un curs anterior, per modificar-les, sense tocar l'original.
+- Totes les llistes s'han de poder descarregar amb les dades de l'horari en curs.
+- Les plantilles d'importació expliquen amb un exemple què s'ha d'escriure a cada columna.
 - Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
 - Del professorat només es desa el codi i el departament: ni noms ni DNI.

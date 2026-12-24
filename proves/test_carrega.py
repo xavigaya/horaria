@@ -115,7 +115,7 @@ class ProvesImportarCarrega(AmbLlistes):
 class ProvesServidorCarrega(AmbLlistes):
     def setUp(self):
         super().setUp()
-        self.servidor = servidor.crea(self.cami, port=0)
+        self.servidor = servidor.crea(self.cami.parent, port=0)
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
         self.adreca = f'http://127.0.0.1:{self.servidor.server_address[1]}'
 
@@ -126,9 +126,10 @@ class ProvesServidorCarrega(AmbLlistes):
 
     def test_desar_i_llegir_la_carrega(self):
         cos = json.dumps({'grup': '1A', 'materia': 'MAT', 'profs': '', 'hores': '2'}).encode()
-        peticio = urllib.request.Request(self.adreca + '/api/carrega/desa', data=cos, headers={'X-Horaria': '1'})
+        peticio = urllib.request.Request(self.adreca + '/api/carrega/desa?h=prova', data=cos,
+                                         headers={'X-Horaria': '1'})
         urllib.request.urlopen(peticio).close()
-        with urllib.request.urlopen(self.adreca + '/api/carrega') as resposta:
+        with urllib.request.urlopen(self.adreca + '/api/carrega?h=prova') as resposta:
             self.assertEqual(json.load(resposta)['assignacions'][0]['hores'], 2)
 
 

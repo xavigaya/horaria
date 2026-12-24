@@ -13,6 +13,7 @@ const AMB_BLOC = ['grups', 'materies'];
 const ETIQUETES = {codi: 'Codi', nom: 'Nom', departament: 'Departament'};
 
 let dades;
+let horari = sessionStorage.getItem('horari') || '';  // l'institut i curs amb què es treballa
 let pestanya = 'professorat';
 let temporitzador;
 const $ = id => document.getElementById(id);
@@ -42,9 +43,11 @@ async function demana(cami, opcions) {
   return resultat;
 }
 
+// Totes les adreces diuen de quin horari es parla.
+const adreca = (cami, parametres = {}) => `${cami}?${new URLSearchParams({h: horari, ...parametres})}`;
+
 function envia(cami, cos, parametres = {}) {
-  return demana(`${cami}?${new URLSearchParams(parametres)}`,
-    {method: 'POST', headers: {'X-Horaria': '1'}, body: cos});
+  return demana(adreca(cami, parametres), {method: 'POST', headers: {'X-Horaria': '1'}, body: cos});
 }
 
 const opcio = ([value, textContent]) => el('option', {value, textContent});
@@ -96,7 +99,7 @@ function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fe
 }
 
 async function carrega(bloc = $('bloc').value) {
-  dades = await demana('/api/dades');
+  dades = await demana(adreca('/api/dades'));
   $('bloc').replaceChildren(...dades.blocs.map(b => el('option', {value: b, textContent: b})));
   if (dades.blocs.includes(bloc)) $('bloc').value = bloc;
   pinta();
@@ -117,6 +120,8 @@ function pinta() {
   }, l.titol, el('span', {className: 'compte', textContent: delBloc(clau).length}))));
   $('explicacio').textContent = explicacio;
   $('plantilla').href = `/plantilla?taula=${pestanya}`;
+  $('descarrega').href = adreca('/exporta', {llista: pestanya});
+  $('descarrega').title = AMB_BLOC.includes(pestanya) ? 'Totes les files, de tots els blocs' : 'Totes les files';
 
   const cerca = senseAccents($('cerca').value.trim());
   const totes = delBloc(pestanya);
@@ -222,7 +227,8 @@ $('fitxer').onchange = async e => {
 };
 
 async function pintaCopies() {
-  const copies = await demana('/api/copies');
+  $('descarrega-copia').href = adreca('/copia');
+  const copies = await demana(adreca('/api/copies'));
   $('copies').replaceChildren(...copies.map(c => el('tr', {},
     el('td', {textContent: c.data}),
     el('td', {textContent: c.explicacio}),
@@ -259,12 +265,15 @@ async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  for (const nom of ['dades', 'carrega', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
+  for (const nom of ['horaris', 'dades', 'carrega', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
   // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
-  if (vista !== 'copies') $(`vista-${vista}`).querySelector('header').append($('blocs'));
+  const ambBloc = vista === 'dades' || vista === 'carrega';
+  if (ambBloc) $(`vista-${vista}`).querySelector('header').append($('blocs'));
   $('nou-bloc').hidden = $('esborra-bloc').hidden = vista !== 'dades';
   try {
-    if (vista === 'copies') {
+    if (vista === 'horaris') {
+      await pintaHoraris();
+    } else if (vista === 'copies') {
       await pintaCopies();
     } else {
       await carrega();
@@ -277,4 +286,3 @@ async function mostra(vista) {
 
 for (const boto of document.querySelectorAll('[data-vista]')) boto.onclick = () => mostra(boto.dataset.vista);
 $('dialeg-no').onclick = () => $('dialeg').close();
-mostra('dades');
