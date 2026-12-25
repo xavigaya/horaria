@@ -23,6 +23,8 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
 - Els blocs es poden generar tots alhora o d'un en un.
 - Regles del professorat, per a tot el centre i opcionals: màxim d'hores lliures setmanals i mínim d'hores al dia.
+- Reunions de departament amb dia i hora fixos.
+- Guàrdies: mínim 4 docents a cada hora a ESO i Batxillerat; a Cicles Formatius, 2 o 3 (recomanable).
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
 - Del professorat només es desa el codi i el departament: ni noms ni DNI.
 - Al formulari no es demanaran mai els motius de la desiderata.

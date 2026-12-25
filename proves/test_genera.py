@@ -7,7 +7,7 @@ import openpyxl
 
 from test_dades import Base
 
-from app import carrega, dades, exporta, genera
+from app import carrega, dades, exporta, genera, sense_grup
 
 BLOC = 'ESO i Batxillerat'
 CICLES = 'CF Inventats'
@@ -102,17 +102,75 @@ class ProvesGenera(Escola):
 
     def test_les_graelles_i_les_descarregues(self):
         genera.genera(self.db, BLOC)
-        self.assertEqual(genera.codis(self.db, BLOC),
-                         {'grup': ['1A', '1B'], 'docent': ['P1', 'P2', 'P3'], 'aula': ['A1', 'A2', 'A3']})
+        self.assertEqual(genera.codis(self.db, BLOC), {'grup': ['1A', '1B'], 'docent': ['P1', 'P2', 'P3'],
+                                                       'aula': ['A1', 'A2', 'A3'], 'guardia': ['Guàrdies']})
         entrades = [e for f in genera.graella(self.db, BLOC, 'docent', 'P2')['files']
                     for casella in f['caselles'] for e in casella]
-        self.assertEqual(len(entrades), 8)
+        self.assertEqual(len([e for e in entrades if e[0] != 'Guàrdia']), 8)
         self.assertIn(['1A, 1B · FRA', 'A1'], entrades)
         llibre = openpyxl.load_workbook(io.BytesIO(exporta.horari(self.db, BLOC, 'grup')))
         self.assertEqual(llibre.sheetnames, ['1A', '1B'])
         self.assertEqual(llibre['1A'].max_row, 1 + len(carrega.franges(self.db)))
         tot = openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, 'tot')))
-        self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()))
+        guardies = sense_grup.reparteix(self.db)[0]
+        self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()) + len(guardies))
+        self.assertEqual(openpyxl.load_workbook(io.BytesIO(exporta.horari(self.db, BLOC, 'guardia'))).sheetnames,
+                         ['Guàrdies'])
+
+    def docent_de(self, codi, departament):
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': codi, 'departament': departament}, 'edita')
+
+    def test_la_reunio_de_departament_queda_lliure(self):
+        for codi in ('P1', 'P2'):
+            self.docent_de(codi, 'CIE')
+        genera.genera(self.db)
+        sense_grup.desa_reunio(self.db, {'departament': 'CIE', 'dia': '0', 'franja': '3'})
+        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+        for regles in ({}, {'minim': '2'}):
+            genera.desa_regles(self.db, regles)
+            genera.genera(self.db)
+            for s in self.sessions():
+                if (s['dia'], s['franja']) == (0, 3):
+                    self.assertNotIn(s['profs'], ('P1', 'P2'))
+        files = genera.graella(self.db, BLOC, 'docent', 'P1')['files']
+        casella = next(f for f in files if f['franja']['num'] == 3)['caselles'][0]
+        self.assertEqual(casella, [['Reunió de departament', 'CIE']])
+        sense_grup.desa_reunio(self.db, {'departament': 'CIE', 'dia': '', 'franja': ''})
+        self.assertEqual(sense_grup.reunions(self.db), [])
+        with self.assertRaisesRegex(dades.Error, 'departament'):
+            sense_grup.desa_reunio(self.db, {'departament': 'XXX', 'dia': '0', 'franja': '1'})
+        with self.assertRaisesRegex(dades.Error, 'hora de classe'):
+            sense_grup.desa_reunio(self.db, {'departament': 'CIE', 'dia': '0', 'franja': '17'})
+
+    def test_diu_quan_la_reunio_impedeix_l_horari(self):
+        # Cinc hores que només poden ser a primera: el docent necessita els cinc dies.
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P9', 'departament': 'INF'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': 'Q1', 'bloc': 'CF U'}, 'nova')
+        carrega.desa(self.db, {'grup': 'Q1', 'materia': 'TAL', 'profs': 'P9', 'hores': '5'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q1', 'torn': 'mati', 'desde': '1', 'fins': '1'})
+        sense_grup.desa_reunio(self.db, {'departament': 'INF', 'dia': '2', 'franja': '1'})
+        with self.assertRaisesRegex(dades.Error, 'reunions de departament'):
+            genera.genera(self.db, 'CF U', segons=3)
+
+    def test_les_guardies(self):
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:  # un horari posat a mà: P8 fa la primera hora de dilluns i P9 la segona
+            self.db.executemany('insert into sessio values(?,?,?,?,?,?,?)', [
+                ('CF U', 0, 1, 'Q1', 'TAL', 'P8', ''), ('CF U', 0, 2, 'Q2', 'TAL', 'P9', '')])
+        self.assertEqual(sense_grup.demanades(self.db, 'CF U'), 2)
+        self.assertEqual(sense_grup.demanades(self.db, BLOC), 4)
+        guardies, mancances = sense_grup.reparteix(self.db)
+        self.assertEqual(guardies, [('CF U', 0, 1, 'P9'), ('CF U', 0, 2, 'P8')])
+        self.assertEqual(mancances, {('CF U', 0, 1): 1, ('CF U', 0, 2): 1})
+        sense_grup.desa_guardies(self.db, {'bloc': 'CF U', 'docents': '1', 'maxim': '3'})
+        self.assertEqual(sense_grup.reparteix(self.db)[1], {})
+        sense_grup.desa_guardies(self.db, {'bloc': 'CF U', 'docents': '1', 'maxim': '0'})
+        self.assertEqual(sense_grup.reparteix(self.db)[0], [])
+        files = genera.graella(self.db, 'CF U', 'guardia', 'Guàrdies')['files']
+        self.assertEqual(files[0]['caselles'][0], [['Ningú', 'En falten 1']])
 
     def dies_de(self, docent):
         """Per a cada dia, les posicions (sense comptar esbarjos) on el docent té classe."""

@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrega, copies, dades, exporta, genera, horaris, importa
+from . import carrega, copies, dades, exporta, genera, horaris, importa, sense_grup
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -166,6 +166,8 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/franja/esborra': lambda: carrega.esborra_franja(db, x.get('num')),
             '/api/previsio': lambda: carrega.desa_previsio(db, x),
             '/api/regles': lambda: genera.desa_regles(db, x),
+            '/api/guardies': lambda: sense_grup.desa_guardies(db, x),
+            '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
         }
         if ruta in feina:
             copies.fes(cami, 'canviar')

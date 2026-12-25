@@ -14,14 +14,14 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import carrega, dades
+from . import carrega, dades, sense_grup
 from .dades import Error
 
 DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
 SEGONS = 120  # temps màxim per trobar una solució
 SEGONS_DIAGNOSTIC = 15  # temps per esbrinar quina regla ho impedeix
 PES_DIES_DIFERENTS = 95  # les sessions d'una matèria en dies diferents: gairebé sempre
-VISTES = ('grup', 'docent', 'aula')
+VISTES = ('grup', 'docent', 'aula', 'guardia')
 
 
 def troba_fet():
@@ -176,6 +176,11 @@ def problema(db, *blocs):
     r = {clau: valor for clau, valor in regles(db).items() if valor is not None}
     if r:  # només quan n'hi ha, perquè els horaris fets sense regles no constin com a canviats
         p['regles'] = r
+    docents = {x for a in files for x in carrega._separa(a['profs'])}
+    reunions = {x: sorted([dia, index[franja]] for dia, franja in hores)
+                for x, hores in sense_grup.dels_docents(db).items() if x in docents}
+    if reunions:
+        p['reunions'] = reunions
     return p
 
 
@@ -222,6 +227,9 @@ def _hores(etiqueta, caselles):
 
 
 def escriu(p, ocupat, sense_forats, amb_primera, cami):
+    ocupat = dict(ocupat)  # a les hores de reunió el docent tampoc no pot fer classe
+    for x, hores in p.get('reunions', {}).items():
+        ocupat['P', x] = ocupat.get(('P', x), set()) | {(dia, hora) for dia, hora in hores}
     arrel = ET.Element('fet', version='7.0.8')
     _omple(arrel, [('Mode', 'Official'), ('Institution_Name', 'Centre'), ('Comments', None)])
     _omple(arrel, [('Days_List', [('Number_of_Days', len(DIES))] + [('Day', [('Name', d)]) for d in DIES])])
@@ -237,7 +245,8 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
                    sorted({nom('G', a['grup']) for a in hi_son}))
                   for unitat, durada, hi_son in p['activitats']]
 
-    # Amb regles del professorat, les hores que un docent ja té en altres blocs hi van com a classes fixades:
+    # Amb regles del professorat, les reunions i les hores que un docent ja té en altres blocs hi van com a
+    # classes fixades:
     # així compten per als forats i per al mínim del dia. Si no, n'hi ha prou de marcar-les com a ocupades.
     regles_prof = p.get('regles', {})
     docents = [clau for clau in noms if clau[0] == 'P']
@@ -358,6 +367,8 @@ def _per_que_no(p, ocupat, sense_forats, segons):
                 'canvia-ho a «Càrrega», «Hores per grup».')
     if p.get('regles') and _col_loca({**p, 'regles': {}}, ocupat, sense_forats, True, segons):
         return 'Si afluixes les regles del professorat, sí que n\'hi ha.'
+    if p.get('reunions') and _col_loca({**p, 'reunions': {}}, ocupat, sense_forats, True, segons):
+        return 'Si treus o mous les reunions de departament, sí que n\'hi ha.'
     if sense_forats and _col_loca(p, ocupat, False, False, segons):
         return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
     return 'Revisa les hores del professorat, les aules i les hores de cada grup.'
@@ -420,7 +431,10 @@ def _codis_de(sessio, vista):
 def codis(db, bloc):
     """Els grups, docents i aules que surten a l'horari del bloc."""
     del_bloc = [s for s in _sessions(db) if s['bloc'] == bloc]
-    return {v: sorted({c for s in del_bloc for c in _codis_de(s, v)}) for v in VISTES}
+    llistes = {v: sorted({c for s in del_bloc for c in _codis_de(s, v)}) for v in ('grup', 'docent', 'aula')}
+    # De guàrdies n'hi ha una sola graella per bloc.
+    llistes['guardia'] = ['Guàrdies'] if del_bloc and sense_grup.demanades(db, bloc) else []
+    return llistes
 
 
 def estat(db, bloc):
@@ -434,17 +448,40 @@ def estat(db, bloc):
     generat = None
     if fila:
         generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
+    mancances = sense_grup.reparteix(db)[1]
     return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
-            'regles': regles(db)}
+            'regles': regles(db),
+            'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
+                         'falten': sum(1 for b, _, _ in mancances if b == bloc)},
+            'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),
+            'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe']}
+
+
+def _graella_de_guardies(db, bloc):
+    """Qui fa guàrdia al bloc a cada hora, i quants en falten."""
+    guardies, mancances = sense_grup.reparteix(db)
+
+    def casella(franja, dia):
+        docents = [p for b, d, f, p in guardies if (b, d, f) == (bloc, dia, franja)]
+        falten = mancances.get((bloc, dia, franja), 0)
+        if not docents and not falten:
+            return []
+        return [[', '.join(docents) or 'Ningú', f'En falten {falten}' if falten else '']]
+
+    return {'files': [{'franja': f, 'caselles': [casella(f['num'], d) for d in range(len(DIES))]}
+                      for f in carrega.franges(db)]}
 
 
 def graella(db, bloc, vista, codi):
     """La setmana d'un grup, docent o aula: per a cada franja i dia, les classes com a parelles de línies.
 
-    Del docent i de l'aula surten les classes de tots els blocs; del grup, les del seu.
+    Del docent i de l'aula surten les classes de tots els blocs; del grup, les del seu. Del docent també les
+    guàrdies i la reunió de departament.
     """
     if vista not in VISTES:
         raise Error('Aquesta vista no existeix.')
+    if vista == 'guardia':
+        return _graella_de_guardies(db, bloc)
     triades = {}
     for s in _sessions(db):
         if codi in _codis_de(s, vista) and (vista != 'grup' or s['bloc'] == bloc):
@@ -458,15 +495,32 @@ def graella(db, bloc, vista, codi):
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ' · '.join(x for x in segona if x)]
 
+    altres = {}  # (franja, dia) → guàrdies i reunions del docent
+    if vista == 'docent':
+        for b, dia, franja, p in sense_grup.reparteix(db)[0]:
+            if p == codi:
+                altres[franja, dia] = [['Guàrdia', b]]
+        for (dia, franja), departament in sense_grup.dels_docents(db).get(codi, {}).items():
+            altres.setdefault((franja, dia), []).append(['Reunió de departament', departament])
+
     return {'files': [{'franja': f, 'caselles': [
-        [linies(c, g) for c, g in sorted(triades.get((f['num'], d), {}).items())] for d in range(len(DIES))]}
-        for f in carrega.franges(db)]}
+        [linies(c, g) for c, g in sorted(triades.get((f['num'], d), {}).items())] + altres.get((f['num'], d), [])
+        for d in range(len(DIES))]} for f in carrega.franges(db)]}
 
 
 def llista_de_sessions(db):
-    """Totes les sessions generades, per a la descàrrega completa."""
+    """Totes les sessions generades, amb les reunions i les guàrdies, per a la descàrrega completa."""
     franges = {f['num']: (i, f) for i, f in enumerate(carrega.franges(db))}
-    sessions = sorted((s for s in _sessions(db) if s['franja'] in franges),
+    totes = _sessions(db)
+    sense = lambda bloc, dia, franja, materia, profs: {
+        'bloc': bloc, 'dia': dia, 'franja': franja, 'grup': '', 'materia': materia, 'profs': profs, 'aula': ''}
+    if totes:
+        totes += [sense(b, d, f, 'Guàrdia', p) for b, d, f, p in sense_grup.reparteix(db)[0]]
+        for r in sense_grup.reunions(db):
+            docents = sorted(p for p, hores in sense_grup.dels_docents(db).items() if r['departament'] in hores.values())
+            totes.append(sense('', r['dia'], r['franja'], f'Reunió de departament {r["departament"]}',
+                               ', '.join(docents)))
+    sessions = sorted((s for s in totes if s['franja'] in franges),
                       key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup']))
     return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula'],
             [[s['bloc'], DIES[s['dia']], franges[s['franja']][1]['inici'], franges[s['franja']][1]['final'],

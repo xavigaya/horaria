@@ -18,7 +18,7 @@ Es fa per parts, i cada part es prova abans de passar a la següent.
 |---|---|---|
 | 5.1 | Generar tots els blocs alhora (o continuar d'un en un) | Programada, pendent de provar |
 | 5.2 | Professorat: màxim d'hores lliures i mínim d'hores el dia que ve | Programada, pendent de provar |
-| 5.3 | Reunions a hora fixa i docents de guàrdia | Cal concretar-ho |
+| 5.3 | Reunions de departament i docents de guàrdia | Programada, pendent de provar |
 | 5.4 | Matèries que només es poden fer a certes hores | Pendent |
 | 5.5 | Sessions amb l'esbarjo al mig | Pendent |
 | 5.6 | Matèries que només es fan una part del curs | Cal concretar-ho |
@@ -94,6 +94,6 @@ El programari previst és gratuït. Abans de qualsevol despesa, de publicar el f
 
 - Com arriba ara la càrrega lectiva de cada departament? (hi ha una plantilla Excel; cal veure si els serveix)
 - Cal poder treure la càrrega d'un horari ja fet del curs anterior (exportació d'iEduca o Kronowin)? Ara només es copia d'un horari fet amb Horaria.
-- Quines reunions tenen hora fixa i quants docents de guàrdia calen a cada hora? (cal per a la part 5.3)
+- Quantes guàrdies setmanals pot fer com a màxim un docent? Ara són 3 de sèrie.
 - Les matèries de mig curs, són semestrals o trimestrals, i quines comparteixen l'hora? (cal per a la part 5.6)
 - El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)

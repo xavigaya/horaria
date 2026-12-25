@@ -147,3 +147,9 @@ p.error { color: var(--vermell); }
 .regles legend { padding: 0; margin-bottom: .35rem; font-weight: 600; }
 .regles label { display: flex; align-items: center; gap: .5rem; }
 .regles select { width: auto; }
+.regles input[type="number"] { width: 5rem; }
+.reunions { margin: 0 0 .75rem; font-size: .9rem; }
+.reunions summary { cursor: pointer; font-weight: 600; }
+.reunio { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
+.reunio span { min-width: 14rem; }
+.reunio select { width: auto; }

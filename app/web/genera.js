@@ -1,5 +1,6 @@
 // El pas 4: generar l'horari d'un bloc i veure'l per grup, docent i aula. Fa servir les funcions d'app.js.
-const VISTES_HORARI = {grup: 'Per grup', docent: 'Per docent', aula: 'Per aula'};
+const VISTES_HORARI = {grup: 'Per grup', docent: 'Per docent', aula: 'Per aula', guardia: 'Guàrdies'};
+const DIES_SETMANA = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
 
 let generacio;  // l'estat del bloc triat
 let vistaHorari = 'grup';
@@ -27,6 +28,7 @@ async function llegeixGenera() {
     if (valor !== null && ![...tria.options].some(o => o.value === String(valor))) tria.append(opcio([valor, valor]));
     tria.value = valor ?? '';
   }
+  pintaSenseGrup();
   $('estat-genera').textContent = !disponible
     ? 'No trobo el motor d\'horaris FET en aquest ordinador. S\'ha d\'instal·lar (paquet «fet»).'
     : generat ? `Generat el ${generat.quan}.${generat.canviat ? ' Atenció: les dades han canviat des de llavors.' : ''}`
@@ -40,16 +42,19 @@ async function pintaGraella() {
   $('vistes-horari').replaceChildren(...Object.entries(VISTES_HORARI).map(([clau, titol]) => el('button', {
     className: clau === vistaHorari ? 'activa' : '',
     onclick: () => { vistaHorari = clau; pintaGraella().catch(error => avisa(error.message, true)); },
-  }, titol, el('span', {className: 'compte', textContent: generacio.codis[clau].length}))));
+  }, titol, clau === 'guardia' ? '' : el('span', {className: 'compte', textContent: generacio.codis[clau].length}))));
 
   const codis = generacio.codis[vistaHorari];
   const triat = codis.includes($('codi-horari').value) ? $('codi-horari').value : codis[0] || '';
   $('codi-horari').replaceChildren(...codis.map(c => opcio([c, c])));
   $('codi-horari').value = triat;
   $('baixa-graella').disabled = $('baixa-graelles').disabled = !triat;
+  // De guàrdies només n'hi ha una graella: no cal triar res.
+  $('codi-horari').hidden = $('baixa-graelles').hidden = vistaHorari === 'guardia';
   if (!triat) {
     $('graella').replaceChildren(el('tr', {}, el('td', {colSpan: 6, className: 'buit',
-      textContent: vistaHorari === 'aula' ? 'Cap classe té aula. Posa-la al pas «Càrrega».' : 'No hi ha res.'})));
+      textContent: {aula: 'Cap classe té aula. Posa-la al pas «Càrrega».',
+        guardia: 'No es demanen guàrdies en aquest bloc.'}[vistaHorari] || 'No hi ha res.'})));
     return;
   }
   const {files} = await demana(adreca('/api/graella', {bloc: $('bloc').value, vista: vistaHorari, codi: triat}));
@@ -63,15 +68,46 @@ async function pintaGraella() {
   }));
 }
 
-async function desaRegles() {
+const desaRegles = () => desa('/api/regles', {forats: $('regla-forats').value, minim: $('regla-minim').value});
+$('regla-forats').onchange = $('regla-minim').onchange = desaRegles;
+
+// Guàrdies i reunions de departament
+function pintaSenseGrup() {
+  const {guardies, departaments, reunions, franges, generat} = generacio;
+  $('guardia-docents').value = guardies.docents;
+  $('guardia-maxim').value = guardies.maxim;
+  $('estat-guardies').textContent = !generat || !guardies.docents ? ''
+    : guardies.falten ? `Falten docents de guàrdia a ${guardies.falten} hores. Mira-ho a la pestanya «Guàrdies», o puja el màxim per docent.`
+    : 'Totes les hores tenen els docents de guàrdia demanats.';
+  $('reunions').replaceChildren(...departaments.map(departament => {
+    const reunio = reunions.find(r => r.departament === departament);
+    const dia = el('select', {ariaLabel: `Dia de la reunió de ${departament}`},
+      opcio(['', 'Sense reunió']), ...DIES_SETMANA.map((nom, i) => opcio([i, nom])));
+    const hora = el('select', {ariaLabel: `Hora de la reunió de ${departament}`},
+      opcio(['', 'Tria l\'hora']), ...franges.map(f => opcio([f.num, `${f.inici}–${f.final}`])));
+    dia.value = reunio?.dia ?? '';
+    hora.value = reunio?.franja ?? '';
+    // Es desa quan hi ha dia i hora, o quan es treu el dia.
+    dia.onchange = hora.onchange = () => {
+      if (dia.value === '' || hora.value !== '') desa('/api/reunio', {departament, dia: dia.value, franja: hora.value});
+    };
+    return el('div', {className: 'reunio'}, el('span', {textContent: departament}), dia, hora);
+  }));
+  if (!departaments.length) {
+    $('reunions').append(el('p', {className: 'nota', textContent: 'Posa el departament al professorat, al pas «Dades».'}));
+  }
+}
+
+async function desa(ruta, valors) {
   try {
-    await envia('/api/regles', JSON.stringify({forats: $('regla-forats').value, minim: $('regla-minim').value}));
+    await envia(ruta, JSON.stringify(valors));
     await llegeixGenera();
   } catch (error) {
     avisa(error.message, true);
   }
 }
-$('regla-forats').onchange = $('regla-minim').onchange = desaRegles;
+$('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/guardies',
+  {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
 async function generaHorari(tots) {
   const bloc = $('bloc').value;
