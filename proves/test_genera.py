@@ -229,7 +229,8 @@ class ProvesGenera(Escola):
         self.sessio_llarga(4, '2+2')
         franges = [f['num'] for f in carrega.franges(self.db) if f['tipus'] == 'classe']
         with self.db:  # en un altre bloc, P9 ja està ocupat de dimarts a divendres
-            self.db.executemany('insert into sessio values(?,?,?,?,?,?,?)', [
+            self.db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula) '
+                                'values(?,?,?,?,?,?,?)', [
                 (BLOC, dia, franja, '1A', 'MAT', 'P9', '') for dia in range(1, 5) for franja in franges])
         genera.genera(self.db, 'CF U', segons=8)
         self.assertEqual({s['dia'] for s in self.sessions() if s['bloc'] == 'CF U'}, {0})
@@ -242,7 +243,8 @@ class ProvesGenera(Escola):
     def test_les_guardies(self):
         dades.afegeix_bloc(self.db, 'CF U')
         with self.db:  # un horari posat a mà: P8 fa la primera hora de dilluns i P9 la segona
-            self.db.executemany('insert into sessio values(?,?,?,?,?,?,?)', [
+            self.db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula) '
+                                'values(?,?,?,?,?,?,?)', [
                 ('CF U', 0, 1, 'Q1', 'TAL', 'P8', ''), ('CF U', 0, 2, 'Q2', 'TAL', 'P9', '')])
         self.assertEqual(sense_grup.demanades(self.db, 'CF U'), 2)
         self.assertEqual(sense_grup.demanades(self.db, BLOC), 4)
@@ -410,6 +412,52 @@ class ProvesComprovacions(Escola):
                 self.db.execute("delete from carrega where grup='1B' and materia='ALE'")
         carrega.desa(self.db, {**fila, 'profs': 'P2', 'aula': 'A1'})
         self.assertIn('P2 hi fa ALE i FRA', genera.problema(self.db, BLOC)['avisos'][0])
+
+    def rotacio(self):
+        """Tres matèries trimestrals que van rodant entre 1A i 1B, a la mateixa hora i amb els mateixos docents."""
+        with self.db:
+            for codi in ('MUS', 'PLA', 'TEC'):
+                dades.desa(self.db, 'materies', {'codi': codi, 'bloc': BLOC}, 'nova')
+        for grup, ordre in (('1A', ('MUS', 'PLA', 'TEC')), ('1B', ('PLA', 'TEC', 'MUS'))):
+            for trimestre, materia in enumerate(ordre, 1):
+                carrega.desa(self.db, {'grup': grup, 'materia': materia, 'hores': '2', 'alhora': 'ROT',
+                                       'profs': {'MUS': 'P1', 'PLA': 'P2', 'TEC': 'P3'}[materia],
+                                       'trimestre': str(trimestre)})
+
+    def test_rotacio_trimestral(self):
+        self.assertFalse(any('trimestre' in a for _, _, hi_son in genera.problema(self.db, BLOC)['activitats']
+                             for a in hi_son))  # sense trimestres, els horaris fets no consten com a canviats
+        self.rotacio()
+        self.assertEqual(genera.problema(self.db, BLOC)['avisos'], [])
+        quadre = carrega.quadre(self.db)
+        self.assertEqual(quadre['avisos'], [])
+        self.assertEqual([g['assignades'] for g in quadre['grups'] if g['codi'] == '1A'], [11])
+        genera.genera(self.db, BLOC)
+        rotacio = [s for s in self.sessions() if s['materia'] in ('MUS', 'PLA', 'TEC')]
+        self.assertEqual(len({(s['dia'], s['franja']) for s in rotacio}), 2)  # tot va a les mateixes dues hores
+        self.assertEqual(len(rotacio), 12)
+        self.assertEqual({(s['grup'], s['aula']) for s in rotacio}, {('1A', 'A1'), ('1B', 'A2')})
+        textos = [e[0] for f in genera.graella(self.db, BLOC, 'grup', '1A')['files'] for c in f['caselles'] for e in c]
+        self.assertIn('MUS · 1r trim.', textos)
+        self.assertIn('TEC · 3r trim.', textos)
+
+    def test_el_trimestre_es_descarrega_i_es_torna_a_importar(self):
+        self.rotacio()
+        abans = [(a['grup'], a['materia'], a['trimestre']) for a in carrega.assignacions(self.db)]
+        contingut = exporta.excel(self.db, 'assignacions')
+        with self.db:
+            self.db.execute('update carrega set trimestre=0')
+        carrega.importa(self.db, contingut)
+        self.assertEqual([(a['grup'], a['materia'], a['trimestre']) for a in carrega.assignacions(self.db)], abans)
+        with self.assertRaisesRegex(dades.Error, 'trimestre ha de ser'):
+            carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'hores': '1', 'trimestre': '4'})
+
+    def test_avisa_de_les_hores_que_queden_lliures_part_del_curs(self):
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'hores': '1', 'trimestre': '1'})
+        carrega.desa(self.db, {'grup': '1B', 'materia': 'TAL', 'hores': '1', 'trimestre': '2', 'alhora': 'ROT'})
+        avisos = carrega.quadre(self.db)['avisos']
+        self.assertIn('1A · TAL és d\'un trimestre', avisos[0])
+        self.assertIn('el grup 1B no hi té res al 1r i 3r trimestre', avisos[1])
 
     def test_sessio_massa_llarga_per_cabre_entre_esbarjos(self):
         carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': '', 'hores': '3', 'repartiment': '3'})

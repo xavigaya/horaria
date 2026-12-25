@@ -25,6 +25,11 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
    L'aula es posa a cada assignació, o a «Hores per grup» com a aula del grup.
+   **Matèries trimestrals** (ESO i Batxillerat): a cada assignació es tria el trimestre i, a totes les files que
+   es relleven a la mateixa hora (siguin d'un grup o de diversos), es posa la mateixa etiqueta «Alhora». Per
+   exemple, amb l'etiqueta ROT: 1A fa música el 1r trimestre i plàstica el 2n, i 1B al revés, amb els mateixos
+   docents. Dues etiquetes diferents no comparteixen mai un docent a la mateixa hora, encara que siguin de
+   trimestres diferents.
 4. **Genera:** col·loca les classes del bloc triat i ensenya la setmana per grup, docent i aula.
    Respecta torns, esbarjos, repartiment i files «Alhora», sense xocs, tampoc amb els blocs ja generats.
    Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia).

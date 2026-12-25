@@ -21,7 +21,7 @@ Es fa per parts, i cada part es prova abans de passar a la següent.
 | 5.3 | Reunions de departament i docents de guàrdia | Programada, pendent de provar |
 | 5.4 | Matèries que només es poden fer a certes hores | Programada, pendent de provar |
 | 5.5 | Sessions amb l'esbarjo al mig (als cicles) | Programada, pendent de provar |
-| 5.6 | Matèries que només es fan una part del curs | Trimestrals i només a ESO/Batx. Cal concretar el relleu |
+| 5.6 | Matèries trimestrals (a ESO i Batxillerat), amb rotació entre grups | Programada, pendent de provar |
 
 ## Com ha de ser la interfície
 

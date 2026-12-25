@@ -18,7 +18,10 @@ COLUMNES = {
     'repartiment': ('repartiment', 'sessions'),
     'alhora': ('alhora',),
     'aula': ('aula', 'codi aula'),
+    'trimestre': ('trimestre',),
 }
+TRIMESTRES = {'': 0, '0': 0, '1': 1, '1r': 1, '2': 2, '2n': 2, '3': 3, '3r': 3}
+NOM_TRIMESTRE = {1: '1r', 2: '2n', 3: '3r'}
 # Columnes de la plantilla: títol, exemple i explicació.
 PLANTILLA = [
     ('Grup', '1ESOA', 'El codi del grup, tal com és al programa.'),
@@ -29,6 +32,8 @@ PLANTILLA = [
     ('Alhora', 'OPT1', 'Les files amb la mateixa etiqueta van a la mateixa hora (optatives, desdoblaments). '
                        'Normalment es deixa buit.'),
     ('Aula', 'A01', 'El codi de l\'aula. Buit: la del grup, si la fila no va «Alhora».'),
+    ('Trimestre', '1', '1, 2 o 3 si la matèria només es fa un trimestre. Buit: tot el curs. Les files que es '
+                       'relleven han de tenir la mateixa etiqueta a «Alhora».'),
 ]
 TITOLS = [titol for titol, _, _ in PLANTILLA]
 INSTRUCCIONS = [
@@ -99,9 +104,14 @@ def _primera_per_defecte(bloc):
 # --- Assignacions -----------------------------------------------------------------------------
 
 def assignacions(db):
-    camps = ('id', 'grup', 'materia', 'profs', 'hores', 'repartiment', 'alhora', 'aula')
-    files = db.execute(f'select {", ".join(camps)} from carrega order by grup, materia, profs')
+    camps = ('id', 'grup', 'materia', 'profs', 'hores', 'repartiment', 'alhora', 'aula', 'trimestre')
+    files = db.execute(f'select {", ".join(camps)} from carrega order by grup, materia, profs, trimestre')
     return [dict(zip(camps, f)) for f in files]
+
+
+def coincideixen(a, b):
+    """Si dues assignacions es fan en alguna mateixa època del curs."""
+    return not a.get('trimestre') or not b.get('trimestre') or a['trimestre'] == b['trimestre']
 
 
 def _codis(db):
@@ -135,28 +145,33 @@ def _revisa(x, codis):
         if 0 in parts or sum(parts) != hores:
             raise Error(f'El repartiment {repartiment} no suma {hores} hores.')
     aula = _text(x.get('aula'))
-    return {'grup': grup, 'materia': materia, 'profs': ', '.join(profs), 'hores': hores,
+    trimestre = TRIMESTRES.get(_text(x.get('trimestre')).lower())
+    if trimestre is None:
+        raise Error('El trimestre ha de ser 1, 2 o 3, o quedar buit si és tot el curs.')
+    return {'grup': grup, 'materia': materia, 'profs': ', '.join(profs), 'hores': hores, 'trimestre': trimestre,
             'repartiment': repartiment, 'alhora': _text(x.get('alhora')),
             'aula': codi('aules', aula, 'l\'aula') if aula else ''}
 
 
 def _insereix(db, a):
-    db.execute('insert into carrega(grup, materia, profs, hores, repartiment, alhora, aula) '
-               'values(:grup, :materia, :profs, :hores, :repartiment, :alhora, :aula)', a)
+    db.execute('insert into carrega(grup, materia, profs, hores, repartiment, alhora, aula, trimestre) '
+               'values(:grup, :materia, :profs, :hores, :repartiment, :alhora, :aula, :trimestre)', a)
 
 
 def desa(db, x):
     """Crea una assignació o, si porta `id`, la canvia."""
     a = _revisa(x, _codis(db))
     ident = x.get('id')
-    repetida = db.execute('select id from carrega where grup=:grup and materia=:materia and profs=:profs', a).fetchone()
+    repetida = db.execute('select id from carrega where grup=:grup and materia=:materia and profs=:profs '
+                          'and trimestre=:trimestre', a).fetchone()
     if repetida and a['profs'] and repetida[0] != ident:
         raise Error('Aquest docent ja té aquesta matèria amb aquest grup. Edita l\'assignació que hi ha.')
     with db:
         if not ident:
             _insereix(db, a)
         elif not db.execute('update carrega set grup=:grup, materia=:materia, profs=:profs, hores=:hores, '
-                            'repartiment=:repartiment, alhora=:alhora, aula=:aula where id=:id', {**a, 'id': ident}).rowcount:
+                            'repartiment=:repartiment, alhora=:alhora, aula=:aula, trimestre=:trimestre where id=:id',
+                            {**a, 'id': ident}).rowcount:
             raise Error('Aquesta assignació ja no existeix.')
 
 
@@ -192,7 +207,7 @@ def importa_files(db, files):
         except Error as e:
             errors.append(f'Fila {numero}: {e}')
             continue
-        clau = (a['grup'], a['materia'], a['profs'])
+        clau = (a['grup'], a['materia'], a['profs'], a['trimestre'])
         if a['profs'] and clau in vistes:
             errors.append(f'Fila {numero}: repeteix la fila {vistes[clau]}.')
         vistes[clau] = numero
@@ -304,7 +319,23 @@ def quadre(db):
             hores_alhora.setdefault(a['alhora'].casefold(), (a['alhora'], set()))[1].add(a['hores'])
     avisos = [f'Alhora «{nom}»: les files no tenen les mateixes hores.'
               for nom, hores in hores_alhora.values() if len(hores) > 1]
-    return {'docents': docents, 'grups': grups, 'avisos': avisos}
+    return {'docents': docents, 'grups': grups, 'avisos': avisos + _avisos_de_trimestres(totes)}
+
+
+def _avisos_de_trimestres(totes):
+    """Hores que un grup tindria lliures una part del curs."""
+    avisos, relleus = [], {}
+    for a in totes:
+        if a['alhora']:
+            relleus.setdefault((a['grup'], a['alhora'].casefold()), (a['alhora'], set()))[1].add(a['trimestre'])
+        elif a['trimestre']:
+            avisos.append(f'{a["grup"]} · {a["materia"]} és d\'un trimestre i no té «Alhora»: '
+                          'aquella hora queda lliure la resta del curs.')
+    for (grup, _), (nom, trimestres) in relleus.items():
+        if 0 not in trimestres and len(trimestres) < 3:
+            falten = ' i '.join(n for t, n in NOM_TRIMESTRE.items() if t not in trimestres)
+            avisos.append(f'Alhora «{nom}»: el grup {grup} no hi té res al {falten} trimestre.')
+    return avisos
 
 
 def tot(db):

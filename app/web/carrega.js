@@ -7,11 +7,14 @@ const PESTANYES_FEINA = {
 };
 // Columnes que es filtren triant d'una llista; a la resta s'hi escriu.
 const PER_TRIAR_FEINA = {
-  assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula'],
+  assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula', 'Trimestre'],
   grups: ['Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
   docents: ['Departament', 'Assignades', 'Previstes', 'Estat'],
   franges: ['Tipus'],
 };
+// Les matèries trimestrals només es fan en aquest bloc.
+const BLOC_TRIMESTRES = 'ESO i Batxillerat';
+const TRIMESTRES = {0: '', 1: '1r', 2: '2n', 3: '3r'};
 const TORNS = [['mati', 'Matí'], ['tarda', 'Tarda'], ['tot', 'Tot el dia']];
 
 let feina;
@@ -62,8 +65,10 @@ function taulaFeina() {
   const boto = (textContent, onclick, classe = '') =>
     el('button', {textContent, onclick, className: `discret ${classe}`});
   if (pestanyaFeina === 'assignacions') {
+    const trimestres = $('bloc').value === BLOC_TRIMESTRES;  // l'última columna, només on n'hi ha
     return {
-      columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula'],
+      columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula',
+        ...trimestres ? ['Trimestre'] : []],
       files: assignacionsDelBloc().map(a => {
         const materia = [a.materia, nomMateria(a.materia)].filter(Boolean).join(' · ');
         return {
@@ -71,7 +76,7 @@ function taulaFeina() {
           cerca: [a.grup, materia, quins(a.profs), a.alhora, a.aula].join(' '),
           caselles: [a.grup, materia,
             quins(a.profs) || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
-            a.hores, a.repartiment, a.alhora, a.aula],
+            a.hores, a.repartiment, a.alhora, a.aula, ...trimestres ? [TRIMESTRES[a.trimestre]] : []],
           botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a), 'vermell')],
         };
       }),
@@ -172,8 +177,12 @@ function formulariAssignacio(titol, a = {}) {
         ajuda: 'Per exemple 2+1. Buit: totes d\'una hora.'},
       {nom: 'alhora', etiqueta: 'Alhora (opcional)', valor: a.alhora, suggeriments: etiquetes.map(e => [e, '']),
         ajuda: 'Les files amb la mateixa etiqueta van a la mateixa hora.'},
+      ...bloc === BLOC_TRIMESTRES || a.trimestre ? [{nom: 'trimestre', etiqueta: 'Trimestre',
+        valor: a.trimestre || '', opcions: [['', 'Tot el curs'], ['1', '1r'], ['2', '2n'], ['3', '3r']],
+        ajuda: 'Per relleus entre trimestres (o entre grups), posa la mateixa etiqueta «Alhora» a totes les files.'}]
+        : [],
       {nom: 'aula', etiqueta: 'Aula (opcional)', valor: a.aula, opcions: opcionsAula('La del grup'),
-        ajuda: 'Les files «Alhora» no agafen la del grup: tria-la aquí.'},
+        ajuda: 'Les files «Alhora» que parteixen el grup no agafen la seva: tria-la aquí.'},
     ],
     fes: ({docent, codocents, ...valors}) => canviaFeina('/api/carrega/desa',
       {...valors, id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
@@ -186,7 +195,8 @@ const editaAssignacio = a => formulariAssignacio('Edita l\'assignació', a);
 function esborraAssignacio(a) {
   dialeg({
     titol: 'Esborrar l\'assignació?',
-    text: `${a.materia} amb el grup ${a.grup} (${quins(a.profs) || 'sense assignar'}).`,
+    text: `${a.materia} amb el grup ${a.grup} (${quins(a.profs) || 'sense assignar'})`
+      + `${a.trimestre ? `, ${TRIMESTRES[a.trimestre]} trimestre` : ''}.`,
     boto: 'Esborra',
     perill: true,
     fes: () => canviaFeina('/api/carrega/esborra', {id: a.id}, 'S\'ha esborrat l\'assignació.'),

@@ -31,6 +31,8 @@ COLUMNES_NOVES = (
     # Les hores de cada grup: franja on pot començar i acabar, i si comença cada dia a la primera.
     ('grup_config', 'desde', 'integer'), ('grup_config', 'fins', 'integer'), ('grup_config', 'a_primera', 'integer'),
     ('professorat', 'nom', "text not null default ''"),
+    ('carrega', 'trimestre', 'integer not null default 0'),  # 0: tot el curs
+    ('sessio', 'trimestre', 'integer not null default 0'),
 )
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.

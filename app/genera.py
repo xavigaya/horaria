@@ -137,23 +137,25 @@ def _comprova_alhora(activitats):
         if len(hi_son) < 2:
             continue
         nom = hi_son[0]['alhora']
-        aules, materies = {}, {}
-        for a in hi_son:
-            for p in carrega._separa(a['profs']):
-                materies.setdefault(p, set()).add(a['materia'])
-                if a['aula']:
-                    aules.setdefault(p, set()).add(a['aula'])
-        for p, on in sorted(aules.items()):
-            if len(on) > 1:
-                raise Error(f'Alhora «{nom}»: el docent {p} hauria de ser a la vegada a les aules '
-                            f'{" i ".join(sorted(on))}.')
-        for a, b in itertools.combinations(hi_son, 2):
-            docents = set(carrega._separa(a['profs'])) & set(carrega._separa(b['profs']))
-            if a['aula'] and a['aula'] == b['aula'] and a['materia'] != b['materia'] and not docents:
-                raise Error(f'Alhora «{nom}»: {a["materia"]} i {b["materia"]} no es poden fer a la vegada a l\'aula '
-                            f'{a["aula"]} amb docents diferents.')
-        avisos |= {f'Alhora «{nom}»: el docent {p} hi fa {" i ".join(sorted(m))} a la vegada. Comprova-ho.'
-                   for p, m in materies.items() if len(m) > 1}
+        for trimestre in carrega.NOM_TRIMESTRE:  # el que es fa en trimestres diferents no coincideix mai
+            ara = [a for a in hi_son if a.get('trimestre', trimestre) == trimestre]
+            aules, materies = {}, {}
+            for a in ara:
+                for p in carrega._separa(a['profs']):
+                    materies.setdefault(p, set()).add(a['materia'])
+                    if a['aula']:
+                        aules.setdefault(p, set()).add(a['aula'])
+            for p, on in sorted(aules.items()):
+                if len(on) > 1:
+                    raise Error(f'Alhora «{nom}»: el docent {p} hauria de ser a la vegada a les aules '
+                                f'{" i ".join(sorted(on))}.')
+            for a, b in itertools.combinations(ara, 2):
+                docents = set(carrega._separa(a['profs'])) & set(carrega._separa(b['profs']))
+                if a['aula'] and a['aula'] == b['aula'] and a['materia'] != b['materia'] and not docents:
+                    raise Error(f'Alhora «{nom}»: {a["materia"]} i {b["materia"]} no es poden fer a la vegada '
+                                f'a l\'aula {a["aula"]} amb docents diferents.')
+            avisos |= {f'Alhora «{nom}»: el docent {p} hi fa {" i ".join(sorted(m))} a la vegada. Comprova-ho.'
+                       for p, m in materies.items() if len(m) > 1}
     return sorted(avisos)
 
 
@@ -208,8 +210,18 @@ def problema(db, *blocs):
     if not files:
         raise Error('Aquest bloc no té cap assignació. Afegeix-ne al pas «Càrrega».')
     for a in files:
-        # Sense aula pròpia, la del grup; les que van alhora no, perquè el grup es reparteix.
-        a['aula'] = a['aula'] or ('' if a['alhora'] else grups[a['grup']]['aula'])
+        if not a['trimestre']:  # així els horaris sense trimestres no consten com a canviats
+            del a['trimestre']
+
+    def grup_sencer(a):
+        return not any(b is not a and b['grup'] == a['grup'] and b['alhora'].casefold() == a['alhora'].casefold()
+                       and carrega.coincideixen(a, b) for b in files)
+
+    for a in files:
+        # Sense aula pròpia, la del grup; les que van alhora no, perquè el grup es reparteix. Les que es
+        # relleven per trimestres sí: cada vegada hi és el grup sencer.
+        if not a['aula'] and (not a['alhora'] or a.get('trimestre') and grup_sencer(a)):
+            a['aula'] = grups[a['grup']]['aula']
 
     classes = [i for i, f in enumerate(franges) if f['tipus'] == 'classe']
     index = {f['num']: i for i, f in enumerate(franges)}
@@ -511,7 +523,8 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
 
     # Les hores d'una sessió són les franges de classe següents a la de començament (pot saltar l'esbarjo).
     nums = [f['num'] for f in p['franges'] if f['tipus'] == 'classe']
-    sessions = [(bloc_de[a['grup']], dia, num, a['grup'], a['materia'], a['profs'], a['aula'])
+    sessions = [(bloc_de[a['grup']], dia, num, a['grup'], a['materia'], a['profs'], a['aula'],
+                 a.get('trimestre', 0))
                 for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
                 for dia, hora in [llocs[ident]]
                 for num in nums[nums.index(p['franges'][hora]['num']):][:durada] for a in hi_son]
@@ -521,7 +534,8 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
             db.execute('delete from generat')
         else:
             db.execute('delete from sessio where bloc=?', (bloc,))
-        db.executemany('insert into sessio values(?,?,?,?,?,?,?)', sessions)
+        db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula, trimestre) '
+                       'values(?,?,?,?,?,?,?,?)', sessions)
         db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
                        [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(problema(db, b)))
                         for b in blocs])
@@ -532,7 +546,7 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
 # --- Ensenyar l'horari -----------------------------------------------------------------------
 
 def _sessions(db):
-    camps = ('bloc', 'dia', 'franja', 'grup', 'materia', 'profs', 'aula')
+    camps = ('bloc', 'dia', 'franja', 'grup', 'materia', 'profs', 'aula', 'trimestre')
     return [dict(zip(camps, f)) for f in db.execute(f'select {",".join(camps)} from sessio')]
 
 
@@ -606,14 +620,16 @@ def graella(db, bloc, vista, codi):
     for s in _sessions(db):
         if codi in _codis_de(s, vista) and (vista != 'grup' or s['bloc'] == bloc):
             # Els grups que van junts amb el mateix docent i aula es mostren en una sola entrada.
-            clau = (s['materia'], s['profs'], s['aula'])
+            clau = (s['trimestre'], s['materia'], s['profs'], s['aula'])
             triades.setdefault((s['franja'], s['dia']), {}).setdefault(clau, set()).add(s['grup'])
 
     noms = noms_docents(db)
 
     def linies(clau, grups):
-        materia, profs, aula = clau
-        profs = ', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
+        trimestre, materia, profs, aula = clau
+        if trimestre:
+            materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
+        profs =', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
         que = f'{", ".join(sorted(grups))} · {materia}'
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ' · '.join(x for x in segona if x)]
@@ -636,7 +652,8 @@ def llista_de_sessions(db):
     franges = {f['num']: (i, f) for i, f in enumerate(carrega.franges(db))}
     totes = _sessions(db)
     sense = lambda bloc, dia, franja, materia, profs: {
-        'bloc': bloc, 'dia': dia, 'franja': franja, 'grup': '', 'materia': materia, 'profs': profs, 'aula': ''}
+        'bloc': bloc, 'dia': dia, 'franja': franja, 'grup': '', 'materia': materia, 'profs': profs, 'aula': '',
+        'trimestre': 0}
     if totes:
         totes += [sense(b, d, f, 'Guàrdia', p) for b, d, f, p in sense_grup.reparteix(db)[0]]
         for r in sense_grup.reunions(db):
@@ -644,8 +661,10 @@ def llista_de_sessions(db):
             totes.append(sense('', r['dia'], r['franja'], f'Reunió de departament {r["departament"]}',
                                ', '.join(docents)))
     sessions = sorted((s for s in totes if s['franja'] in franges),
-                      key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup']))
+                      key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup'], s['trimestre']))
     noms = noms_docents(db)
-    return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula', 'Nom del professorat'],
+    return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula', 'Nom del professorat',
+             'Trimestre'],
             [[s['bloc'], DIES[s['dia']], franges[s['franja']][1]['inici'], franges[s['franja']][1]['final'],
-              s['grup'], s['materia'], s['profs'], s['aula'], noms_de(s['profs'], noms)] for s in sessions])
+              s['grup'], s['materia'], s['profs'], s['aula'], noms_de(s['profs'], noms), s['trimestre'] or '']
+             for s in sessions])

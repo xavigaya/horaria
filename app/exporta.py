@@ -35,7 +35,7 @@ def _taules(db):
     # La columna dels noms és només per llegir-la: en tornar a importar, manen els codis.
     taules['assignacions'] = ([*carrega.TITOLS, 'Nom del professorat'], [
         [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula'],
-         genera.noms_de(a['profs'], noms)]
+         a['trimestre'] or '', genera.noms_de(a['profs'], noms)]
         for a in feina['assignacions']])
     taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
         [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], f'{g["inici"]}–{g["final"]}',
