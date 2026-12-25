@@ -645,8 +645,10 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
         if bloc is None:
             db.execute('delete from sessio')
             db.execute('delete from generat')
+            db.execute('delete from retoc')
         else:
             db.execute('delete from sessio where bloc=?', (bloc,))
+            db.execute('delete from retoc where bloc=?', (bloc,))
         db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula, trimestre) '
                        'values(?,?,?,?,?,?,?,?)', sessions)
         db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
@@ -698,7 +700,8 @@ def estat(db, bloc):
         generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
     guardies, mancances = sense_grup.reparteix(db)
     del_bloc = {c for c, in db.execute('select codi from grups where bloc=?', (bloc,))}
-    return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
+    retocats = [b for b, in db.execute('select bloc from generat where retocat order by bloc')]
+    return {'retocats': retocats, 'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
             'regles': regles(db), 'travessa': travessa_esbarjo(db, bloc),
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},

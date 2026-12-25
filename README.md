@@ -65,6 +65,10 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    mai passen del matí a la tarda. Dues sessions de 2 hores o més d'una matèria van en dies diferents.
    A «Hores per grup» es tria, per a cada grup, a partir de quina hora i fins a quina fa classe, i si comença
    cada dia a la primera (per defecte, només a ESO i Batxillerat).
+5. **Retoca:** mou classes de l'horari generat. Es clica una classe i després l'hora on es vol. En verd, les hores
+   sense cap problema; en taronja, les que trenquen alguna cosa (es diu què, i es pot fer igualment); en gris, on no
+   pot anar. Si el grup ja hi té classe, s'intercanvien. Les files «Alhora» i les sessions de més d'una hora es
+   mouen senceres. «Desfés l'últim canvi» torna enrere. Tornar a generar el bloc esborra els retocs (abans avisa).
 
 ## Ordenar i filtrar
 

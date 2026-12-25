@@ -1,0 +1,128 @@
+// El pas 5: moure classes a mà. Fa servir les funcions d'app.js i genera.js.
+let retoc;  // la graella que es veu
+let triada;  // la classe triada i on pot anar
+let peticioRetoc = 0;
+
+const AJUDA_RETOC = 'Clica una classe i després l\'hora on la vols. Si el grup ja hi té classe, s\'intercanvien.';
+
+async function llegeixRetoca() {
+  const aquesta = ++peticioRetoc;
+  const bloc = $('bloc').value;
+  const vista = $('vista-retoc').value;
+  triada = null;
+  const estat = await demana(adreca('/api/genera', {bloc}));
+  if (aquesta !== peticioRetoc) return;
+  const codis = estat.generat ? estat.codis[vista] : [];
+  const abans = $('codi-retoc').value;
+  $('codi-retoc').replaceChildren(...codis.map(c => opcio(
+    [c, vista === 'docent' && estat.noms[c] ? `${c} (${estat.noms[c]})` : c])));
+  $('codi-retoc').value = codis.includes(abans) ? abans : codis[0] || '';
+  if (!codis.length) {
+    retoc = {files: [], desfer: 0};
+    pintaRetoc();
+    $('ajuda-retoc').textContent = 'Aquest bloc encara no té horari. Genera\'l al pas «Genera».';
+    return;
+  }
+  const resposta = await demana(adreca('/api/retoca', {bloc, vista, codi: $('codi-retoc').value}));
+  if (aquesta !== peticioRetoc) return;
+  retoc = resposta;
+  pintaRetoc();
+}
+
+function pintaRetoc() {
+  $('desfes').disabled = !retoc.desfer;
+  $('ajuda-retoc').textContent = !triada ? AJUDA_RETOC
+    : `Mous ${triada.classe}${triada.durada > 1 ? ` (${triada.durada} h)` : ''}. Verd: cap problema. `
+      + 'Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.';
+  $('detall-retoc').replaceChildren();
+  $('graella-retoc').replaceChildren(...retoc.files.map(({franja, caselles}) => {
+    const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
+    if (franja.tipus !== 'classe') {
+      return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: 'Esbarjo'}));
+    }
+    return el('tr', {}, hora, ...caselles.map((entrades, dia) => casellaRetoc(entrades, dia, franja.num)));
+  }));
+}
+
+function casellaRetoc(entrades, dia, franja) {
+  const desti = triada?.destins.find(d => d.dia === dia && d.franja === franja);
+  const td = el('td', {}, ...entrades.map(e => {
+    const mogui = e.ids.length > 0;
+    const marcada = triada && e.ids.some(i => triada.ids.includes(i));
+    const caixa = el(mogui ? 'button' : 'div', {className: `classe${marcada ? ' triada' : ''}${mogui ? '' : ' fixa'}`},
+      e.text, el('small', {textContent: e.detall}));
+    if (mogui) {
+      caixa.onclick = event => {
+        // Amb una classe triada, clicar-ne una altra d'una hora diferent és triar aquella hora.
+        if (triada && !marcada && desti && desti.estat !== 'aqui') return;
+        event.stopPropagation();
+        if (marcada) { triada = null; pintaRetoc(); } else triaClasse(e.ids);
+      };
+    }
+    return caixa;
+  }));
+  if (!desti || desti.estat === 'aqui') return td;
+  td.className = `desti ${desti.estat}`;
+  td.tabIndex = desti.estat === 'no' ? -1 : 0;
+  const ensenya = () => ensenyaDesti(desti);
+  td.onmouseenter = td.onfocus = ensenya;
+  td.onclick = () => portaA(desti);
+  td.onkeydown = e => { if (e.key === 'Enter') portaA(desti); };
+  return td;
+}
+
+function ensenyaDesti({dia, franja, problemes, intercanvi}) {
+  const fila = retoc.files.find(f => f.franja.num === franja);
+  const titol = `${DIES_SETMANA[dia]} ${fila.franja.inici}`
+    + (intercanvi.length ? ` · s'intercanvia amb ${intercanvi.join(', ')}` : '');
+  $('detall-retoc').replaceChildren(el('p', {className: 'subtitol', textContent: titol}),
+    problemes.length ? el('ul', {className: 'avisos'}, ...problemes.map(textContent => el('li', {textContent})))
+      : el('p', {className: 'nota', textContent: 'Cap problema.'}));
+}
+
+async function triaClasse(ids) {
+  const aquesta = ++peticioRetoc;
+  try {
+    const r = await envia('/api/retoca/opcions', JSON.stringify({bloc: $('bloc').value, ids}));
+    if (aquesta !== peticioRetoc) return;
+    triada = r;
+    pintaRetoc();
+  } catch (error) {
+    avisa(error.message, true);
+  }
+}
+
+function portaA(desti) {
+  if (desti.estat === 'no') return ensenyaDesti(desti);
+  const moure = async () => {
+    await envia('/api/retoca/mou', JSON.stringify(
+      {bloc: $('bloc').value, ids: triada.ids, dia: desti.dia, franja: desti.franja}));
+    await llegeixRetoca();
+    return 'S\'ha mogut. Ho pots desfer.';
+  };
+  if (desti.estat === 'be') return moure().then(m => avisa(m), error => avisa(error.message, true));
+  dialeg({
+    titol: 'Moure igualment?',
+    text: desti.problemes.map(p => `• ${p}`).join('\n'),
+    boto: 'Mou igualment',
+    fes: moure,
+  });
+}
+
+const tornaARetocar = () => llegeixRetoca().catch(error => avisa(error.message, true));
+$('vista-retoc').onchange = $('codi-retoc').onchange = tornaARetocar;
+$('desfes').onclick = async () => {
+  try {
+    await envia('/api/retoca/desfes', JSON.stringify({bloc: $('bloc').value}));
+    await llegeixRetoca();
+    avisa('S\'ha desfet l\'últim canvi.');
+  } catch (error) {
+    avisa(error.message, true);
+  }
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && triada && !$('vista-retoca').hidden && !$('dialeg').open) {
+    triada = null;
+    pintaRetoc();
+  }
+});

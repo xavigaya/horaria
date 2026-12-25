@@ -21,6 +21,7 @@ TAULES_CARREGA = (
     # L'horari generat: una fila per cada hora de classe de cada assignació.
     'sessio(bloc text, dia integer, franja integer, grup text, materia text, profs text, aula text)',
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
+    'retoc(id integer primary key, bloc text, canvis text)',  # els moviments fets a mà, per desfer-los
     'regla(clau text primary key, valor integer)',  # les regles del centre
     'reunio(departament text primary key, dia integer, franja integer)',  # les de departament
     # Les altres reunions fixes (claustre, equip directiu…): per a tothom, o per als codis de `docents`.
@@ -39,6 +40,7 @@ COLUMNES_NOVES = (
     ('professorat', 'nom', "text not null default ''"),
     ('carrega', 'trimestre', 'integer not null default 0'),  # 0: tot el curs
     ('sessio', 'trimestre', 'integer not null default 0'),
+    ('generat', 'retocat', 'integer not null default 0'),
 )
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.

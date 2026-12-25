@@ -126,6 +126,7 @@ def crea(carpeta, institut, curs, origen='', contingut=None, amb_carrega=True):
                 # Un horari nou comença sense res generat.
                 db.execute('delete from sessio')
                 db.execute('delete from generat')
+                db.execute('delete from retoc')
                 if origen:  # les desiderates són de cada curs: no es copien d'un altre
                     db.execute('delete from desiderata')
                 if not amb_carrega:

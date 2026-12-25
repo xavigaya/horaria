@@ -17,7 +17,7 @@
       <button class="pas" data-vista="carrega"><span class="num">2</span>Càrrega</button>
       <button class="pas" data-vista="desiderates"><span class="num">3</span>Desiderates</button>
       <button class="pas" data-vista="genera"><span class="num">4</span>Genera</button>
-      <button class="pas" disabled><span class="num">5</span>Retoca<small>aviat</small></button>
+      <button class="pas" data-vista="retoca"><span class="num">5</span>Retoca</button>
       <button class="pas" disabled><span class="num">6</span>Exporta<small>aviat</small></button>
     </nav>
     <div class="peu">
@@ -233,6 +233,33 @@
       </div>
     </section>
 
+    <section id="vista-retoca" hidden>
+      <header>
+        <div>
+          <h1>Retoca</h1>
+          <p>Mou classes de l'horari generat.</p>
+        </div>
+      </header>
+
+      <div class="targeta">
+        <div class="eines">
+          <select id="vista-retoc" aria-label="Com es veu l'horari">
+            <option value="grup">Per grup</option>
+            <option value="docent">Per docent</option>
+          </select>
+          <select id="codi-retoc" aria-label="Tria què vols veure"></select>
+          <span class="espai"></span>
+          <button id="desfes">Desfés l'últim canvi</button>
+        </div>
+        <p class="nota" id="ajuda-retoc"></p>
+        <table class="graella retoc">
+          <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
+          <tbody id="graella-retoc"></tbody>
+        </table>
+        <div id="detall-retoc" role="status"></div>
+      </div>
+    </section>
+
     <section id="vista-copies" hidden>
       <header>
         <div>
@@ -275,6 +302,7 @@
   <script src="/carrega.js"></script>
   <script src="/genera.js"></script>
   <script src="/desiderates.js"></script>
+  <script src="/retoca.js"></script>
   <script src="/horaris.js"></script>
 </body>
 </html>

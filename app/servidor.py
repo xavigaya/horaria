@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, importa, sense_grup
+from . import carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, importa, retocs, sense_grup
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -23,6 +23,7 @@ FITXERS = {
     '/horaris.js': ('horaris.js', 'text/javascript'),
     '/genera.js': ('genera.js', 'text/javascript'),
     '/desiderates.js': ('desiderates.js', 'text/javascript'),
+    '/retoca.js': ('retoca.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -89,7 +90,7 @@ class Peticio(BaseHTTPRequestHandler):
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
-                        '/api/desiderates',
+                        '/api/desiderates', '/api/retoca',
                         '/copia', '/exporta', '/exporta-horari'):
             return self._json({'error': 'No existeix.'}, 404)
 
@@ -104,6 +105,8 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/api/desiderates':
                 return self._json(desiderates.estat(db))
             bloc, vista, codi = (parametres.get(k, '') for k in ('bloc', 'vista', 'codi'))
+            if ruta == '/api/retoca':
+                return self._json(retocs.graella(db, bloc, vista, codi))
             if ruta == '/api/genera':
                 return self._json(genera.estat(db, bloc))
             if ruta == '/api/graella':
@@ -172,6 +175,8 @@ class Peticio(BaseHTTPRequestHandler):
             copies.fes(cami, 'importar')
             return desiderates.importa_excel(db, cos)
         x = json.loads(cos or b'{}')
+        if ruta == '/api/retoca/opcions':  # només es mira: no canvia res
+            return retocs.opcions(db, x.get('bloc'), x.get('ids') or [])
         if ruta == '/api/genera':
             copies.fes(cami, 'generar')
             bloc = None if x.get('tots') else x.get('bloc') or ''
@@ -186,6 +191,8 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/previsio': lambda: carrega.desa_previsio(db, x),
             '/api/regles': lambda: genera.desa_regles(db, x),
             '/api/guardies': lambda: sense_grup.desa_guardies(db, x),
+            '/api/retoca/mou': lambda: retocs.mou(db, x.get('bloc'), x.get('ids') or [], x.get('dia'), x.get('franja')),
+            '/api/retoca/desfes': lambda: retocs.desfes(db, x.get('bloc')),
             '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
             '/api/reunio-fixa/desa': lambda: sense_grup.desa_fixa(db, x),
             '/api/reunio-fixa/esborra': lambda: sense_grup.esborra_fixa(db, x.get('id')),

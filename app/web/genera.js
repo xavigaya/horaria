@@ -255,8 +255,21 @@ async function generaHorari(tots) {
   // Si el motiu ja sortia com a avís, ara només es deixa com a error.
   for (const avis of [...$('avisos-genera').children]) if (avis.textContent === problema) avis.remove();
 }
-$('genera').onclick = () => generaHorari(false);
-$('genera-tot').onclick = () => generaHorari(true);
+// Tornar a generar esborra els retocs fets a mà: abans es demana.
+function demanaGenerar(tots) {
+  const retocats = generacio.retocats.filter(b => tots || b === $('bloc').value);
+  if (!retocats.length) return generaHorari(tots);
+  dialeg({
+    titol: 'Es perdran els retocs',
+    text: `Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden. `
+      + 'Abans es desa una còpia de seguretat.',
+    boto: 'Torna a generar',
+    perill: true,
+    fes: async () => { generaHorari(tots); return 'Generant…'; },
+  });
+}
+$('genera').onclick = () => demanaGenerar(false);
+$('genera-tot').onclick = () => demanaGenerar(true);
 
 $('codi-horari').onchange = () => pintaGraella().catch(error => avisa(error.message, true));
 

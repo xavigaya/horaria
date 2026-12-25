@@ -229,6 +229,7 @@ $('bloc').onchange = () => {
   pinta();
   if (!$('vista-carrega').hidden) pintaFeina();
   if (!$('vista-genera').hidden) llegeixGenera().catch(error => avisa(error.message, true));
+  if (!$('vista-retoca').hidden) llegeixRetoca().catch(error => avisa(error.message, true));
 };
 $('cerca').oninput = () => pinta();
 $('importa').onclick = () => $('fitxer').click();
@@ -290,9 +291,9 @@ async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
+  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'retoca', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
   // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
-  const ambBloc = ['dades', 'carrega', 'genera'].includes(vista);
+  const ambBloc = ['dades', 'carrega', 'genera', 'retoca'].includes(vista);
   if (ambBloc) $(`vista-${vista}`).querySelector('header').append($('blocs'));
   $('nou-bloc').hidden = $('esborra-bloc').hidden = vista !== 'dades';
   try {
@@ -305,6 +306,7 @@ async function mostra(vista) {
       if (vista === 'carrega') await llegeixFeina();
       if (vista === 'desiderates') await llegeixDesiderates();
       if (vista === 'genera') await llegeixGenera();
+      if (vista === 'retoca') await llegeixRetoca();
     }
   } catch (error) {
     avisa(error.message, true);
