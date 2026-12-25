@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrega, copies, dades, desiderates, exporta, genera, horaris, importa, sense_grup
+from . import carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, importa, sense_grup
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -82,6 +82,8 @@ class Peticio(BaseHTTPRequestHandler):
             taula = parametres.get('taula')
             if taula == 'carrega':
                 return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
+            if taula == 'carrecs':
+                return self._descarrega(carrecs.plantilla(), 'plantilla-carrecs.xlsx', EXCEL)
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
@@ -158,6 +160,9 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/carrega/importa':
             copies.fes(cami, 'importar')
             return carrega.importa(db, cos)
+        if ruta == '/api/carrecs/importa':
+            copies.fes(cami, 'importar')
+            return carrecs.importa_excel(db, cos)
         if ruta == '/api/desiderates/importa':
             copies.fes(cami, 'importar')
             return desiderates.importa_excel(db, cos)
@@ -169,6 +174,8 @@ class Peticio(BaseHTTPRequestHandler):
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),
+            '/api/carrecs/desa': lambda: carrecs.desa(db, x),
+            '/api/carrecs/esborra': lambda: carrecs.esborra(db, x.get('id')),
             '/api/franja/desa': lambda: carrega.desa_franja(db, x, parametres.get('mode')),
             '/api/franja/esborra': lambda: carrega.esborra_franja(db, x.get('num')),
             '/api/previsio': lambda: carrega.desa_previsio(db, x),

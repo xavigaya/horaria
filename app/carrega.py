@@ -299,6 +299,10 @@ def quadre(db):
                 'assignades': _suma([a for a in totes if codi in _separa(a['profs'])])}
                for codi, nom, departament in db.execute('select codi, nom, departament from professorat order by codi')]
 
+    from . import sense_grup  # aquí dins: fa servir aquest mòdul
+
+    sense_grup.completa_quadre(db, docents)
+
     config = {f[0]: f[1:] for f in db.execute(
         'select codi, hores, torn, aula, desde, fins, a_primera from grup_config')}
     grups = []
@@ -339,4 +343,7 @@ def _avisos_de_trimestres(totes):
 
 
 def tot(db):
-    return {'assignacions': assignacions(db), 'franges': franges(db), 'quadre': quadre(db)}
+    from . import carrecs  # aquí dins: fa servir aquest mòdul
+
+    return {'assignacions': assignacions(db), 'franges': franges(db), 'quadre': quadre(db),
+            'carrecs': carrecs.tots(db)}

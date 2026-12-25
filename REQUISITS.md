@@ -32,8 +32,12 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Cada docent fa com a màxim 5 hores de guàrdia a la setmana.
 - Reunions fixes setmanals: claustre (tot el professorat), equip directiu i altres. Durant una reunió, qui hi va no
   té classe ni guàrdia.
-- Cada docent té 18 hores lectives i 6 hores de permanència al centre. A més de les classes, té hores de càrrec
-  (tutoria, direcció, atenció a l'alumnat, biblioteca, guàrdia TIC…). **Pendent de programar.**
+- Cada docent té 18 hores lectives i 6 hores de permanència al centre. A les 6 hores hi compten les guàrdies, les
+  reunions i alguns càrrecs.
+- A més de les classes, hi ha hores de càrrec (tutoria, direcció, atenció a l'alumnat, biblioteca, guàrdia TIC…),
+  que només fan alguns docents, pel càrrec o perquè direcció els les assigna. Algunes surten de les 6 hores de
+  permanència, d'altres resten hores de classe (tutoria, cap de departament, coordinacions…) i les de direcció van
+  a part. No tenen hora fixa: van on convingui a l'horari.
 - Desiderates: hores concretes lliures (amb un màxim per docent que posa direcció), un dia o mitja jornada lliure,
   i entrar tard o plegar aviat. Són preferències, excepte les que direcció marqui com a obligatòries.
 - Les desiderates es recullen primer amb Excel; el formulari de Google, més endavant. Són de cada curs.

@@ -1,11 +1,11 @@
-"""Les hores sense grup: reunions de departament i guàrdies.
+"""Les hores sense grup: reunions, guàrdies i càrrecs.
 
-Les reunions tenen dia i hora fixos i el generador les respecta. Les guàrdies no es desen: es reparteixen cada
-vegada a partir de l'horari generat, entre qui és al centre i no té classe aquella hora.
+Les reunions tenen dia i hora fixos i el generador les respecta. Les guàrdies i les hores de càrrec no es desen:
+es reparteixen cada vegada a partir de l'horari generat, entre les hores lliures de cada docent.
 """
 from collections import Counter
 
-from . import carrega, dades, desiderates
+from . import carrecs, carrega, dades, desiderates
 from .dades import BLOC_INICIAL, Error
 
 DIES = 5
@@ -167,7 +167,17 @@ def reparteix(db):
     vetades = desiderates.caselles_demanades(db, nomes_obligatories=True)
     voldria = desiderates.caselles_demanades(db)
     volen = {bloc: demanades(db, bloc) for bloc, _, _ in cal}
-    limit, fetes, cobertes, guardies = maxim(db), Counter(), Counter(), []
+    fetes, cobertes, guardies = Counter(), Counter(), []
+    # Les guàrdies, les reunions i alguns càrrecs surten de les hores de permanència: qui ja les té plenes no
+    # en fa, i ningú no passa del màxim de guàrdies.
+    previstes = dict(db.execute('select codi, hores from prof_hores'))
+    carrecs_dins = carrecs.hores(db, 'permanencia')
+    hores_reunit = Counter()
+    for (p, _), posicions in reunit.items():
+        hores_reunit[p] += len(posicions)
+    limit = {p: min(maxim(db), carrecs.maxim_permanencia(previstes.get(p, carrega.HORES_DOCENT))
+                    - hores_reunit[p] - carrecs_dins[p])
+             for p in set().union(*del_bloc.values())}
     # Primer ESO i Batxillerat, que tenen un mínim; després els cicles. Dins de cada part, una guàrdia per hora
     # a cada volta: si no n'hi ha prou, les que falten queden repartides.
     for part in (sorted(h for h in cal if h[0] == BLOC_INICIAL), sorted(h for h in cal if h[0] != BLOC_INICIAL)):
@@ -182,7 +192,8 @@ def reparteix(db):
                     opcions = []
                     for p in del_bloc.get(bloc, ()):
                         seves = ocupat.get((p, dia))
-                        if (seves and i not in seves and fetes[p] < limit and min(seves) - 1 <= i <= max(seves) + 1
+                        if (seves and i not in seves and fetes[p] < limit[p]
+                                and min(seves) - 1 <= i <= max(seves) + 1
                                 and hora not in vetades.get(p, ()) and i not in reunit.get((p, dia), ())
                                 and (en_demanades or hora not in voldria.get(p, ()))):
                             entremig = min(seves) < i < max(seves)  # millor omplir un forat que allargar el dia
@@ -197,3 +208,71 @@ def reparteix(db):
     mancances = {(bloc, dia, classes[i]['num']): volen[bloc] - cobertes[bloc, dia, i]
                  for bloc, dia, i in cal if volen[bloc] > cobertes[bloc, dia, i]}
     return sorted(guardies), mancances
+
+
+# --- Càrrecs ---------------------------------------------------------------------------------
+
+def collocacio(db, guardies=None):
+    """Posa les hores de càrrec en hores lliures de l'horari generat, després de les guàrdies.
+
+    Retorna (posades, sense_lloc): les posades són (dia, franja, docent, càrrec) i `sense_lloc`, les hores que
+    no han cabut enlloc. Primer s'omplen forats, després hores just abans o després de les que ja té, i només
+    si no hi ha més remei un dia sense classe o una hora que ha demanat lliure.
+    """
+    classes = _classes(db)
+    posicio = {f['num']: i for i, f in enumerate(classes)}
+    feina = {}  # (docent, dia) → posicions amb classe, guàrdia o càrrec
+    amb_horari = set()
+    for dia, franja, profs in db.execute('select dia, franja, profs from sessio'):
+        if franja in posicio:
+            for p in carrega._separa(profs):
+                feina.setdefault((p, dia), set()).add(posicio[franja])
+                amb_horari.add(p)
+    if not amb_horari:
+        return [], 0
+    for _, dia, franja, p in reparteix(db)[0] if guardies is None else guardies:
+        feina[p, dia].add(posicio[franja])
+    amb_classe = {p for profs, in db.execute('select profs from carrega') for p in carrega._separa(profs)}
+    reunit = {(p, dia, posicio[franja]) for p, hores in dels_docents(db).items() for dia, franja in hores}
+    vetades = desiderates.caselles_demanades(db, nomes_obligatories=True)
+    voldria = desiderates.caselles_demanades(db)
+
+    posades, sense_lloc = [], 0
+    for carrec in carrecs.tots(db):
+        p = carrec['codi']
+        if p in amb_classe and p not in amb_horari:
+            continue  # encara no s'ha generat cap bloc on faci classe
+        for _ in range(carrec['hores']):
+            opcions = []
+            for dia in range(DIES):
+                seves = feina.get((p, dia), set())
+                for i, franja in enumerate(classes):
+                    hora = (dia, franja['num'])
+                    if i in seves or (p, dia, i) in reunit or hora in vetades.get(p, ()):
+                        continue
+                    if not seves:
+                        lluny = len(classes)
+                    elif min(seves) < i < max(seves):
+                        lluny = 0
+                    else:
+                        lluny = min(abs(i - min(seves)), abs(i - max(seves)))
+                    opcions.append((hora in voldria.get(p, ()), lluny, len(seves), dia, i))
+            if not opcions:
+                sense_lloc += 1
+                continue
+            *_, dia, i = min(opcions)
+            feina.setdefault((p, dia), set()).add(i)
+            posades.append((dia, classes[i]['num'], p, carrec['nom']))
+    return posades, sense_lloc
+
+
+def completa_quadre(db, docents):
+    """Afegeix a les hores de cada docent els càrrecs, les reunions i les guàrdies."""
+    lectius, dins = carrecs.hores(db, 'lectiva'), carrecs.hores(db, 'permanencia')
+    reunions_de = {p: len(hores) for p, hores in dels_docents(db).items()}
+    guardies = Counter(p for _, _, _, p in reparteix(db)[0])
+    for d in docents:
+        p = d['codi']
+        d.update(lectius=lectius[p], reunions=reunions_de.get(p, 0), altres=dins[p], guardies=guardies[p],
+                 maxim_permanencia=carrecs.maxim_permanencia(d['previstes']))
+        d['permanencia'] = d['reunions'] + d['altres'] + d['guardies']

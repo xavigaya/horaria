@@ -130,5 +130,6 @@ def crea(carpeta, institut, curs, origen='', contingut=None, amb_carrega=True):
                     db.execute('delete from desiderata')
                 if not amb_carrega:
                     db.execute('delete from carrega')
+                    db.execute('delete from carrec')
         nou.rename(carpeta / f'{ident}.db')
     return ident

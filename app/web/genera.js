@@ -83,6 +83,9 @@ function pintaSenseGrup() {
   $('estat-guardies').textContent = !generat || !guardies.docents ? ''
     : guardies.falten ? `Falten docents de guàrdia a ${guardies.falten} hores. Mira-ho a la pestanya «Guàrdies», o puja el màxim per docent.`
     : 'Totes les hores tenen els docents de guàrdia demanats.';
+  if (generacio.carrecs_sense_lloc) {
+    $('estat-guardies').textContent += ` No s'han pogut col·locar ${generacio.carrecs_sense_lloc} hores de càrrec.`;
+  }
   $('reunions').replaceChildren(...departaments.map(departament => {
     const reunio = reunions.find(r => r.departament === departament);
     const dia = el('select', {ariaLabel: `Dia de la reunió de ${departament}`},

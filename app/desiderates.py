@@ -158,7 +158,10 @@ def incompliments(db):
     for dia, franja, profs in db.execute('select dia, franja, profs from sessio'):
         for p in carrega._separa(profs):
             ocupat.setdefault(p, set()).add((dia, franja))
-    for _, dia, franja, p in sense_grup.reparteix(db)[0]:
+    guardies = sense_grup.reparteix(db)[0]
+    for _, dia, franja, p in guardies:
+        ocupat.setdefault(p, set()).add((dia, franja))
+    for dia, franja, p, _ in sense_grup.collocacio(db, guardies)[0]:
         ocupat.setdefault(p, set()).add((dia, franja))
     for p, reunions in sense_grup.dels_docents(db).items():
         if p in ocupat:  # sense horari encara no hi ha res per jutjar

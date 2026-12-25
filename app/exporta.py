@@ -4,13 +4,13 @@ import re
 import openpyxl
 from openpyxl.styles import Alignment
 
-from . import carrega, dades, desiderates, genera, importa, sense_grup
+from . import carrecs, carrega, dades, desiderates, genera, importa, sense_grup
 from .dades import CAMPS, Error
 
 # Clau de cada llista → nom del full.
 FULLS = {
     'professorat': 'Professorat', 'grups': 'Grups', 'materies': 'Matèries', 'aules': 'Aules',
-    'assignacions': 'Assignacions', 'hores-grups': 'Hores per grup', 'hores-docents': 'Hores per docent',
+    'assignacions': 'Assignacions', 'carrecs': 'Càrrecs', 'hores-grups': 'Hores per grup', 'hores-docents': 'Hores per docent',
     'franges': 'Franges', 'blocs': 'Blocs', 'desiderates': 'Desiderates', 'regles': 'Regles',
 }
 # El nom de cada regla al full «Regles».
@@ -48,13 +48,19 @@ def _taules(db):
         [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula'],
          a['trimestre'] or '', genera.noms_de(a['profs'], noms)]
         for a in feina['assignacions']])
+    taules['carrecs'] = ([*carrecs.TITOLS, 'Nom del professorat'], [
+        [c['codi'], c['nom'], c['hores'], carrecs.TIPUS[c['tipus']], genera.noms_de(c['codi'], noms)]
+        for c in feina['carrecs']])
     taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
         [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], f'{g["inici"]}–{g["final"]}',
          'Sí' if g['primera'] else 'No', g['aula'], g['assignades'], g['previstes'],
          g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles'])]
         for g in feina['quadre']['grups']])
-    taules['hores-docents'] = (['Docent', 'Nom', 'Departament', 'Assignades', 'Previstes', 'Estat'], [
-        [d['codi'], d['nom'], d['departament'] or '', d['assignades'], d['previstes'], _estat(d['assignades'], d['previstes'])]
+    taules['hores-docents'] = (['Docent', 'Nom', 'Departament', 'Classe', 'Càrrecs lectius', 'Previstes', 'Estat',
+                                'Reunions', 'Altres de permanència', 'Guàrdies', 'Permanència', 'Màxim'], [
+        [d['codi'], d['nom'], d['departament'] or '', d['assignades'], d['lectius'], d['previstes'],
+         _estat(d['assignades'] + d['lectius'], d['previstes']), d['reunions'], d['altres'], d['guardies'],
+         d['permanencia'], d['maxim_permanencia']]
         for d in feina['quadre']['docents']])
     taules['franges'] = (['Número', 'Inici', 'Final', 'Tipus'], [
         [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
@@ -129,8 +135,9 @@ def _tria(db, llista, taula, claus):
     if not isinstance(claus, list):
         raise Error('No sé quines files s\'han de descarregar.')
     titols, files = taula
-    # Cada fila es reconeix pel codi (o número) de la primera columna; les assignacions, per l'identificador.
-    ids = [a['id'] for a in carrega.assignacions(db)] if llista == 'assignacions' else [f[0] for f in files]
+    # Cada fila es reconeix pel codi (o número) de la primera columna; les assignacions i els càrrecs, per l'identificador.
+    amb_id = {'assignacions': carrega.assignacions, 'carrecs': carrecs.tots}.get(llista)
+    ids = [a['id'] for a in amb_id(db)] if amb_id else [f[0] for f in files]
     per_clau = {str(i): fila for i, fila in zip(ids, files)}
     return titols, [per_clau[str(c)] for c in claus if str(c) in per_clau]
 
@@ -211,6 +218,8 @@ def importa_tot(db, contingut):
                                      'tipus': f['Tipus']}, 'nova')
     if FULLS['assignacions'] in fulls:
         carrega.importa_files(db, fulls[FULLS['assignacions']])
+    if FULLS['carrecs'] in fulls:
+        carrecs.importa_files(db, fulls[FULLS['carrecs']])
     torns = {nom: clau for clau, nom in NOMS_TORN.items()}
     inicis = {f['inici']: f['num'] for f in carrega.franges(db)}
     finals = {f['final']: f['num'] for f in carrega.franges(db)}

@@ -1,6 +1,7 @@
 // El pas 2: assignacions, quadre d'hores i franges. Fa servir les funcions d'app.js.
 const PESTANYES_FEINA = {
   assignacions: {titol: 'Assignacions', explicacio: 'Les assignacions dels grups del bloc triat.'},
+  carrecs: {titol: 'Càrrecs', explicacio: 'Tutoria, coordinacions, biblioteca… El programa posa aquestes hores en hores lliures de l\'horari.'},
   grups: {titol: 'Hores per grup', explicacio: 'Els grups del bloc triat. Les files que van alhora compten una vegada.'},
   docents: {titol: 'Hores per docent', explicacio: 'Tot el professorat, sumant tots els blocs.'},
   franges: {titol: 'Franges horàries', explicacio: 'Són les mateixes per a tots els blocs, de dilluns a divendres.'},
@@ -9,12 +10,14 @@ const PESTANYES_FEINA = {
 const PER_TRIAR_FEINA = {
   assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula', 'Trimestre'],
   grups: ['Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
-  docents: ['Departament', 'Assignades', 'Previstes', 'Estat'],
+  carrecs: ['Docent', 'Càrrec', 'Hores', 'Compta com'],
+  docents: ['Departament', 'Previstes', 'Estat'],
   franges: ['Tipus'],
 };
 // Les matèries trimestrals només es fan en aquest bloc.
 const BLOC_TRIMESTRES = 'ESO i Batxillerat';
 const TRIMESTRES = {0: '', 1: '1r', 2: '2n', 3: '3r'};
+const TIPUS_CARREC = {lectiva: 'Lectiva', permanencia: 'Permanència', apart: 'A part'};
 const TORNS = [['mati', 'Matí'], ['tarda', 'Tarda'], ['tot', 'Tot el dia']];
 
 let feina;
@@ -39,6 +42,15 @@ function estat(assignades, previstes, disponibles = Infinity) {
   if (assignades < previstes) return marca('falta', `Falten ${previstes - assignades}`);
   if (assignades > previstes) return marca('sobra', `Sobren ${assignades - previstes}`);
   return marca('be', 'Quadra');
+}
+
+// Les hores de permanència que ja té plenes, i de què.
+function permanencia(d) {
+  const detall = [[d.reunions, 'reunions'], [d.guardies, 'guàrdies'], [d.altres, 'càrrecs']]
+    .filter(([hores]) => hores).map(([hores, que]) => `${hores} ${que}`).join(', ');
+  const passa = d.permanencia > d.maxim_permanencia;
+  return el('span', {className: passa ? 'estat sobra' : '', title: detall},
+    `${d.permanencia} de ${d.maxim_permanencia}`);
 }
 
 const delBlocTriat = () => dades.grups.filter(g => g.bloc === $('bloc').value);
@@ -83,6 +95,18 @@ function taulaFeina() {
       buit: 'Encara no hi ha cap assignació en aquest bloc. Importa un fitxer o fes servir «Afegeix».',
     };
   }
+  if (pestanyaFeina === 'carrecs') {
+    return {
+      columnes: ['Docent', 'Càrrec', 'Hores', 'Compta com'],
+      files: feina.carrecs.map(c => ({
+        clau: c.id,
+        cerca: `${qui(c.codi)} ${c.nom}`,
+        caselles: [qui(c.codi), c.nom, c.hores, TIPUS_CARREC[c.tipus]],
+        botons: [boto('Edita', () => formulariCarrec(c)), boto('Esborra', () => esborraCarrec(c), 'vermell')],
+      })),
+      buit: 'Encara no hi ha cap càrrec. Importa un fitxer o fes servir «Afegeix».',
+    };
+  }
   if (pestanyaFeina === 'grups') {
     return {
       columnes: ['Grup', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
@@ -99,11 +123,12 @@ function taulaFeina() {
   }
   if (pestanyaFeina === 'docents') {
     return {
-      columnes: ['Docent', 'Nom', 'Departament', 'Assignades', 'Previstes', 'Estat'],
+      columnes: ['Docent', 'Nom', 'Departament', 'Classe', 'Càrrecs lectius', 'Previstes', 'Estat', 'Permanència'],
       files: feina.quadre.docents.map(d => ({
         clau: d.codi,
         cerca: `${d.codi} ${d.nom} ${d.departament || ''}`,
-        caselles: [d.codi, d.nom, d.departament || '', d.assignades, d.previstes, estat(d.assignades, d.previstes)],
+        caselles: [d.codi, d.nom, d.departament || '', d.assignades, d.lectius, d.previstes,
+          estat(d.assignades + d.lectius, d.previstes), permanencia(d)],
         botons: [boto('Edita', () => editaDocent(d))],
       })),
       buit: 'Encara no hi ha professorat. Afegeix-lo al pas «Dades».',
@@ -126,6 +151,7 @@ function pintaFeina() {
   const comptes = {
     assignacions: assignacionsDelBloc().length,
     grups: delBlocTriat().length,
+    carrecs: feina.carrecs.length,
     docents: feina.quadre.docents.length,
     franges: feina.franges.length,
   };
@@ -135,8 +161,9 @@ function pintaFeina() {
   }, p.titol, el('span', {className: 'compte', textContent: comptes[clau]}))));
 
   $('explicacio-feina').textContent = PESTANYES_FEINA[pestanyaFeina].explicacio;
-  $('afegeix-feina').hidden = !['assignacions', 'franges'].includes(pestanyaFeina);
-  $('importa-feina').hidden = $('plantilla-feina').hidden = pestanyaFeina !== 'assignacions';
+  $('afegeix-feina').hidden = !['assignacions', 'carrecs', 'franges'].includes(pestanyaFeina);
+  $('importa-feina').hidden = $('plantilla-feina').hidden = !['assignacions', 'carrecs'].includes(pestanyaFeina);
+  $('plantilla-feina').href = `/plantilla?taula=${pestanyaFeina === 'carrecs' ? 'carrecs' : 'carrega'}`;
   $('avisos-feina').replaceChildren(...feina.quadre.avisos.map(textContent => el('li', {textContent})));
 
   const taula = taulaFeina();
@@ -203,6 +230,36 @@ function esborraAssignacio(a) {
   });
 }
 
+// --- Càrrecs ---------------------------------------------------------------------------------
+
+function formulariCarrec(c = {}) {
+  if (!dades.professorat.length) return avisa('Primer afegeix el professorat al pas «Dades».', true);
+  const noms = [...new Set(['Tutoria', 'Cap de departament', 'Coordinació', 'Direcció', 'Atenció a l\'alumnat',
+    'Biblioteca', 'Guàrdia TIC', ...feina.carrecs.map(x => x.nom)])];
+  dialeg({
+    titol: c.id ? 'Edita el càrrec' : 'Afegeix un càrrec',
+    camps: [
+      {nom: 'codi', etiqueta: 'Docent', valor: c.codi, ajuda: 'Escriu el codi o el nom i tria.',
+        suggeriments: dades.professorat.map(p => [p.codi, [p.nom, p.departament].filter(Boolean).join(' · ')])},
+      {nom: 'nom', etiqueta: 'Càrrec', valor: c.nom, suggeriments: noms.map(n => [n, ''])},
+      {nom: 'hores', etiqueta: 'Hores setmanals', valor: c.hores},
+      {nom: 'tipus', etiqueta: 'Compta com', valor: c.tipus, opcions: Object.entries(TIPUS_CARREC),
+        ajuda: 'Lectiva: resta de les 18 de classe. Permanència: dins les 6. A part: no resta d\'enlloc.'},
+    ],
+    fes: valors => canviaFeina('/api/carrecs/desa', {...valors, id: c.id}, 'S\'ha desat el càrrec.'),
+  });
+}
+
+function esborraCarrec(c) {
+  dialeg({
+    titol: 'Esborrar el càrrec?',
+    text: `${c.nom} de ${qui(c.codi)}.`,
+    boto: 'Esborra',
+    perill: true,
+    fes: () => canviaFeina('/api/carrecs/esborra', {id: c.id}, 'S\'ha esborrat el càrrec.'),
+  });
+}
+
 // --- Previsions i franges -------------------------------------------------------------------
 
 function editaGrup(g) {
@@ -229,7 +286,8 @@ function editaDocent(d) {
   dialeg({
     titol: `Docent ${qui(d.codi)}`,
     camps: [{nom: 'hores', etiqueta: 'Hores lectives previstes', valor: d.previstes,
-      ajuda: 'Jornada completa: 18. Dos terços: 12. Mitja: 9. Resta-hi les reduccions.'}],
+      ajuda: 'Jornada completa: 18. Dos terços: 12. Mitja: 9. Les reduccions per càrrec no es resten aquí: '
+        + 'posa-les a «Càrrecs».'}],
     fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'docent', codi: d.codi}, 'S\'ha desat.'),
   });
 }
@@ -258,8 +316,11 @@ function esborraFranja(f) {
 }
 
 $('cerca-feina').oninput = () => pintaFeina();
-$('afegeix-feina').onclick = () =>
-  pestanyaFeina === 'franges' ? formulariFranja() : formulariAssignacio('Afegeix una assignació');
+$('afegeix-feina').onclick = () => {
+  if (pestanyaFeina === 'franges') return formulariFranja();
+  if (pestanyaFeina === 'carrecs') return formulariCarrec();
+  formulariAssignacio('Afegeix una assignació');
+};
 $('importa-feina').onclick = () => $('fitxer-feina').click();
 
 $('fitxer-feina').onchange = async e => {
@@ -267,10 +328,11 @@ $('fitxer-feina').onchange = async e => {
   if (!fitxer) return;
   $('importa-feina').disabled = true;
   try {
-    const r = await envia('/api/carrega/importa', fitxer);
+    const quin = pestanyaFeina === 'carrecs' ? 'Càrrecs' : 'Assignacions';
+    const r = await envia(`/api/${pestanyaFeina === 'carrecs' ? 'carrecs' : 'carrega'}/importa`, fitxer);
     await llegeixFeina();
     const saltades = r.saltada ? ` Files sense grup ni matèria: ${r.saltada}.` : '';
-    avisa(`Importació feta. Assignacions: ${r.importades}. Substituïdes: ${r.substituides}.${saltades}`);
+    avisa(`Importació feta. ${quin}: ${r.importades}. Substituïts: ${r.substituides}.${saltades}`);
   } catch (error) {
     // La llista d'errors pot ser llarga: es mostra en una finestra que no desapareix sola.
     dialeg({titol: 'No s\'ha pogut importar', text: error.message, boto: 'D\'acord', fes: async () => ''});

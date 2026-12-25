@@ -25,6 +25,12 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
    L'aula es posa a cada assignació, o a «Hores per grup» com a aula del grup.
+   **Càrrecs** (tutoria, cap de departament, coordinacions, biblioteca, guàrdia TIC…): docent, hores setmanals i
+   d'on surten: **Lectiva** (resta de les 18 hores de classe), **Permanència** (dins les 6 hores de permanència
+   al centre) o **A part** (no resta d'enlloc, com les de direcció). Es posen a mà o s'importen d'un Excel. No
+   tenen hora fixa: el programa les posa en hores lliures de l'horari generat, primer en forats.
+   A «Hores per docent» es veu quantes hores de permanència té plenes cadascú (reunions, guàrdies i càrrecs).
+   Qui fa mitja jornada en té la meitat: són proporcionals a les hores lectives previstes.
    **Matèries trimestrals** (ESO i Batxillerat): a cada assignació es tria el trimestre i, a totes les files que
    es relleven a la mateixa hora (siguin d'un grup o de diversos), es posa la mateixa etiqueta «Alhora». Per
    exemple, amb l'etiqueta ROT: 1A fa música el 1r trimestre i plàstica el 2n, i 1B al revés, amb els mateixos
@@ -50,6 +56,7 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    Guàrdies: es demanen per bloc (de sèrie 4 a ESO i Batxillerat i 2 als cicles) amb un màxim per docent a la
    setmana (de sèrie 5). Es reparteixen entre qui hi té classe aquell dia, en un forat o just abans o després;
    primer es cobreix ESO i Batxillerat. El programa diu on en falten.
+   Les guàrdies, les reunions i els càrrecs de permanència no passen junts de les 6 hores de cada docent.
    Matèries a certes hores: per a cada matèria es desmarquen les hores (i els dies) en què no es pot fer.
    Les sessions de més d'una hora poden tenir l'esbarjo al mig (de sèrie, als cicles sí i a ESO i Batxillerat no);
    mai passen del matí a la tarda. Dues sessions de 2 hores o més d'una matèria van en dies diferents.

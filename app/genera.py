@@ -696,12 +696,13 @@ def estat(db, bloc):
     generat = None
     if fila:
         generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
-    mancances = sense_grup.reparteix(db)[1]
+    guardies, mancances = sense_grup.reparteix(db)
     del_bloc = {c for c, in db.execute('select codi from grups where bloc=?', (bloc,))}
     return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
             'regles': regles(db), 'travessa': travessa_esbarjo(db, bloc),
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},
+            'carrecs_sense_lloc': sense_grup.collocacio(db, guardies)[1],
             'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),
             'reunions_fixes': sense_grup.fixes(db),
             'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe'],
@@ -732,7 +733,7 @@ def graella(db, bloc, vista, codi):
     """La setmana d'un grup, docent o aula: per a cada franja i dia, les classes com a parelles de línies.
 
     Del docent i de l'aula surten les classes de tots els blocs; del grup, les del seu. Del docent també les
-    guàrdies i les reunions.
+    guàrdies, les reunions i els càrrecs.
     """
     if vista not in VISTES:
         raise Error('Aquesta vista no existeix.')
@@ -756,13 +757,17 @@ def graella(db, bloc, vista, codi):
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ' · '.join(x for x in segona if x)]
 
-    altres = {}  # (franja, dia) → guàrdies i reunions del docent
+    altres = {}  # (franja, dia) → guàrdies, reunions i càrrecs del docent
     if vista == 'docent':
-        for b, dia, franja, p in sense_grup.reparteix(db)[0]:
+        guardies = sense_grup.reparteix(db)[0]
+        for b, dia, franja, p in guardies:
             if p == codi:
                 altres[franja, dia] = [['Guàrdia', b]]
         for (dia, franja), departament in sense_grup.dels_docents(db).get(codi, {}).items():
             altres.setdefault((franja, dia), []).extend(map(list, departament))
+        for dia, franja, p, carrec in sense_grup.collocacio(db, guardies)[0]:
+            if p == codi:
+                altres.setdefault((franja, dia), []).append([carrec, 'Càrrec'])
 
     return {'files': [{'franja': f, 'caselles': [
         [linies(c, g) for c, g in sorted(triades.get((f['num'], d), {}).items())] + altres.get((f['num'], d), [])
@@ -770,14 +775,16 @@ def graella(db, bloc, vista, codi):
 
 
 def llista_de_sessions(db):
-    """Totes les sessions generades, amb les reunions i les guàrdies, per a la descàrrega completa."""
+    """Totes les sessions generades, amb les reunions, les guàrdies i els càrrecs, per a la descàrrega completa."""
     franges = {f['num']: (i, f) for i, f in enumerate(carrega.franges(db))}
     totes = _sessions(db)
     sense = lambda bloc, dia, franja, materia, profs: {
         'bloc': bloc, 'dia': dia, 'franja': franja, 'grup': '', 'materia': materia, 'profs': profs, 'aula': '',
         'trimestre': 0}
     if totes:
-        totes += [sense(b, d, f, 'Guàrdia', p) for b, d, f, p in sense_grup.reparteix(db)[0]]
+        guardies = sense_grup.reparteix(db)[0]
+        totes += [sense(b, d, f, 'Guàrdia', p) for b, d, f, p in guardies]
+        totes += [sense('', d, f, carrec, p) for d, f, p, carrec in sense_grup.collocacio(db, guardies)[0]]
         for r in sense_grup.reunions(db):
             docents = [p for p, in db.execute('select codi from professorat where departament=? order by codi',
                                               (r['departament'],))]

@@ -8,7 +8,7 @@ import openpyxl
 
 from test_dades import Base
 
-from app import carrega, dades, desiderates, exporta, genera, horaris, sense_grup
+from app import carrecs, carrega, dades, desiderates, exporta, genera, horaris, sense_grup
 
 BLOC = 'ESO i Batxillerat'
 CICLES = 'CF Inventats'
@@ -535,6 +535,63 @@ class ProvesReunions(Escola):
         with closing(dades.obre(self.cami.parent / 'nou.db')) as nou:
             exporta.importa_tot(nou, exporta.excel(self.db, 'tot'))
             self.assertEqual(sense_ids(nou), sense_ids(self.db))
+
+
+class ProvesCarrecs(Escola):
+    def carrec(self, codi='P1', nom='Tutoria', hores='2', tipus='lectiva', **x):
+        carrecs.desa(self.db, {'codi': codi, 'nom': nom, 'hores': hores, 'tipus': tipus, **x})
+
+    def test_un_carrec_amb_el_mateix_nom_no_es_repeteix(self):
+        self.carrec()
+        with self.assertRaisesRegex(dades.Error, 'ja té el càrrec'):
+            self.carrec(nom='tutoria')
+        ident = carrecs.tots(self.db)[0]['id']
+        self.carrec(hores='1', id=ident)
+        self.assertEqual([(c['nom'], c['hores']) for c in carrecs.tots(self.db)], [('Tutoria', 1)])
+        with self.assertRaisesRegex(dades.Error, 'no existeix'):
+            self.carrec(codi='P99')
+
+    def test_la_importacio_substitueix_o_no_fa_res(self):
+        self.carrec()
+        titols = ['Docent', 'Càrrec', 'Hores', 'Compta com']
+        r = carrecs.importa_files(self.db, [titols, ['p1', 'Tutoria', 1, 'Permanència'], ['P2', 'Biblioteca', 2, 'a part']])
+        self.assertEqual((r['importades'], r['substituides']), (2, 1))
+        self.assertEqual([(c['codi'], c['hores'], c['tipus']) for c in carrecs.tots(self.db)],
+                         [('P1', 1, 'permanencia'), ('P2', 2, 'apart')])
+        with self.assertRaisesRegex(dades.Error, 'Fila 3'):
+            carrecs.importa_files(self.db, [titols, ['P3', 'TIC', 1, 'Lectiva'], ['P3', 'Altre', 1, 'Potser']])
+        self.assertEqual(len(carrecs.tots(self.db)), 2)
+
+    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    def test_les_hores_van_a_hores_lliures(self):
+        sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '1', 'tots': True})
+        self.carrec(hores='3')
+        genera.genera(self.db, segons=20)
+        posades, sense_lloc = sense_grup.collocacio(self.db)
+        self.assertEqual((len(posades), sense_lloc), (3, 0))
+        hores = {(dia, franja) for dia, franja, _, _ in posades}
+        self.assertEqual(len(hores), 3)
+        ocupades = {(s['dia'], s['franja']) for s in self.sessions() if 'P1' in s['profs'].split(', ')}
+        ocupades |= {(d, f) for _, d, f, p in sense_grup.reparteix(self.db)[0] if p == 'P1'}
+        self.assertFalse(hores & (ocupades | {(2, 1)}))
+        caselles = [c for f in genera.graella(self.db, BLOC, 'docent', 'P1')['files'] for c in f['caselles']]
+        self.assertEqual(sum(c.count(['Tutoria', 'Càrrec']) for c in caselles), 3)
+        self.assertEqual([f[5] for f in genera.llista_de_sessions(self.db)[1]].count('Tutoria'), 3)
+
+    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    def test_la_permanencia_limita_les_guardies(self):
+        genera.genera(self.db, segons=20)
+        fetes = lambda: sum(p == 'P1' for _, _, _, p in sense_grup.reparteix(self.db)[0])
+        self.assertGreater(fetes(), 0)
+        self.carrec(nom='Biblioteca', hores='6', tipus='permanencia')
+        self.assertEqual(fetes(), 0)
+        p1 = next(d for d in carrega.quadre(self.db)['docents'] if d['codi'] == 'P1')
+        self.assertEqual((p1['altres'], p1['permanencia'], p1['maxim_permanencia']), (6, 6, 6))
+        self.carrec(nom='Biblioteca', hores='6', tipus='apart', id=carrecs.tots(self.db)[0]['id'])
+        self.assertGreater(fetes(), 0)
+
+    def test_la_mitja_jornada_te_mitja_permanencia(self):
+        self.assertEqual([carrecs.maxim_permanencia(h) for h in (18, 12, 9, 0, 20)], [6, 4, 3, 0, 6])
 
 
 class ProvesDesiderates(Escola):

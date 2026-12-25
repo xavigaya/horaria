@@ -10,7 +10,7 @@ import openpyxl
 
 from test_dades import Base
 
-from app import carrega, copies, dades, exporta, horaris, importa, servidor
+from app import carrecs, carrega, copies, dades, exporta, horaris, importa, servidor
 
 BLOC = 'ESO i Batxillerat'
 
@@ -31,6 +31,7 @@ class AmbHorari(Base):
                                         'desde': '2', 'fins': '9', 'primera': '0'})
         carrega.desa_previsio(self.db, {'tipus': 'docent', 'codi': 'P001', 'hores': '12'})
         carrega.esborra_franja(self.db, 12)
+        carrecs.desa(self.db, {'codi': 'P001', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'lectiva'})
 
     def resum(self, ident):
         db = dades.obre(horaris.cami(self.arrel, ident))
@@ -50,7 +51,7 @@ class ProvesHoraris(AmbHorari):
     def test_copiar_nomes_les_dades(self):
         nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', origen='prova', amb_carrega=False)
         llistes, feina = self.resum(nou)
-        self.assertEqual((len(llistes['materies']), feina['assignacions']), (1, []))
+        self.assertEqual((len(llistes['materies']), feina['assignacions'], feina['carrecs']), (1, [], []))
 
     def test_un_horari_de_zero_es_buit(self):
         llistes, feina = self.resum(horaris.crea(self.arrel, 'Altre', '2027-2028'))
@@ -115,14 +116,15 @@ class ProvesDescarregues(AmbHorari):
         self.assertEqual(self.llibre('aules').active['B2'].data_type, 's')
 
     def test_la_fila_d_exemple_hi_es_pero_no_s_importa(self):
-        for taula in (*dades.CAMPS, 'carrega'):
-            contingut = carrega.plantilla() if taula == 'carrega' else importa.plantilla(taula)
+        propies = {'carrega': (carrega.plantilla, carrega.importa), 'carrecs': (carrecs.plantilla, carrecs.importa_excel)}
+        for taula in (*dades.CAMPS, *propies):
+            contingut = propies[taula][0]() if taula in propies else importa.plantilla(taula)
             full = openpyxl.load_workbook(io.BytesIO(contingut)).worksheets[0]
             self.assertTrue(full['A2'].value.startswith('Exemple: '))
             self.assertTrue(full['A1'].comment.text)
-            r = (carrega.importa(self.db, contingut) if taula == 'carrega'
+            r = (propies[taula][1](self.db, contingut) if taula in propies
                  else importa.importa(self.db, taula, contingut, BLOC))
-            self.assertEqual((r.get('nova', r.get('importades')), r['saltada']), (0, 0))
+            self.assertEqual((r.get('nova', r.get('importades')), r.get('saltada', 0)), (0, 0))
 
 
 class ProvesServidorHoraris(AmbHorari):

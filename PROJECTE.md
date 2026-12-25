@@ -11,6 +11,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 4: programada, pendent que la provis.** Es genera un bloc amb el FET i es veu per grup, docent i aula. Només s'ha provat amb dades inventades (20 grups de 30 hores: menys d'un segon).
 - **Fase 5: programada, pendent que la provis.**
 - **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
+- **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
 
 ## Fase 5: regles triades
 

@@ -27,6 +27,7 @@ TAULES_CARREGA = (
     'reunio_fixa(id integer primary key, nom text, dia integer, franja integer, durada integer, tots integer, '
     'docents text)',
     'materia_vetada(materia text, dia integer, franja integer)',  # hores on una matèria no es pot fer
+    'carrec(id integer primary key, codi text, nom text, hores integer, tipus text)',  # tutoria, coordinacions…
     'desiderata(codi text primary key, hores text, lliure_dia integer, lliure_part text, sense_primera text, '
     'sense_ultima text, obliga_hores integer, obliga_lliure integer, obliga_vores integer)',
 )
@@ -154,6 +155,7 @@ def esborra(db, taula, codi):
         if taula == 'professorat':
             db.execute('delete from prof_hores where codi=?', (codi,))
             db.execute('delete from desiderata where codi=?', (codi,))
+            db.execute('delete from carrec where codi=?', (codi,))
         elif taula == 'grups':
             db.execute('delete from grup_config where codi=?', (codi,))
 
