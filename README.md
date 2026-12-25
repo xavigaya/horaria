@@ -40,7 +40,7 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    pot tenir més d'una sessió de la mateixa matèria el mateix dia.
    Reunions de departament: es tria dia i hora, i aquella hora el departament no té classe.
    Guàrdies: es demanen per bloc (de sèrie 4 a ESO i Batxillerat i 2 als cicles) amb un màxim per docent a la
-   setmana (de sèrie 3). Es reparteixen entre qui hi té classe aquell dia, en un forat o just abans o després;
+   setmana (de sèrie 5). Es reparteixen entre qui hi té classe aquell dia, en un forat o just abans o després;
    primer es cobreix ESO i Batxillerat. El programa diu on en falten.
    Matèries a certes hores: per a cada matèria es desmarquen les hores (i els dies) en què no es pot fer.
    Les sessions de més d'una hora poden tenir l'esbarjo al mig (de sèrie, als cicles sí i a ESO i Batxillerat no);

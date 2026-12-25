@@ -9,7 +9,7 @@ from . import carrega, dades
 from .dades import BLOC_INICIAL, Error
 
 DIES = 5
-MAXIM_PER_DEFECTE = 3  # guàrdies d'un docent a la setmana
+MAXIM_PER_DEFECTE = 5  # guàrdies d'un docent a la setmana
 
 
 def _classes(db):

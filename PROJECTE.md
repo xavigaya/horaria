@@ -94,6 +94,4 @@ El programari previst és gratuït. Abans de qualsevol despesa, de publicar el f
 
 - Com arriba ara la càrrega lectiva de cada departament? (hi ha una plantilla Excel; cal veure si els serveix)
 - Cal poder treure la càrrega d'un horari ja fet del curs anterior (exportació d'iEduca o Kronowin)? Ara només es copia d'un horari fet amb Horaria.
-- Quantes guàrdies setmanals pot fer com a màxim un docent? Ara són 3 de sèrie.
-- Les matèries de mig curs, són semestrals o trimestrals, i quines comparteixen l'hora? (cal per a la part 5.6)
 - El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)
