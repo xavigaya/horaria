@@ -24,6 +24,8 @@ TAULES_CARREGA = (
     'regla(clau text primary key, valor integer)',  # les regles del centre
     'reunio(departament text primary key, dia integer, franja integer)',  # les de departament
     'materia_vetada(materia text, dia integer, franja integer)',  # hores on una matèria no es pot fer
+    'desiderata(codi text primary key, hores text, lliure_dia integer, lliure_part text, sense_primera text, '
+    'sense_ultima text, obliga_hores integer, obliga_lliure integer, obliga_vores integer)',
 )
 # Columnes afegides després de la primera versió: s'afegeixen als fitxers que ja existien.
 COLUMNES_NOVES = (
@@ -148,6 +150,7 @@ def esborra(db, taula, codi):
         db.execute(f'delete from {taula} where codi=?', (codi,))
         if taula == 'professorat':
             db.execute('delete from prof_hores where codi=?', (codi,))
+            db.execute('delete from desiderata where codi=?', (codi,))
         elif taula == 'grups':
             db.execute('delete from grup_config where codi=?', (codi,))
 

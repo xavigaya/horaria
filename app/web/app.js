@@ -56,6 +56,7 @@ const opcio = ([value, textContent]) => el('option', {value, textContent});
 // Un camp de la finestra: una llista per triar (`opcions`) o un text, amb suggeriments si n'hi ha.
 function campDialeg(c) {
   const etiqueta = el('label', {}, c.etiqueta);
+  if (c.node) return c.node;  // un camp fet a mida
   if (c.opcions) {
     const select = el('select', {name: c.nom}, ...c.opcions.map(opcio));
     if (c.valor) select.value = c.valor;
@@ -289,7 +290,7 @@ async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  for (const nom of ['horaris', 'dades', 'carrega', 'genera', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
+  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
   // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
   const ambBloc = ['dades', 'carrega', 'genera'].includes(vista);
   if (ambBloc) $(`vista-${vista}`).querySelector('header').append($('blocs'));
@@ -302,6 +303,7 @@ async function mostra(vista) {
     } else {
       await carrega();
       if (vista === 'carrega') await llegeixFeina();
+      if (vista === 'desiderates') await llegeixDesiderates();
       if (vista === 'genera') await llegeixGenera();
     }
   } catch (error) {

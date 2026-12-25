@@ -2,12 +2,13 @@
 import io
 import sqlite3
 import unittest
+from contextlib import closing
 
 import openpyxl
 
 from test_dades import Base
 
-from app import carrega, dades, exporta, genera, sense_grup
+from app import carrega, dades, desiderates, exporta, genera, horaris, sense_grup
 
 BLOC = 'ESO i Batxillerat'
 CICLES = 'CF Inventats'
@@ -479,6 +480,103 @@ class ProvesComprovacions(Escola):
         db = dades.obre(cami)
         self.assertEqual(carrega.assignacions(db)[0]['aula'], '')
         db.close()
+
+
+class ProvesDesiderates(Escola):
+    def demana(self, codi, **x):
+        desiderates.desa(self.db, {'codi': codi, **x})
+
+    def dies(self, docent):
+        return {s['dia'] for s in self.sessions() if docent in s['profs'].split(', ')}
+
+    def test_peticions_i_limit(self):
+        self.demana('P3', lliure_dia='0', lliure_part='tarda', sense_primera='mati', hores=[[1, 1], [2, 2]])
+        textos = [text for _, text, _, _ in desiderates.de_cadascu(self.db)['P3']]
+        self.assertEqual(textos, ['Dilluns lliure (tarda)', 'Sense primera hora (matí)',
+                                  'Dimarts 08:40', 'Dimecres 09:35'])
+        with self.assertRaisesRegex(dades.Error, 'demana 5 hores lliures i el màxim és 4'):
+            self.demana('P3', hores=[[d, 1] for d in range(5)])
+        self.demana('P3')  # sense cap petició, es treu
+        self.assertEqual(desiderates.totes(self.db), {})
+
+    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    def test_obligatories_i_preferencies(self):
+        self.demana('P3', lliure_dia='0', obliga_lliure=True)
+        # Els grups comencen cada dia a primera hora i sense P2 no es pot: aquesta preferència no hi cap.
+        self.demana('P2', sense_primera='mati')
+        self.demana('P1', hores=[[4, 7]])
+        resultat = genera.genera(self.db, BLOC, segons=8)
+        self.assertEqual(resultat['incompleixen'], 1)
+        self.assertNotIn(0, self.dies('P3'))
+        fallen = desiderates.incompliments(self.db)
+        self.assertEqual(fallen, {'P1': [], 'P2': ['Sense primera hora (matí)'], 'P3': []})
+        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.demana('P2', sense_primera='mati', obliga_vores=True)
+        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+        with self.assertRaisesRegex(dades.Error, 'desiderata obligatòria'):
+            genera.genera(self.db, BLOC, segons=3)
+
+    def test_obligatories_que_no_deixen_prou_hores(self):
+        for dia in ('0', '1', '2', '3', '4'):
+            self.demana('P1', lliure_dia=dia, lliure_part='tarda' if dia > '0' else 'dia', obliga_lliure=True)
+            if dia == '0':
+                genera.problema(self.db, CICLES)  # quatre tardes: les 12 hores encara hi caben
+        self.demana('P1', lliure_dia='0', sense_primera='tarda', sense_ultima='tarda',
+                    obliga_lliure=True, obliga_vores=True)
+        genera.problema(self.db, CICLES)
+        self.assertEqual(len(desiderates.caselles_demanades(self.db, True)['P1']), 20)
+
+    def test_les_guardies_respecten_les_desiderates(self):
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:
+            self.db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula) '
+                                'values(?,?,?,?,?,?,?)', [
+                                    ('CF U', 0, 1, 'Q1', 'TAL', 'P1', ''), ('CF U', 0, 2, 'Q1', 'TAL', 'P2', '')])
+        sense_grup.desa_guardies(self.db, {'bloc': 'CF U', 'docents': '1', 'maxim': '5'})
+        self.demana('P2', hores=[[0, 1]], obliga_hores=True)
+        guardies, mancances = sense_grup.reparteix(self.db)
+        self.assertEqual(guardies, [('CF U', 0, 2, 'P1')])
+        self.assertEqual(mancances, {('CF U', 0, 1): 1})
+
+    def test_excel(self):
+        self.demana('P1', hores=[[0, 1], [0, 2]], lliure_dia='4', lliure_part='tarda', sense_ultima='mati',
+                    obliga_lliure=True)
+        abans = desiderates.totes(self.db)
+        contingut = exporta.excel(self.db, 'desiderates')
+        desiderates.esborra(self.db, 'P1')
+        self.assertEqual(desiderates.importa_excel(self.db, contingut), {'importades': 1})
+        self.assertEqual(desiderates.totes(self.db), abans)
+
+        # Com sortiria d'un formulari; sense les columnes de direcció, el que era obligatori ho continua sent.
+        r = desiderates.importa_files(self.db, [['Codi', 'Hores lliures [Dimarts]'], ['p1', '9:35; 8:40'],
+                                                ['P2', '']])
+        self.assertEqual(r, {'importades': 1})
+        self.assertEqual(desiderates.totes(self.db)['P1']['hores'], [[1, 1], [1, 2]])
+        self.assertTrue(desiderates.totes(self.db)['P1']['obliga_lliure'])
+
+        abans = desiderates.totes(self.db)
+        with self.assertRaisesRegex(dades.Error, '(?s)Fila 2: .*«7:00».*Fila 3: .*No existeix el docent'):
+            desiderates.importa_files(self.db, [['Codi', 'Dilluns'], ['P2', '7:00'], ['P9', '8:40'], ['P3', '8:40']])
+        self.assertEqual(desiderates.totes(self.db), abans)
+
+    def test_un_curs_nou_no_copia_les_desiderates(self):
+        self.demana('P1', sense_primera='mati')
+        carpeta = self.cami.parent / 'horaris'
+        abans = horaris.crea(carpeta, 'Institut Inventat', '2027-2028', contingut=exporta.excel(self.db, 'tot'))
+        nou = horaris.crea(carpeta, 'Institut Inventat', '2028-2029', origen=abans)
+        for ident, quantes in ((abans, 1), (nou, 0)):
+            with closing(dades.obre(horaris.cami(carpeta, ident))) as db:
+                self.assertEqual(len(desiderates.totes(db)), quantes)
+
+    def test_la_descarrega_completa_les_recupera(self):
+        desiderates.desa_limit(self.db, {'limit': '6'})
+        self.demana('P1', hores=[[d, 1] for d in range(5)] + [[0, 2]], obliga_hores=True)
+        contingut = exporta.excel(self.db, 'tot')
+        nou = dades.obre(self.cami.parent / 'nou.db')
+        exporta.importa_tot(nou, contingut)
+        self.assertEqual(desiderates.totes(nou), desiderates.totes(self.db))
+        self.assertEqual(desiderates.limit(nou), 6)
+        nou.close()
 
 
 if __name__ == '__main__':

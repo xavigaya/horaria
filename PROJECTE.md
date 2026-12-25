@@ -9,6 +9,8 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 3: donada per bona.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent.
 - **Millores abans de la fase 4: fetes.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de les llistes en Excel, plantilles amb exemple i ordre i filtres per columna.
 - **Fase 4: programada, pendent que la provis.** Es genera un bloc amb el FET i es veu per grup, docent i aula. Només s'ha provat amb dades inventades (20 grups de 30 hores: menys d'un segon).
+- **Fase 5: programada, pendent que la provis.**
+- **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
 
 ## Fase 5: regles triades
 
@@ -94,4 +96,4 @@ El programari previst és gratuït. Abans de qualsevol despesa, de publicar el f
 
 - Com arriba ara la càrrega lectiva de cada departament? (hi ha una plantilla Excel; cal veure si els serveix)
 - Cal poder treure la càrrega d'un horari ja fet del curs anterior (exportació d'iEduca o Kronowin)? Ara només es copia d'un horari fet amb Horaria.
-- El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)
+- Més endavant: recollir les desiderates amb un formulari de Google?

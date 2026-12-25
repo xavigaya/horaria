@@ -1,0 +1,297 @@
+"""Les desiderates: les hores que cada docent voldria no tenir classe.
+
+Totes acaben sent caselles (dia, franja) en què el docent no vol feina. Les marcades com a obligatòries es
+compleixen sempre; les altres, si l'horari surt. No es demanen mai els motius.
+"""
+import json
+import re
+
+from . import carrega, importa
+from .dades import Error
+
+DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
+PARTS = {'mati': 'Matí', 'tarda': 'Tarda', 'dia': 'Tot el dia'}
+VORES = {'mati': 'Matí', 'tarda': 'Tarda'}
+LIMIT_PER_DEFECTE = 4  # hores soltes que pot demanar cada docent
+
+CAMPS = ('hores', 'lliure_dia', 'lliure_part', 'sense_primera', 'sense_ultima',
+         'obliga_hores', 'obliga_lliure', 'obliga_vores')
+# Columnes de l'Excel. El «Nom» i el «Compliment» són només per llegir.
+TITOLS = ('Codi', 'Nom', *DIES, 'Dia lliure', 'Part lliure', 'Sense primera hora', 'Sense última hora',
+          'Hores obligatòries', 'Lliure obligatori', 'Primera i última obligatòries', 'Compliment')
+INSTRUCCIONS = (
+    'Una fila per docent. Deixa la fila buida si no demana res: el programa no hi canvia res.',
+    'Dilluns a Divendres: les hores que es volen lliures, amb l\'hora en què comencen i separades per comes. '
+    'Per exemple: 8:40, 9:35',
+    'Dia lliure: un dia de la setmana. Part lliure: Matí, Tarda o Tot el dia (si es deixa buit, tot el dia).',
+    'Sense primera hora i Sense última hora: Matí o Tarda.',
+    'Les columnes «obligatòries» són per a la direcció: Sí si s\'ha de complir sempre.',
+    'No s\'hi han de posar mai els motius.',
+)
+
+
+# --- Desar i llegir --------------------------------------------------------------------------
+
+def limit(db):
+    fila = db.execute('select valor from regla where clau=?', ('desiderates_hores',)).fetchone()
+    return LIMIT_PER_DEFECTE if not fila or fila[0] is None else fila[0]
+
+
+def desa_limit(db, x):
+    valor = carrega._enter(x.get('limit'), 'Hores per docent', 0, 40)
+    with db:
+        db.execute('insert or replace into regla values(?,?)', ('desiderates_hores', valor))
+
+
+def totes(db):
+    """{codi: desiderata} del professorat que en té."""
+    resultat = {}
+    for fila in db.execute(f'select codi, {", ".join(CAMPS)} from desiderata order by codi'):
+        d = dict(zip(CAMPS, fila[1:]))
+        d['hores'] = json.loads(d['hores'])
+        for camp in ('obliga_hores', 'obliga_lliure', 'obliga_vores'):
+            d[camp] = bool(d[camp])
+        resultat[fila[0]] = d
+    return resultat
+
+
+def _classes(db):
+    return [f for f in carrega.franges(db) if f['tipus'] == 'classe']
+
+
+def _revisa(db, x, maxim=None):
+    """Comprova una desiderata i la retorna neta."""
+    maxim = limit(db) if maxim is None else maxim
+    codi = str(x.get('codi') or '').strip()
+    if not db.execute('select 1 from professorat where codi=?', (codi,)).fetchone():
+        raise Error(f'No existeix el docent «{codi}».')
+    nums = {f['num'] for f in _classes(db)}
+    hores = x.get('hores') or []
+    if not isinstance(hores, list) or not all(
+            isinstance(h, list) and len(h) == 2 and h[0] in range(len(DIES)) and h[1] in nums for h in hores):
+        raise Error('Aquestes hores no són vàlides.')
+    hores = sorted([list(h) for h in {tuple(h) for h in hores}])
+    if len(hores) > maxim:
+        raise Error(f'{codi} demana {len(hores)} hores lliures i el màxim és {maxim}.')
+    dia = x.get('lliure_dia')
+    dia = None if dia in (None, '') else carrega._enter(dia, 'Dia lliure', 0, len(DIES) - 1)
+    part = (x.get('lliure_part') or 'dia') if dia is not None else ''
+    primera, ultima = x.get('sense_primera') or '', x.get('sense_ultima') or ''
+    if (part and part not in PARTS) or any(v and v not in VORES for v in (primera, ultima)):
+        raise Error('Aquesta desiderata no és vàlida.')
+    return codi, {'hores': hores, 'lliure_dia': dia, 'lliure_part': part,
+                  'sense_primera': primera, 'sense_ultima': ultima,
+                  **{c: bool(x.get(c)) for c in ('obliga_hores', 'obliga_lliure', 'obliga_vores')}}
+
+
+def _escriu(db, codi, d):
+    """Desa una desiderata ja comprovada; si no demana res, treu la que hi havia."""
+    if not (d['hores'] or d['lliure_dia'] is not None or d['sense_primera'] or d['sense_ultima']):
+        db.execute('delete from desiderata where codi=?', (codi,))
+        return
+    valors = {**d, 'hores': json.dumps(d['hores'])}
+    marques = ','.join('?' * (len(CAMPS) + 1))
+    db.execute(f'insert or replace into desiderata(codi, {", ".join(CAMPS)}) values({marques})',
+               [codi, *(valors[c] for c in CAMPS)])
+
+
+def desa(db, x):
+    codi, d = _revisa(db, x)
+    with db:
+        _escriu(db, codi, d)
+
+
+def esborra(db, codi):
+    with db:
+        db.execute('delete from desiderata where codi=?', (codi,))
+
+
+# --- Què demana cadascú ----------------------------------------------------------------------
+
+def _del_torn(classes, torn):
+    return [f for f in classes if (f['inici'] < carrega.INICI_TARDA) == (torn == 'mati')]
+
+
+def peticions(d, classes):
+    """Les peticions d'una desiderata: (tipus, text, caselles {(dia, número de franja)}, obligatòria).
+
+    Cada hora solta és una petició a part, perquè se'n puguin complir unes i no unes altres.
+    """
+    inicis = {f['num']: f['inici'] for f in classes}
+    resultat = []
+    if d['lliure_dia'] is not None:
+        part = d['lliure_part']
+        franges = classes if part == 'dia' else _del_torn(classes, part)
+        text = f'{DIES[d["lliure_dia"]]} lliure' + ('' if part == 'dia' else f' ({PARTS[part].lower()})')
+        resultat.append(('lliure', text, {(d['lliure_dia'], f['num']) for f in franges}, d['obliga_lliure']))
+    for camp, posicio, nom in (('sense_primera', 0, 'primera'), ('sense_ultima', -1, 'última')):
+        franges = _del_torn(classes, d[camp]) if d[camp] else []
+        if franges:
+            resultat.append(('vora', f'Sense {nom} hora ({VORES[d[camp]].lower()})',
+                             {(dia, franges[posicio]['num']) for dia in range(len(DIES))}, d['obliga_vores']))
+    resultat += [('hora', f'{DIES[dia]} {inicis[num]}', {(dia, num)}, d['obliga_hores'])
+                 for dia, num in d['hores'] if num in inicis]  # una franja esborrada ja no compta
+    return [r for r in resultat if r[2]]
+
+
+def de_cadascu(db):
+    """{codi: les seves peticions}."""
+    classes = _classes(db)
+    return {codi: peticions(d, classes) for codi, d in totes(db).items()}
+
+
+def caselles_demanades(db, nomes_obligatories=False):
+    """{codi: caselles que demana lliures}."""
+    resultat = {}
+    for codi, llista in de_cadascu(db).items():
+        for _, _, caselles, obligatoria in llista:
+            if obligatoria or not nomes_obligatories:
+                resultat.setdefault(codi, set()).update(caselles)
+    return resultat
+
+
+def incompliments(db):
+    """Per a cada docent amb desiderata i horari, els textos del que no s'ha complert."""
+    from . import sense_grup  # aquí dins: les guàrdies també miren les desiderates
+
+    ocupat = {}
+    for dia, franja, profs in db.execute('select dia, franja, profs from sessio'):
+        for p in carrega._separa(profs):
+            ocupat.setdefault(p, set()).add((dia, franja))
+    for _, dia, franja, p in sense_grup.reparteix(db)[0]:
+        ocupat.setdefault(p, set()).add((dia, franja))
+    for p, reunions in sense_grup.dels_docents(db).items():
+        if p in ocupat:  # sense horari encara no hi ha res per jutjar
+            ocupat[p] |= set(reunions)
+    return {codi: [text for _, text, caselles, _ in llista if caselles & ocupat[codi]]
+            for codi, llista in de_cadascu(db).items() if codi in ocupat}
+
+
+def estat(db):
+    """El que ensenya la pantalla."""
+    tenen, fallen = totes(db), incompliments(db)
+    docents = [{'codi': codi, 'nom': nom or '', 'departament': departament or '',
+                'desiderata': tenen.get(codi), 'incompleix': fallen.get(codi)}
+               for codi, nom, departament in db.execute(
+                   'select codi, nom, departament from professorat order by codi')]
+    return {'docents': docents, 'limit': limit(db), 'franges': _classes(db)}
+
+
+# --- Excel -----------------------------------------------------------------------------------
+
+def files(db):
+    """Una fila per docent, amb les columnes de `TITOLS`."""
+    ara = estat(db)
+    inicis = {f['num']: f['inici'] for f in ara['franges']}
+
+    def si(valor):
+        return 'Sí' if valor else ''
+
+    resultat = []
+    for docent in ara['docents']:
+        d, fallen = docent['desiderata'], docent['incompleix']
+        fila = [docent['codi'], docent['nom']]
+        if d:
+            fila += [', '.join(inicis[n] for dia, n in d['hores'] if dia == i and n in inicis) for i in range(len(DIES))]
+            fila += [DIES[d['lliure_dia']] if d['lliure_dia'] is not None else '', PARTS.get(d['lliure_part'], ''),
+                     VORES.get(d['sense_primera'], ''), VORES.get(d['sense_ultima'], ''),
+                     si(d['obliga_hores']), si(d['obliga_lliure']), si(d['obliga_vores']),
+                     '' if fallen is None else 'No: ' + ', '.join(fallen) if fallen else 'Tot']
+        else:
+            fila += [''] * (len(TITOLS) - 2)
+        resultat.append(fila)
+    return resultat
+
+
+def importa_excel(db, contingut):
+    """Importa les desiderates d'un Excel. O hi entra tot, o no es canvia res."""
+    return importa_files(db, importa.llegeix(contingut))
+
+
+def importa_files(db, full, maxim=None):
+    for inici, fila in enumerate(full[:10]):
+        capcalera = [importa._capcalera(x) for x in fila]
+        # També serveixen les columnes d'un formulari, com «Hores lliures [Dilluns]».
+        dies = {i: n for n, dia in enumerate(DIES) for i, t in enumerate(capcalera)
+                if t == dia.lower() or f'[{dia.lower()}]' in t}
+        if 'codi' in capcalera and dies:
+            break
+    else:
+        raise Error('No trobo les columnes «Codi» i els dies de la setmana.')
+
+    def columna(titol):
+        nom = importa._capcalera(titol)
+        return capcalera.index(nom) if nom in capcalera else None
+
+    columnes = {camp: columna(titol) for camp, titol in (
+        ('lliure_dia', 'Dia lliure'), ('lliure_part', 'Part lliure'), ('sense_primera', 'Sense primera hora'),
+        ('sense_ultima', 'Sense última hora'), ('obliga_hores', 'Hores obligatòries'),
+        ('obliga_lliure', 'Lliure obligatori'), ('obliga_vores', 'Primera i última obligatòries'))}
+    codis = {c.casefold(): c for c, in db.execute('select codi from professorat')}
+    num_de = {f['inici']: f['num'] for f in _classes(db)}
+    abans = totes(db)
+    dia_de = {'': None, **{importa._capcalera(d): i for i, d in enumerate(DIES)}}
+    part_de = {'mati': 'mati', 'tarda': 'tarda', 'tot el dia': 'dia', 'dia': 'dia', '': ''}
+    vora_de = {'mati': 'mati', 'tarda': 'tarda', '': '', 'no': ''}
+    si_no = {'si': True, 'x': True, '1': True, 'no': False, '0': False, '': False}
+
+    bones, errors, vistes = [], [], set()
+    for numero, fila in enumerate(full[inici + 1:], inici + 2):
+        def cella(i):
+            return importa._cella(fila[i]) if i is not None and i < len(fila) else ''
+
+        text = {camp: cella(i) for camp, i in columnes.items()}
+        demana = [(n, cella(i)) for i, n in dies.items()]
+        if not any(v for _, v in demana) and not any(
+                text[c] for c in ('lliure_dia', 'sense_primera', 'sense_ultima')):
+            continue  # una fila sense cap petició no canvia res
+        codi = cella(capcalera.index('codi'))
+        try:
+            if codi.casefold() not in codis:
+                raise Error(f'No existeix el docent «{codi}».')
+            codi = codis[codi.casefold()]
+            if codi in vistes:
+                raise Error(f'El docent {codi} surt més d\'una vegada.')
+            vistes.add(codi)
+
+            def tria(camp, valors, nom):
+                valor = importa._capcalera(text[camp])
+                if valor not in valors:
+                    raise Error(f'{nom}: no entenc «{text[camp]}».')
+                return valors[valor]
+
+            hores = []
+            for dia, valor in demana:
+                for tros in filter(str.strip, re.split(r'[,;]', valor)):
+                    troba = re.match(r'\s*(\d{1,2})[:.h](\d{2})', tros)
+                    hora = f'{int(troba[1]):02}:{troba[2]}' if troba else None
+                    if hora not in num_de:
+                        raise Error(f'{DIES[dia]}: cap hora de classe comença a les «{tros.strip()}».')
+                    hores.append([dia, num_de[hora]])
+            x = {'codi': codi, 'hores': hores,
+                 'lliure_dia': tria('lliure_dia', dia_de, 'Dia lliure'),
+                 'lliure_part': tria('lliure_part', part_de, 'Part lliure'),
+                 'sense_primera': tria('sense_primera', vora_de, 'Sense primera hora'),
+                 'sense_ultima': tria('sense_ultima', vora_de, 'Sense última hora')}
+            for camp, nom in (('obliga_hores', 'Hores obligatòries'), ('obliga_lliure', 'Lliure obligatori'),
+                              ('obliga_vores', 'Primera i última obligatòries')):
+                # Sense la columna, es manté el que la direcció ja havia marcat.
+                x[camp] = (tria(camp, si_no, nom) if columnes[camp] is not None
+                           else abans.get(codi, {}).get(camp, False))
+            bones.append(_revisa(db, x, maxim))
+        except Error as e:
+            errors.append(f'Fila {numero}: {e}')
+    if errors:
+        mes = f'\n… i {len(errors) - 8} errors més.' if len(errors) > 8 else ''
+        raise Error('No s\'ha importat res. Corregeix el fitxer:\n' + '\n'.join(errors[:8]) + mes)
+    with db:
+        for codi, d in bones:
+            _escriu(db, codi, d)
+    return {'importades': len(bones)}
+
+
+def restaura(db, full):
+    """Carrega el full d'una descàrrega completa. El límit queda on calgui perquè hi càpiga tot."""
+    importa_files(db, full, maxim=40)
+    llargues = [len(d['hores']) for d in totes(db).values()]
+    desa_limit(db, {'limit': max([LIMIT_PER_DEFECTE, *llargues])})

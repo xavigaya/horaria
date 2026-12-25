@@ -15,7 +15,7 @@
     <nav aria-label="Passos">
       <button class="pas" data-vista="dades"><span class="num">1</span>Dades</button>
       <button class="pas" data-vista="carrega"><span class="num">2</span>Càrrega</button>
-      <button class="pas" disabled><span class="num">3</span>Desiderates<small>aviat</small></button>
+      <button class="pas" data-vista="desiderates"><span class="num">3</span>Desiderates</button>
       <button class="pas" data-vista="genera"><span class="num">4</span>Genera</button>
       <button class="pas" disabled><span class="num">5</span>Retoca<small>aviat</small></button>
       <button class="pas" disabled><span class="num">6</span>Exporta<small>aviat</small></button>
@@ -126,6 +126,36 @@
       </div>
     </section>
 
+    <section id="vista-desiderates" hidden>
+      <header>
+        <div>
+          <h1>Desiderates</h1>
+          <p>Les hores que cada docent voldria no tenir classe. No se n'apunten mai els motius.</p>
+        </div>
+      </header>
+
+      <div class="targeta">
+        <div class="eines">
+          <input type="search" id="cerca-desiderates" placeholder="Cerca…" aria-label="Cerca un docent">
+          <span class="recompte" id="recompte-desiderates" role="status"></span>
+          <span class="espai"></span>
+          <button id="descarrega-desiderates">Descarrega l'Excel</button>
+          <button id="importa-desiderates" class="principal">Importa un fitxer</button>
+          <input type="file" id="fitxer-desiderates" accept=".xlsx" hidden>
+        </div>
+        <p class="nota">Per recollir-les, descarrega l'Excel, omple'l i torna'l a importar. També es poden posar aquí,
+          amb «Edita».</p>
+        <label class="marca-opcio limit">Hores lliures que pot demanar cada docent, com a màxim
+          <input type="number" id="limit-desiderates" min="0" max="40"></label>
+        <p class="nota" id="recompte-docents"></p>
+        <table>
+          <thead id="capcalera-desiderates"></thead>
+          <tbody id="files-desiderates"></tbody>
+        </table>
+        <p id="buit-desiderates" class="buit"></p>
+      </div>
+    </section>
+
     <section id="vista-genera" hidden>
       <header>
         <div>
@@ -179,7 +209,8 @@
         <p class="error" id="error-genera" role="alert"></p>
         <p class="nota">Es respecten els torns i les hores de cada grup (es trien a «Càrrega», «Hores per grup»), els esbarjos, el repartiment i les files «Alhora», i cap docent, grup ni aula
           té dues classes a la vegada. Qui té menys hores que el mínim en total queda fora d'aquesta regla.
-          «Genera tots els blocs» els calcula junts, i és com millor es compleixen les regles. Les desiderates encara no hi són.</p>
+          «Genera tots els blocs» els calcula junts, i és com millor es compleixen les regles.
+          Les desiderates obligatòries (pas 3) es compleixen sempre; les altres, si l'horari surt.</p>
       </div>
 
       <div id="resultat">
@@ -240,6 +271,7 @@
   <script src="/taules.js"></script>
   <script src="/carrega.js"></script>
   <script src="/genera.js"></script>
+  <script src="/desiderates.js"></script>
   <script src="/horaris.js"></script>
 </body>
 </html>

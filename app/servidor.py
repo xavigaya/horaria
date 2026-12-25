@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrega, copies, dades, exporta, genera, horaris, importa, sense_grup
+from . import carrega, copies, dades, desiderates, exporta, genera, horaris, importa, sense_grup
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -22,6 +22,7 @@ FITXERS = {
     '/carrega.js': ('carrega.js', 'text/javascript'),
     '/horaris.js': ('horaris.js', 'text/javascript'),
     '/genera.js': ('genera.js', 'text/javascript'),
+    '/desiderates.js': ('desiderates.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -84,6 +85,7 @@ class Peticio(BaseHTTPRequestHandler):
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
+                        '/api/desiderates',
                         '/copia', '/exporta', '/exporta-horari'):
             return self._json({'error': 'No existeix.'}, 404)
 
@@ -95,6 +97,8 @@ class Peticio(BaseHTTPRequestHandler):
                 return self._json(dades.tot(db))
             if ruta == '/api/carrega':
                 return self._json(carrega.tot(db))
+            if ruta == '/api/desiderates':
+                return self._json(desiderates.estat(db))
             bloc, vista, codi = (parametres.get(k, '') for k in ('bloc', 'vista', 'codi'))
             if ruta == '/api/genera':
                 return self._json(genera.estat(db, bloc))
@@ -154,6 +158,9 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/carrega/importa':
             copies.fes(cami, 'importar')
             return carrega.importa(db, cos)
+        if ruta == '/api/desiderates/importa':
+            copies.fes(cami, 'importar')
+            return desiderates.importa_excel(db, cos)
         x = json.loads(cos or b'{}')
         if ruta == '/api/genera':
             copies.fes(cami, 'generar')
@@ -170,6 +177,9 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
             '/api/materia-hores': lambda: genera.desa_vetades(db, x),
             '/api/esbarjo': lambda: genera.desa_esbarjo(db, x),
+            '/api/desiderates/desa': lambda: desiderates.desa(db, x),
+            '/api/desiderates/esborra': lambda: desiderates.esborra(db, x.get('codi')),
+            '/api/desiderates/limit': lambda: desiderates.desa_limit(db, x),
         }
         if ruta in feina:
             copies.fes(cami, 'canviar')

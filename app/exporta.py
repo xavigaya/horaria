@@ -4,14 +4,14 @@ import re
 import openpyxl
 from openpyxl.styles import Alignment
 
-from . import carrega, dades, genera, importa
+from . import carrega, dades, desiderates, genera, importa
 from .dades import CAMPS, Error
 
 # Clau de cada llista → nom del full.
 FULLS = {
     'professorat': 'Professorat', 'grups': 'Grups', 'materies': 'Matèries', 'aules': 'Aules',
     'assignacions': 'Assignacions', 'hores-grups': 'Hores per grup', 'hores-docents': 'Hores per docent',
-    'franges': 'Franges', 'blocs': 'Blocs',
+    'franges': 'Franges', 'blocs': 'Blocs', 'desiderates': 'Desiderates',
 }
 NOMS_TORN = {'mati': 'Matí', 'tarda': 'Tarda', 'tot': 'Tot el dia'}
 
@@ -48,6 +48,7 @@ def _taules(db):
     taules['franges'] = (['Número', 'Inici', 'Final', 'Tipus'], [
         [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
     taules['blocs'] = (['Bloc'], [[b] for b in llistes['blocs']])
+    taules['desiderates'] = (list(desiderates.TITOLS), desiderates.files(db))
     return taules
 
 
@@ -149,3 +150,5 @@ def importa_tot(db, contingut):
                                    'primera': {'Sí': '1', 'No': '0'}.get(f.get('Comença a primera'), '')})
     for f in files('hores-docents'):
         carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})
+    if FULLS['desiderates'] in fulls:
+        desiderates.restaura(db, fulls[FULLS['desiderates']])

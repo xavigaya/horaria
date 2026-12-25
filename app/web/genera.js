@@ -34,6 +34,7 @@ async function llegeixGenera() {
   $('estat-genera').textContent = !disponible
     ? 'No trobo el motor d\'horaris FET en aquest ordinador. S\'ha d\'instal·lar (paquet «fet»).'
     : generat ? `Generat el ${generat.quan}.${generat.canviat ? ' Atenció: les dades han canviat des de llavors.' : ''}`
+      + (generacio.incompleixen ? ` Peticions de desiderates sense complir: ${generacio.incompleixen} (mira «Desiderates»).` : '')
     : 'Aquest bloc encara no té horari.';
   $('avisos-genera').replaceChildren(...generacio.avisos.map(textContent => el('li', {textContent})));
   $('resultat').hidden = !generat;
@@ -162,7 +163,7 @@ async function generaHorari(tots) {
   $('genera').disabled = $('genera-tot').disabled = true;
   $('genera').textContent = 'Generant…';
   $('error-genera').textContent = '';
-  $('estat-genera').textContent = 'Col·locant les classes. Pot trigar uns dos minuts.';
+  $('estat-genera').textContent = 'Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.';
   let problema = '';
   try {
     const r = await envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));

@@ -159,3 +159,14 @@ p.error { color: var(--vermell); }
 .quadricula th, .quadricula td { padding: .15rem .6rem; text-align: center; }
 .quadricula th:last-child, .quadricula td:last-child { width: auto; text-align: center; }
 .quadricula th button { padding: .1rem .4rem; font-size: .85rem; white-space: nowrap; }
+
+/* Desiderates */
+.limit { margin: .5rem 0; font-size: .9rem; }
+.limit input { width: 5rem; }
+dialog:has(.desiderata) { width: 52rem; }
+.desiderata { display: flex; gap: 1.5rem; align-items: flex-start; }
+.desiderata fieldset { margin: 0 0 .75rem; padding: 0; border: 0; }
+.desiderata legend { padding: 0; margin-bottom: .35rem; font-weight: 600; font-size: .9rem; }
+.desiderata .quadricula input { display: inline; width: auto; margin: 0; }
+.desiderata .marca-opcio { display: flex; margin: .5rem 0 0; }
+.desiderata .marca-opcio input { width: auto; margin: 0; }

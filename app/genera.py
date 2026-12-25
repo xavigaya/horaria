@@ -11,15 +11,18 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import carrega, dades, sense_grup
+from . import carrega, dades, desiderates, sense_grup
 from .dades import Error
 
 DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
 SEGONS = 120  # temps màxim per trobar una solució
 SEGONS_DIAGNOSTIC = 15  # temps per esbrinar quina regla ho impedeix
+SEGONS_PREFERENCIA = 10  # temps de cada prova amb preferències
+SEGONS_PREFERENCIES = 150  # temps total per anar-ne afegint
 PES_DIES_DIFERENTS = 95  # les sessions d'una matèria en dies diferents: gairebé sempre
 VISTES = ('grup', 'docent', 'aula', 'guardia')
 
@@ -275,6 +278,20 @@ def problema(db, *blocs):
                 for x, hores in sense_grup.dels_docents(db).items() if x in docents}
     if reunions:
         p['reunions'] = reunions
+    demanades = {}  # docent → [obligatòria, hores que vol lliures] de cada petició
+    for x, llista in desiderates.de_cadascu(db).items():
+        if x not in docents or not llista:
+            continue
+        demanades[x] = [[obligatoria, sorted([dia, index[num]] for dia, num in caselles)]
+                        for _, _, caselles, obligatoria in llista]
+        vetades_x = {(dia, i) for obligatoria, hores in demanades[x] if obligatoria for dia, i in hores}
+        vetades_x |= {(dia, i) for dia, i in reunions.get(x, ())}
+        caben = carrega.DIES * len(classes) - len(vetades_x)
+        if ocupades.get(('El docent', x), 0) > caben:
+            raise Error(f'El docent {_qui(x, noms_docents(db))} necessita {ocupades["El docent", x]} hores i, amb '
+                        f'les desiderates obligatòries i les reunions, només n\'hi caben {caben}.')
+    if demanades:
+        p['desiderates'] = demanades
     if fora:
         p['vetades'] = fora
     if travessen:
@@ -382,8 +399,13 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
             _restriccio(temps, 'ConstraintStudentsSetNotAvailableTimes', [
                 ('Students', noms['G', codi]), ('Number_of_Not_Available_Times', len(fora)),
                 *caselles_fet('Not_Available_Time', fora)])
-    for recurs, caselles in sorted(ocupat.items()):
-        if recurs in noms and caselles and not (fixes and recurs[0] == 'P'):
+    # Les hores que un docent vol lliures: no hi pot fer classe, però tampoc no compten com a feina.
+    lliures = {('P', x): {(d, h) for d, h in hores if h in hora_fet} for x, hores in p.get('lliures', {}).items()}
+    no_pot = {recurs: set(hores) for recurs, hores in ocupat.items() if not (fixes and recurs[0] == 'P')}
+    for recurs, hores in lliures.items():
+        no_pot.setdefault(recurs, set()).update(hores - ocupat.get(recurs, set()))
+    for recurs, caselles in sorted(no_pot.items()):
+        if recurs in noms and caselles:
             _restriccio(temps, 'ConstraintTeacherNotAvailableTimes', [
                 ('Teacher', noms[recurs]), ('Number_of_Not_Available_Times', len(caselles)),
                 *caselles_fet('Not_Available_Time', caselles)])
@@ -401,6 +423,9 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
             ('Activity_Id', ident), ('Number_of_Preferred_Time_Slots', len(bones)),
             *[('Preferred_Time_Slot', [('Preferred_Day', DIES[d]), ('Preferred_Hour', hora_fet[i])]) for d, i in bones]])
     minim = regles_prof.get('minim')
+    # Quants dies té cada docent amb alguna hora on es pugui posar classe.
+    dies_possibles = {noms[recurs]: sum(1 for d in range(len(DIES)) if any((d, i) not in hores for i in classes))
+                      for recurs, hores in lliures.items() if recurs in noms}
     for unitat in sorted({u for u, *_ in activitats}):
         ids = [i for i, a in enumerate(activitats, 1) if a[0] == unitat]
         # Amb un mínim d'hores al dia, qui té poques hores ve pocs dies. Demanar (ni que sigui al 95 %) que les
@@ -412,6 +437,7 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         # Passa el mateix si la matèria només es pot fer uns quants dies.
         vet = p.get('vetades', {}).get(str(ids[0]), [])
         dies = min(dies, sum(1 for d in range(len(DIES)) if any([d, i] not in vet for i in classes)))
+        dies = min([dies] + [dies_possibles.get(x, len(DIES)) for i in ids for x in activitats[i - 1][2]])
         # Dues sessions de 2 hores o més el mateix dia són massa hores d'una matèria: entre elles s'exigeix del tot.
         llargues = [] if p.get('dies_flexibles') else [i for i in ids if activitats[i - 1][1] > 1]
         for juntes, pes in ((ids, PES_DIES_DIFERENTS), (llargues, 100)):
@@ -479,6 +505,8 @@ def _col_loca(p, ocupat, sense_forats, amb_primera, segons):
 
 def _per_que_no(p, ocupat, sense_forats, segons):
     """Busca quina regla s'ha d'afluixar perquè hi hagi horari."""
+    if p.get('lliures') and _col_loca({**p, 'lliures': {}}, ocupat, sense_forats, True, segons):
+        return 'Si treus alguna desiderata obligatòria, sí que n\'hi ha.'
     if p['primera'] and _col_loca(p, ocupat, sense_forats, False, segons):
         return ('Si algun grup no ha de començar cada dia a primera hora, sí que n\'hi ha: '
                 'canvia-ho a «Càrrega», «Hores per grup».')
@@ -491,6 +519,71 @@ def _per_que_no(p, ocupat, sense_forats, segons):
     if sense_forats and _col_loca(p, ocupat, False, False, segons):
         return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
     return 'Revisa les hores del professorat, les aules i les hores de cada grup.'
+
+
+def _desiderates(p):
+    """Separa les hores obligatòries, {docent: caselles}, de les preferències, [(docent, caselles)].
+
+    Les preferències van per torns (la primera de cadascú, després la segona…): si no hi caben totes, no en
+    surt sempre perjudicat el mateix.
+    """
+    obligatories, per_docent = {}, {}
+    for x, llista in p.get('desiderates', {}).items():
+        for obligatoria, hores in llista:
+            caselles = {(dia, i) for dia, i in hores}
+            if obligatoria:
+                obligatories.setdefault(x, set()).update(caselles)
+            else:
+                per_docent.setdefault(x, []).append(caselles)
+    voltes = max(map(len, per_docent.values()), default=0)
+    preferencies = [(x, llista[n]) for n in range(voltes) for x, llista in sorted(per_docent.items()) if n < len(llista)]
+    return obligatories, preferencies
+
+
+def _ajunta(lliures, peticions):
+    resultat = {x: set(caselles) for x, caselles in lliures.items()}
+    for x, caselles in peticions:
+        resultat.setdefault(x, set()).update(caselles)
+    return resultat
+
+
+def _feina(p, llocs):
+    """{docent: caselles on té classe} d'una col·locació."""
+    classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
+    feina = {}
+    for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1):
+        dia, inici = llocs[ident]
+        hores = {(dia, i) for i in classes[classes.index(inici):][:durada]}
+        for a in hi_son:
+            for x in carrega._separa(a['profs']):
+                feina.setdefault(x, set()).update(hores)
+    return feina
+
+
+def _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons):
+    """Afegeix preferències mentre l'horari continuï sortint. Retorna la millor col·locació trobada.
+
+    Totes alhora ja no hi han cabut: es proven per meitats, i les meitats que fallen, per quarts, etc.
+    """
+    def meitats(grup):
+        return [g for g in (grup[:len(grup) // 2], grup[len(grup) // 2:]) if g] if len(grup) > 1 else []
+
+    acceptades, cua = p['lliures'], meitats(preferencies)
+    termini = time.monotonic() + SEGONS_PREFERENCIES
+    while cua and time.monotonic() < termini:
+        grup = cua.pop(0)
+        feina = _feina(p, llocs)
+        ja = [(x, c) for x, c in grup if not c & feina.get(x, set())]  # ja es compleixen: es donen per bones
+        acceptades = _ajunta(acceptades, ja)
+        grup = [q for q in grup if q not in ja]
+        if not grup:
+            continue
+        nou = _col_loca({**p, 'lliures': _ajunta(acceptades, grup)}, ocupat, sense_forats, True, segons)
+        if nou:
+            llocs, acceptades = nou, _ajunta(acceptades, grup)
+        else:
+            cua += meitats(grup)
+    return llocs
 
 
 def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
@@ -509,17 +602,27 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
     # En generar-ho tot no es conserva res d'abans.
     ocupat = {} if bloc is None else _ocupat_per_altres_blocs(db, blocs, p['franges'])
     inici = datetime.datetime.now()
-    llocs = _col_loca(p, ocupat, sense_forats, True, segons)
-    llargues = [unitat for unitat, durada, _ in p['activitats'] if durada > 1]
-    if not llocs and len(llargues) > len(set(llargues)):  # alguna matèria té més d'una sessió llarga
-        # Si no hi cap exigint que vagin en dies diferents, es deixa de fer-ho.
-        p = {**p, 'dies_flexibles': True}
-        llocs = _col_loca(p, ocupat, sense_forats, True, min(segons, SEGONS_DIAGNOSTIC))
+    obligatories, preferencies = _desiderates(p)
+    p = {**p, 'lliures': obligatories}
+    segons_prova = min(segons, SEGONS_PREFERENCIA)
+    llocs = None
+    if preferencies:  # primer es mira si hi cap tot el que es demana
+        llocs = _col_loca({**p, 'lliures': _ajunta(obligatories, preferencies)}, ocupat, sense_forats, True,
+                          segons_prova)
     if not llocs:
-        motiu = _per_que_no(p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC))
-        if ocupat and p.get('regles'):
-            motiu += ' També pots provar «Genera tots els blocs».'
-        raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu}')
+        llocs = _col_loca(p, ocupat, sense_forats, True, segons)
+        llargues = [unitat for unitat, durada, _ in p['activitats'] if durada > 1]
+        if not llocs and len(llargues) > len(set(llargues)):  # alguna matèria té més d'una sessió llarga
+            # Si no hi cap exigint que vagin en dies diferents, es deixa de fer-ho.
+            p = {**p, 'dies_flexibles': True}
+            llocs = _col_loca(p, ocupat, sense_forats, True, min(segons, SEGONS_DIAGNOSTIC))
+        if not llocs:
+            motiu = _per_que_no(p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC))
+            if ocupat and p.get('regles'):
+                motiu += ' També pots provar «Genera tots els blocs».'
+            raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu}')
+        if preferencies:
+            llocs = _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons_prova)
 
     # Les hores d'una sessió són les franges de classe següents a la de començament (pot saltar l'esbarjo).
     nums = [f['num'] for f in p['franges'] if f['tipus'] == 'classe']
@@ -540,7 +643,13 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
                        [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(problema(db, b)))
                         for b in blocs])
     return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
-            'blocs': blocs}
+            'blocs': blocs, 'incompleixen': _peticions_no_complertes(db, p.get('desiderates', {}))}
+
+
+def _peticions_no_complertes(db, docents):
+    """Quantes peticions d'aquests docents no es compleixen a l'horari desat."""
+    fallen = desiderates.incompliments(db)
+    return sum(len(fallen.get(x, ())) for x in docents)
 
 
 # --- Ensenyar l'horari -----------------------------------------------------------------------
@@ -586,6 +695,8 @@ def estat(db, bloc):
             'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),
             'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe'],
             'noms': noms_docents(db),
+            'incompleixen': _peticions_no_complertes(db, {p for s in _sessions(db) if s['bloc'] == bloc
+                                                          for p in carrega._separa(s['profs'])}),
             'materies': sorted({a['materia'] for a in carrega.assignacions(db) if a['grup'] in del_bloc}),
             'vetades': {m: sorted(map(list, hores)) for m, hores in vetades(db).items()}}
 

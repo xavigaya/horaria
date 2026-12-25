@@ -30,6 +30,12 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    exemple, amb l'etiqueta ROT: 1A fa música el 1r trimestre i plàstica el 2n, i 1B al revés, amb els mateixos
    docents. Dues etiquetes diferents no comparteixen mai un docent a la mateixa hora, encara que siguin de
    trimestres diferents.
+3. **Desiderates:** les hores que cada docent voldria lliures. Es descarrega l'Excel (una fila per docent),
+   s'omple i s'importa, o es posen a la pantalla amb «Edita». Es pot demanar: hores concretes (com a màxim les
+   que fixi direcció, de sèrie 4), un dia o mitja jornada lliure, i no fer la primera o l'última hora.
+   Direcció marca les **obligatòries**, que es compleixen sempre; les altres s'afegeixen mentre l'horari
+   continuï sortint, repartides entre el professorat. La columna «Compliment» diu què no s'ha pogut complir.
+   Les reunions tenen hora fixa, i una guàrdia només cau en una hora demanada si no hi ha ningú més.
 4. **Genera:** col·loca les classes del bloc triat i ensenya la setmana per grup, docent i aula.
    Respecta torns, esbarjos, repartiment i files «Alhora», sense xocs, tampoc amb els blocs ja generats.
    Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia).
