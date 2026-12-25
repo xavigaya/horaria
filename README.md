@@ -24,6 +24,7 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    qui ja té el mateix codi s'actualitza, i un camp buit no esborra el que hi havia.
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
+   A la columna «Grup» s'hi pot posar el codi del grup o el nom.
    L'aula es posa a cada assignació, o a «Hores per grup» com a aula del grup.
    **Càrrecs** (tutoria, cap de departament, coordinacions, biblioteca, guàrdia TIC…): docent, hores setmanals i
    d'on surten: **Lectiva** (resta de les 18 hores de classe), **Permanència** (dins les 6 hores de permanència

@@ -101,6 +101,17 @@ class ProvesImportarCarrega(AmbLlistes):
         self.assertEqual([(a['materia'], a['profs']) for a in carrega.assignacions(self.db)],
                          [('ANG', 'P001'), ('MAT', 'P002')])
 
+    def test_el_grup_es_pot_dir_pel_codi_o_pel_nom(self):
+        with self.db:
+            for codi, nom in (('1A', 'Primer  d\'ESO A'), ('X1', 'Repetit'), ('X2', 'Repetit'), ('X3', '1A')):
+                self.db.execute('insert or replace into grups(codi, nom, bloc) values(?,?,?)', (codi, nom, BLOC))
+        carrega.importa(self.db, excel(self.CAPCALERA, ('primer d\'eso a', 'MAT', 'P001', 3, None, None),
+                                       ('1a', 'ANG', 'P002', 2, None, None)))  # «1A» és el codi, abans que el nom d'X3
+        self.assertEqual([(a['grup'], a['materia']) for a in carrega.assignacions(self.db)],
+                         [('1A', 'ANG'), ('1A', 'MAT')])
+        with self.assertRaisesRegex(dades.Error, r'més d\'un grup \(X1, X2\)'):
+            carrega.importa(self.db, excel(self.CAPCALERA, ('Repetit', 'MAT', 'P001', 1, None, None)))
+
     def test_amb_un_error_no_s_importa_res(self):
         self.posa()
         fitxer = excel(self.CAPCALERA, ('1A', 'MAT', 'P002', 4, None, None), ('9Z', 'MAT', 'P001', 1, None, None))

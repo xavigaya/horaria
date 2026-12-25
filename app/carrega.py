@@ -24,7 +24,7 @@ TRIMESTRES = {'': 0, '0': 0, '1': 1, '1r': 1, '2': 2, '2n': 2, '3': 3, '3r': 3}
 NOM_TRIMESTRE = {1: '1r', 2: '2n', 3: '3r'}
 # Columnes de la plantilla: títol, exemple i explicació.
 PLANTILLA = [
-    ('Grup', '1ESOA', 'El codi del grup, tal com és al programa.'),
+    ('Grup', '1ESOA', 'El codi o el nom del grup, tal com és al programa.'),
     ('Matèria', 'MAT', 'El codi de la matèria o mòdul.'),
     ('Professor', 'P001', 'El codi. Si n\'hi ha més d\'un (codocència), separa\'ls amb comes. Buit si no se sap.'),
     ('Hores', '3', 'Hores setmanals.'),
@@ -115,9 +115,14 @@ def coincideixen(a, b):
 
 
 def _codis(db):
-    """Per a cada llista, el codi escrit de qualsevol manera → el codi desat."""
-    return {taula: {c.casefold(): c for c, in db.execute(f'select codi from {taula}')}
-            for taula in ('grups', 'materies', 'professorat', 'aules')}
+    """Per a cada llista, el codi escrit de qualsevol manera → el codi desat. I els noms dels grups → codis."""
+    codis = {taula: {c.casefold(): c for c, in db.execute(f'select codi from {taula}')}
+             for taula in ('grups', 'materies', 'professorat', 'aules')}
+    codis['noms_de_grup'] = noms = {}
+    for codi, nom in db.execute('select codi, nom from grups order by codi'):
+        if nom:
+            noms.setdefault(_capcalera(nom), []).append(codi)
+    return codis
 
 
 def _revisa(x, codis):
@@ -129,7 +134,13 @@ def _revisa(x, codis):
             raise Error(f'No existeix {nom} «{valor}».')
         return codis[taula][valor.casefold()]
 
-    grup = codi('grups', _text(x.get('grup')), 'el grup')
+    grup = _text(x.get('grup'))
+    if grup.casefold() not in codis['grups']:  # si no és cap codi, pot ser el nom
+        trobats = codis['noms_de_grup'].get(_capcalera(grup), [])
+        if len(trobats) > 1:
+            raise Error(f'«{grup}» és el nom de més d\'un grup ({", ".join(trobats)}): posa-hi el codi.')
+        grup = trobats[0] if trobats else grup
+    grup = codi('grups', grup, 'el grup')
     materia = codi('materies', _text(x.get('materia')), 'la matèria')
     profs = []
     for p in _separa(_text(x.get('profs'))):
