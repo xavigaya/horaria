@@ -12,7 +12,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 5: programada, pendent que la provis.**
 - **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
 - **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
-- **Fase 7: en marxa.** «Retoca» (moure classes amb avisos) programat, pendent que el provis. Falta «Exporta»: per a iEduca cal un fitxer d'exemple del format que accepta.
+- **Fase 7: en marxa.** «Retoca» (moure classes amb avisos i llista de problemes pendents) programat, pendent que el provis. També hi ha un **Registre** del que passa al programa. Falta «Exporta»: per a iEduca cal un fitxer d'exemple del format que accepta.
 
 ## Fase 5: regles triades
 

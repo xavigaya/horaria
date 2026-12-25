@@ -115,7 +115,9 @@ async function baixaFitxer(cami, opcions) {
 }
 
 // Baixa en Excel les files que es veuen a la pantalla, en el mateix ordre.
-const baixaExcel = (llista, claus) => baixaFitxer(adreca('/api/exporta', {llista}),
+// El registre no és de cap horari: té la seva adreça.
+const baixaExcel = (llista, claus) => baixaFitxer(
+  llista === 'registre' ? '/api/registre/exporta' : adreca('/api/exporta', {llista}),
   {method: 'POST', headers: {'X-Horaria': '1'}, body: JSON.stringify({claus})});
 
 async function carrega(bloc = $('bloc').value) {
@@ -287,11 +289,33 @@ $('fes-copia').onclick = async () => {
   }
 };
 
+async function pintaRegistre() {
+  const {files} = await demana('/api/registre');
+  const columnes = ['Quan', 'Horari', 'Acció', 'Detall', 'Resultat'];
+  pintaTaula('registre', {
+    capcalera: $('capcalera-registre'), cos: $('files-registre'), buit: $('buit-registre'),
+    recompte: $('recompte-registre'), cercador: $('cerca-registre'),
+    baixa: {boto: $('descarrega-registre'), llista: 'registre'},
+    columnes: columnes.map(titol => ({titol, tria: ['Horari', 'Acció', 'Resultat'].includes(titol)})),
+    files: files.map(([clau, ...caselles]) => ({
+      clau, cerca: caselles.join(' '), botons: [],
+      caselles: caselles.map((c, i) => i === 4 && c !== 'Fet'
+        ? el('span', {className: 'estat sobra', textContent: c}) : c),
+    })),
+    senseFiles: 'Encara no hi ha res apuntat.',
+  });
+}
+
+const llegeixRegistre = () => pintaRegistre().catch(error => avisa(error.message, true));
+$('actualitza-registre').onclick = $('cerca-registre').oninput = llegeixRegistre;
+
 async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'retoca', 'copies']) $(`vista-${nom}`).hidden = vista !== nom;
+  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'retoca', 'copies', 'registre']) {
+    $(`vista-${nom}`).hidden = vista !== nom;
+  }
   // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
   const ambBloc = ['dades', 'carrega', 'genera', 'retoca'].includes(vista);
   if (ambBloc) $(`vista-${vista}`).querySelector('header').append($('blocs'));
@@ -301,6 +325,8 @@ async function mostra(vista) {
       await pintaHoraris();
     } else if (vista === 'copies') {
       await pintaCopies();
+    } else if (vista === 'registre') {
+      await pintaRegistre();
     } else {
       await carrega();
       if (vista === 'carrega') await llegeixFeina();

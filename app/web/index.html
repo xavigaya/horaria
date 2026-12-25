@@ -23,6 +23,7 @@
     <div class="peu">
       <a class="pas" id="descarrega-tot">Descarrega-ho tot (Excel)</a>
       <button class="pas" data-vista="copies">Còpies de seguretat</button>
+      <button class="pas" data-vista="registre">Registre</button>
     </div>
   </aside>
 
@@ -257,6 +258,41 @@
           <tbody id="graella-retoc"></tbody>
         </table>
         <div id="detall-retoc" role="status"></div>
+      </div>
+
+      <div class="targeta" id="pendents">
+        <div class="eines">
+          <h2>Problemes pendents <span class="compte" id="compte-pendents"></span></h2>
+          <span class="espai"></span>
+          <button id="descarrega-pendents">Descarrega en Excel</button>
+        </div>
+        <p class="nota" id="nota-pendents"></p>
+        <ul id="llista-pendents"></ul>
+      </div>
+    </section>
+
+    <section id="vista-registre" hidden>
+      <header>
+        <div>
+          <h1>Registre</h1>
+          <p>Tot el que ha passat al programa, el més nou a dalt.</p>
+        </div>
+      </header>
+
+      <div class="targeta">
+        <div class="eines">
+          <input type="search" id="cerca-registre" placeholder="Cerca…" aria-label="Cerca al registre">
+          <span class="recompte" id="recompte-registre" role="status"></span>
+          <span class="espai"></span>
+          <button id="actualitza-registre">Actualitza</button>
+          <button id="descarrega-registre">Descarrega en Excel</button>
+        </div>
+        <p class="nota">Es desa només en aquest ordinador. Mirar pantalles no s'hi apunta.</p>
+        <table id="taula-registre">
+          <thead id="capcalera-registre"></thead>
+          <tbody id="files-registre"></tbody>
+        </table>
+        <p id="buit-registre" class="buit"></p>
       </div>
     </section>
 

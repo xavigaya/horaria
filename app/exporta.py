@@ -4,7 +4,7 @@ import re
 import openpyxl
 from openpyxl.styles import Alignment
 
-from . import carrecs, carrega, dades, desiderates, genera, importa, sense_grup
+from . import carrecs, carrega, dades, desiderates, genera, importa, retocs, sense_grup
 from .dades import CAMPS, Error
 
 # Clau de cada llista → nom del full.
@@ -157,6 +157,15 @@ def excel(db, llista, claus=None):
         titols, sessions = genera.llista_de_sessions(db)
         if sessions:
             importa.escriu_full(llibre.create_sheet('Horari'), titols, sessions)
+    return importa.desa_llibre(llibre)
+
+
+def problemes(db, bloc):
+    """El que l'horari del bloc no compleix, tal com surt a «Retoca»."""
+    files = [[', '.join(p['grups']), ', '.join(p['docents']), p['text']] for p in retocs.Horari(db, bloc).pendents()]
+    llibre = openpyxl.Workbook()
+    llibre.remove(llibre.active)
+    importa.escriu_full(llibre.create_sheet('Problemes pendents'), ['Grups', 'Docents', 'Problema'], files)
     return importa.desa_llibre(llibre)
 
 

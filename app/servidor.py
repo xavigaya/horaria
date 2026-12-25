@@ -4,7 +4,7 @@ Les peticions sobre un horari porten el paràmetre `h`, que diu de quin institut
 """
 import argparse
 import json
-import sqlite3
+import signal
 import traceback
 import webbrowser
 from contextlib import closing
@@ -12,7 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, importa, retocs, sense_grup
+from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, importa, registre, retocs,
+               sense_grup)
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -29,12 +30,79 @@ FITXERS = {
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 MIDA_MAXIMA = 10_000_000
 
+# Com s'anomena al registre cada cosa que es pot demanar. Mirar pantalles no s'hi apunta.
+ACCIONS = {
+    '/api/horari/nou': 'Crea un horari', '/api/horari/importa': 'Importa un horari',
+    '/api/horari/anomena': 'Canvia l\'institut o el curs', '/api/importa': 'Importa una llista',
+    '/api/carrega/importa': 'Importa les assignacions', '/api/grups-hores/importa': 'Importa les hores per grup',
+    '/api/carrecs/importa': 'Importa els càrrecs', '/api/desiderates/importa': 'Importa les desiderates',
+    '/api/genera': 'Genera l\'horari', '/api/retoca/mou': 'Retoca: mou una classe',
+    '/api/retoca/desfes': 'Retoca: desfà el moviment', '/api/carrega/desa': 'Desa una assignació',
+    '/api/carrega/esborra': 'Esborra una assignació', '/api/carrecs/desa': 'Desa un càrrec',
+    '/api/carrecs/esborra': 'Esborra un càrrec', '/api/franja/desa': 'Desa una franja',
+    '/api/franja/esborra': 'Esborra una franja', '/api/previsio': 'Canvia les hores previstes',
+    '/api/regles': 'Canvia les regles del professorat', '/api/guardies': 'Canvia les guàrdies',
+    '/api/reunio': 'Canvia una reunió de departament', '/api/reunio-fixa/desa': 'Desa una reunió',
+    '/api/reunio-fixa/esborra': 'Esborra una reunió', '/api/materia-hores': 'Canvia les hores d\'una matèria',
+    '/api/esbarjo': 'Canvia la regla de l\'esbarjo', '/api/desiderates/desa': 'Desa una desiderata',
+    '/api/desiderates/esborra': 'Esborra una desiderata', '/api/desiderates/limit': 'Canvia el límit d\'hores demanades',
+    '/api/desa': 'Desa una fitxa', '/api/esborra': 'Esborra una fitxa', '/api/bloc': 'Crea un bloc',
+    '/api/esborra-bloc': 'Esborra un bloc', '/api/copia': 'Fa una còpia de seguretat',
+    '/api/recupera': 'Recupera una còpia', '/api/exporta': 'Descarrega una llista', '/copia': 'Descarrega les dades',
+    '/exporta': 'Descarrega en Excel', '/exporta-horari': 'Descarrega l\'horari', '/plantilla': 'Descarrega una plantilla',
+    '/exporta-problemes': 'Descarrega els problemes pendents', '/api/registre/exporta': 'Descarrega el registre',
+}
+# El que es mira abans d'esborrar, perquè al registre no hi quedi només un número.
+ABANS_D_ESBORRAR = {
+    '/api/carrega/esborra': 'select grup, materia, profs, hores from carrega where id=?',
+    '/api/carrecs/esborra': 'select codi, nom, hores from carrec where id=?',
+    '/api/reunio-fixa/esborra': 'select nom from reunio_fixa where id=?',
+}
+NOMS_DE_CAMP = {'materia': 'matèria', 'profs': 'professorat', 'num': 'número', 'sense_forats': 'sense forats',
+                'amb_carrega': 'amb càrrega', 'maxim': 'màxim', 'minim': 'mínim', 'limit': 'límit'}
+
+
+def _detall(camps):
+    """Les dades d'una petició, en una línia."""
+    if 'obliga_hores' in camps:  # d'una desiderata només s'apunta de qui és
+        camps = {'codi': camps.get('codi')}
+    parts = []
+    for clau, valor in camps.items():
+        if clau in ('h', 'id', 'ids', 'claus') or valor in (None, '', [], {}):
+            continue
+        if isinstance(valor, bool):
+            valor = 'sí' if valor else 'no'
+        elif isinstance(valor, list) and all(isinstance(v, str) for v in valor):
+            valor = ', '.join(valor)
+        elif isinstance(valor, (list, dict)):
+            valor = f'{len(valor)} elements'
+        if clau == 'dia' and str(valor) in [str(i) for i in range(len(genera.DIES))]:
+            valor = genera.DIES[int(valor)]
+        parts.append(f'{NOMS_DE_CAMP.get(clau, clau)}: {valor}')
+    return ', '.join(parts)
+
 
 class Peticio(BaseHTTPRequestHandler):
+    nota = None  # [acció, detall, horari] del que s'apuntarà al registre quan se sàpiga com ha anat
+
     def log_message(self, *a):
         pass
 
+    def _anota(self, resultat='Fet', missatge=''):
+        if self.nota:
+            accio, detall, horari = self.nota
+            self.nota = None
+            registre.anota(self.server.carpeta, accio, ' — '.join(x for x in (detall, missatge) if x), horari,
+                           resultat)
+
+    def _apunta(self, ruta, camps=None, cami=None):
+        """Prepara la línia del registre d'aquesta petició."""
+        if ruta in ACCIONS:
+            self.nota = [ACCIONS[ruta], _detall(camps or {}), horaris.etiqueta(cami) if cami else '']
+
     def _envia(self, codi, cos, tipus, capceleres=()):
+        if codi == 200:
+            self._anota()  # abans de respondre: qui rep la resposta ja la troba al registre
         self.send_response(codi)
         self.send_header('Content-Type', tipus)
         self.send_header('Content-Length', str(len(cos)))
@@ -60,10 +128,22 @@ class Peticio(BaseHTTPRequestHandler):
         try:
             fes()
         except dades.Error as e:
+            self._error('Error', str(e))
             self._json({'error': str(e)}, 400)
-        except (OSError, sqlite3.Error, ValueError):
+        except Exception as e:  # el que no s'esperava: queda al registre amb el lloc on ha passat
             traceback.print_exc()
+            lloc = traceback.extract_tb(e.__traceback__)[-1]
+            self._error('Error intern', f'{type(e).__name__}: {e} ({Path(lloc.filename).name}:{lloc.lineno})')
             self._json({'error': 'Ha fallat una cosa inesperada i no s\'ha desat res.'}, 500)
+
+    def _error(self, resultat, missatge):
+        self.nota = self.nota or [f'Petició a {urlsplit(self.path).path}', '', '']
+        self._anota(resultat, missatge)
+
+    def _rebutja(self):
+        registre.anota(self.server.carpeta, 'Petició rebutjada', self.path, resultat='Error')
+        self.nota = None
+        self._json({'error': 'Accés no permès.'}, 403)
 
     def _parametres(self):
         url = urlsplit(self.path)
@@ -71,7 +151,7 @@ class Peticio(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self._local():
-            return self._json({'error': 'Accés no permès.'}, 403)
+            return self._rebutja()
         self._respon(lambda: self._get(*self._parametres()))
 
     def _get(self, ruta, parametres):
@@ -79,7 +159,10 @@ class Peticio(BaseHTTPRequestHandler):
             return self._envia(200, *self.server.pantalla[ruta])
         if ruta == '/api/horaris':
             return self._json(horaris.llista(self.server.carpeta))
+        if ruta == '/api/registre':
+            return self._json({'files': registre.llegeix(self.server.carpeta)})
         if ruta == '/plantilla':
+            self._apunta(ruta, parametres)
             taula = parametres.get('taula')
             if taula == 'carrega':
                 return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
@@ -91,10 +174,12 @@ class Peticio(BaseHTTPRequestHandler):
                 return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
                         '/api/desiderates', '/api/retoca',
-                        '/copia', '/exporta', '/exporta-horari'):
+                        '/copia', '/exporta', '/exporta-horari', '/exporta-problemes'):
             return self._json({'error': 'No existeix.'}, 404)
 
         cami = horaris.cami(self.server.carpeta, parametres.get('h'))
+        if not ruta.startswith('/api/'):  # de les consultes, només s'apunten les descàrregues
+            self._apunta(ruta, parametres, cami)
         if ruta == '/api/copies':
             return self._json(copies.llista(cami))
         with closing(dades.obre(cami)) as db:
@@ -114,6 +199,9 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/exporta-horari':
                 nom = f'{horaris.nom_descarrega(cami)}_horari_{vista if vista in genera.VISTES else ""}.xlsx'
                 return self._descarrega(exporta.horari(db, bloc, vista, codi), nom, EXCEL)
+            if ruta == '/exporta-problemes':
+                nom = f'{horaris.nom_descarrega(cami)}_problemes.xlsx'
+                return self._descarrega(exporta.problemes(db, bloc), nom, EXCEL)
             if ruta == '/copia':
                 return self._descarrega(db.serialize(), f'{horaris.nom_descarrega(cami)}.db',
                                         'application/octet-stream')
@@ -124,23 +212,29 @@ class Peticio(BaseHTTPRequestHandler):
     def do_POST(self):
         # La capçalera X-Horaria impedeix que una altra pàgina oberta al navegador canviï les dades.
         if not self._local() or self.headers.get('X-Horaria') != '1':
-            return self._json({'error': 'Accés no permès.'}, 403)
+            return self._rebutja()
         self._respon(self._post)
 
     def _post(self):
         ruta, parametres = self._parametres()
+        self._apunta(ruta, parametres)
         mida = int(self.headers.get('Content-Length') or 0)
         if mida > MIDA_MAXIMA:
             raise dades.Error('El fitxer és massa gran.')
         cos = self.rfile.read(mida)
         carpeta = self.server.carpeta
 
+        if ruta == '/api/registre/exporta':
+            excel = registre.excel(carpeta, json.loads(cos or b'{}').get('claus'))
+            return self._descarrega(excel, 'registre-horaria.xlsx', EXCEL)
         if ruta == '/api/horari/importa':
+            self._apunta(ruta, {k: v for k, v in parametres.items() if k != 'h'})
             return self._json({'id': horaris.crea(
                 carpeta, parametres.get('institut'), parametres.get('curs'),
                 contingut=cos, amb_carrega=parametres.get('amb_carrega') != 'no')})
         if ruta in ('/api/horari/nou', '/api/horari/anomena'):
             x = json.loads(cos or b'{}')
+            self._apunta(ruta, x)
             if ruta == '/api/horari/anomena':
                 horaris.anomena(carpeta, x.get('id'), x.get('institut'), x.get('curs'))
                 return self._json({'id': x.get('id')})
@@ -149,12 +243,16 @@ class Peticio(BaseHTTPRequestHandler):
                 amb_carrega=x.get('amb_carrega') != 'no')})
 
         cami = horaris.cami(carpeta, parametres.get('h'))
+        self._apunta(ruta, parametres, cami)
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/exporta':  # només les files que es veuen a la pantalla
                 llista = parametres.get('llista', '')
                 excel = exporta.excel(db, llista, json.loads(cos or b'{}').get('claus'))
                 return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{llista}.xlsx', EXCEL)
-            self._json(self._fes(db, cami, ruta, parametres, cos))
+            resultat = self._fes(db, cami, ruta, parametres, cos)
+            if self.nota:  # el que s'ha importat o generat
+                self.nota[1] = ' — '.join(x for x in (self.nota[1], _detall(resultat)) if x)
+            self._json(resultat)
 
     def _fes(self, db, cami, ruta, parametres, cos):
         """Una acció sobre l'horari triat."""
@@ -177,6 +275,19 @@ class Peticio(BaseHTTPRequestHandler):
         x = json.loads(cos or b'{}')
         if ruta == '/api/retoca/opcions':  # només es mira: no canvia res
             return retocs.opcions(db, x.get('bloc'), x.get('ids') or [])
+        if self.nota:
+            detall = _detall({**{k: v for k, v in parametres.items() if k != 'h'}, **x})
+            if ruta in ABANS_D_ESBORRAR:
+                fila = db.execute(ABANS_D_ESBORRAR[ruta], (x.get('id'),)).fetchone()
+                detall = ' · '.join(str(v) for v in fila or () if v != '')
+            self.nota[1] = detall
+        if ruta in ('/api/retoca/mou', '/api/retoca/desfes'):  # expliquen ells mateixos què s'ha mogut
+            copies.fes(cami, 'canviar')
+            fet = (retocs.desfes(db, x.get('bloc')) if ruta == '/api/retoca/desfes' else
+                   retocs.mou(db, x.get('bloc'), x.get('ids') or [], x.get('dia'), x.get('franja')))
+            if self.nota:
+                self.nota[1] = fet
+            return {}
         if ruta == '/api/genera':
             copies.fes(cami, 'generar')
             bloc = None if x.get('tots') else x.get('bloc') or ''
@@ -191,8 +302,6 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/previsio': lambda: carrega.desa_previsio(db, x),
             '/api/regles': lambda: genera.desa_regles(db, x),
             '/api/guardies': lambda: sense_grup.desa_guardies(db, x),
-            '/api/retoca/mou': lambda: retocs.mou(db, x.get('bloc'), x.get('ids') or [], x.get('dia'), x.get('franja')),
-            '/api/retoca/desfes': lambda: retocs.desfes(db, x.get('bloc')),
             '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
             '/api/reunio-fixa/desa': lambda: sense_grup.desa_fixa(db, x),
             '/api/reunio-fixa/esborra': lambda: sense_grup.esborra_fixa(db, x.get('id')),
@@ -238,6 +347,10 @@ def crea(carpeta, port=8767):
     return servidor
 
 
+def _atura(*_):
+    raise KeyboardInterrupt
+
+
 def main():
     ap = argparse.ArgumentParser(description='Horaria: creador d\'horaris')
     ap.add_argument('--dades', default=ARREL.parent / 'dades', help='carpeta on es desen els horaris')
@@ -252,9 +365,12 @@ def main():
     for horari in horaris.llista(servidor.carpeta):
         copies.fes(horaris.cami(servidor.carpeta, horari['id']), 'inici')
     print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)')
+    registre.anota(servidor.carpeta, 'Engega el programa', adreca)
+    signal.signal(signal.SIGTERM, _atura)  # que també quedi apuntat quan s'atura sense Ctrl+C
     if not a.sense_navegador:
         webbrowser.open(adreca)
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
         pass
+    registre.anota(servidor.carpeta, 'Atura el programa')

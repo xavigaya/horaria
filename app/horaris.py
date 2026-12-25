@@ -32,6 +32,14 @@ def _llegeix(fitxer):
                 'grups': compta('grups'), 'docents': compta('professorat'), 'assignacions': compta('carrega')}
 
 
+def etiqueta(fitxer):
+    """Com s'anomena un horari: institut i curs."""
+    horari = _llegeix(fitxer)
+    if not horari:
+        return fitxer.stem
+    return ' · '.join(x for x in (horari['institut'], horari['curs']) if x) or fitxer.stem
+
+
 def llista(carpeta):
     horaris = []
     for fitxer in sorted(carpeta.glob('*.db')):

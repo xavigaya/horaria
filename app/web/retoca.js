@@ -5,7 +5,7 @@ let peticioRetoc = 0;
 
 const AJUDA_RETOC = 'Clica una classe i després l\'hora on la vols. Si el grup ja hi té classe, s\'intercanvien.';
 
-async function llegeixRetoca() {
+async function llegeixRetoca(codiVolgut) {
   const aquesta = ++peticioRetoc;
   const bloc = $('bloc').value;
   const vista = $('vista-retoc').value;
@@ -13,12 +13,12 @@ async function llegeixRetoca() {
   const estat = await demana(adreca('/api/genera', {bloc}));
   if (aquesta !== peticioRetoc) return;
   const codis = estat.generat ? estat.codis[vista] : [];
-  const abans = $('codi-retoc').value;
+  const abans = codiVolgut || $('codi-retoc').value;
   $('codi-retoc').replaceChildren(...codis.map(c => opcio(
     [c, vista === 'docent' && estat.noms[c] ? `${c} (${estat.noms[c]})` : c])));
   $('codi-retoc').value = codis.includes(abans) ? abans : codis[0] || '';
   if (!codis.length) {
-    retoc = {files: [], desfer: 0};
+    retoc = {files: [], desfer: 0, problemes: [], falten_guardies: 0};
     pintaRetoc();
     $('ajuda-retoc').textContent = 'Aquest bloc encara no té horari. Genera\'l al pas «Genera».';
     return;
@@ -35,6 +35,7 @@ function pintaRetoc() {
     : `Mous ${triada.classe}${triada.durada > 1 ? ` (${triada.durada} h)` : ''}. Verd: cap problema. `
       + 'Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.';
   $('detall-retoc').replaceChildren();
+  pintaPendents();
   $('graella-retoc').replaceChildren(...retoc.files.map(({franja, caselles}) => {
     const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
     if (franja.tipus !== 'classe') {
@@ -61,14 +62,46 @@ function casellaRetoc(entrades, dia, franja) {
     }
     return caixa;
   }));
+  const marques = problemesDeLaGraella().filter(p => p.caselles.some(([d, f]) => d === dia && f === franja));
+  if (marques.length) {
+    td.className = 'problema';
+    td.title = marques.map(p => p.text).join('\n');
+  }
   if (!desti || desti.estat === 'aqui') return td;
-  td.className = `desti ${desti.estat}`;
+  td.classList.add('desti', desti.estat);
   td.tabIndex = desti.estat === 'no' ? -1 : 0;
   const ensenya = () => ensenyaDesti(desti);
   td.onmouseenter = td.onfocus = ensenya;
   td.onclick = () => portaA(desti);
   td.onkeydown = e => { if (e.key === 'Enter') portaA(desti); };
   return td;
+}
+
+// Els problemes que toquen el grup o el docent que s'està mirant.
+function problemesDeLaGraella() {
+  const qui = $('vista-retoc').value === 'docent' ? 'docents' : 'grups';
+  return retoc.problemes.filter(p => p[qui].includes($('codi-retoc').value));
+}
+
+function pintaPendents() {
+  const {problemes, falten_guardies: guardies} = retoc;
+  $('pendents').hidden = !retoc.files.length;
+  $('compte-pendents').textContent = problemes.length;
+  $('nota-pendents').textContent = (problemes.length ? 'Clica un problema per veure\'l a l\'horari, marcat en vermell.'
+    : 'Cap problema: l\'horari d\'aquest bloc ho compleix tot.')
+    + (guardies ? ` A més, hi falten guàrdies en ${guardies} hores (detall a «Genera»).` : '');
+  $('llista-pendents').replaceChildren(...problemes.map(p => el('li', {},
+    el('button', {type: 'button', className: 'discret', textContent: p.text, onclick: () => vesAlProblema(p)}))));
+}
+
+async function vesAlProblema({vista, codi}) {
+  $('vista-retoc').value = vista;
+  try {
+    await llegeixRetoca(codi);
+    $('vista-retoc').scrollIntoView({behavior: 'smooth'});
+  } catch (error) {
+    avisa(error.message, true);
+  }
 }
 
 function ensenyaDesti({dia, franja, problemes, intercanvi}) {
@@ -110,6 +143,7 @@ function portaA(desti) {
 }
 
 const tornaARetocar = () => llegeixRetoca().catch(error => avisa(error.message, true));
+$('descarrega-pendents').onclick = () => baixaFitxer(adreca('/exporta-problemes', {bloc: $('bloc').value}));
 $('vista-retoc').onchange = $('codi-retoc').onchange = tornaARetocar;
 $('desfes').onclick = async () => {
   try {

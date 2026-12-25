@@ -16,7 +16,7 @@ async function demanaHoraris() {
   $('horari-institut').textContent = actual ? actual.institut : 'Cap horari obert';
   $('horari-curs').textContent = actual ? `Curs ${actual.curs}` : '';
   // Sense institut i curs no es pot fer res més.
-  for (const boto of document.querySelectorAll('.pas[data-vista]')) boto.disabled = !actual;
+  for (const boto of document.querySelectorAll('.pas[data-vista]:not([data-vista=registre])')) boto.disabled = !actual;
   $('descarrega-tot').hidden = !actual;
   if (actual) $('descarrega-tot').href = adreca('/exporta', {llista: 'tot'});
 }

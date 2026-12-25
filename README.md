@@ -70,6 +70,17 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    pot anar. Si el grup ja hi té classe, s'intercanvien. Les files «Alhora» i les sessions de més d'una hora es
    mouen senceres. «Desfés l'últim canvi» torna enrere. Tornar a generar el bloc esborra els retocs (abans avisa).
 
+   Sota l'horari hi ha els **problemes pendents** del bloc: tot el que ara no es compleix, vingui d'un retoc o no.
+   Clicant-ne un s'obre l'horari afectat, amb les hores en vermell. Cada problema desapareix quan es resol, i la
+   llista es pot descarregar en Excel.
+
+## Registre
+
+Al menú, **Registre** apunta el que passa al programa: quan s'engega i s'atura, canvis, importacions,
+generacions, retocs, descàrregues i errors. Mirar pantalles no s'hi apunta. Es pot filtrar, ordenar i
+descarregar en Excel. Es desa a `dades/registre.log`, només en aquest ordinador; pot portar codis i noms del
+professorat.
+
 ## Ordenar i filtrar
 
 A les llistes de Dades i Càrrega, un clic al títol d'una columna l'ordena (el segon inverteix l'ordre i el tercer

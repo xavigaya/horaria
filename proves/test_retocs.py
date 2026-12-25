@@ -88,6 +88,39 @@ class ProvesRetocs(Escola):
         with self.assertRaisesRegex(dades.Error, 'res per desfer'):
             retocs.desfes(self.db, BLOC)
 
+    def pendents(self):
+        return [p['text'] for p in retocs.graella(self.db, BLOC, 'grup', '1A')['problemes']]
+
+    def test_els_problemes_es_queden_fins_que_es_resolen(self):
+        inicials = self.pendents()
+        self.assertEqual(inicials, ['1B té hores lliures entremig el dilluns.'])
+        fet = retocs.mou(self.db, BLOC, self.ids('1B', 1, 'LLE'), DILLUNS, 4)
+        self.assertIn('1B · LLE: dilluns', fet)
+        self.assertIn('Avisos acceptats: P2 ja té 1A (FRA)', fet)
+        xoc = next(p for p in retocs.graella(self.db, BLOC, 'docent', 'P2')['problemes']
+                   if 'dues classes alhora' in p['text'])
+        self.assertEqual((xoc['vista'], xoc['codi'], xoc['caselles']), ('docent', 'P2', [[DILLUNS, 4]]))
+        self.assertEqual(sorted(xoc['grups']), ['1A', '1B'])
+        retocs.desfes(self.db, BLOC)
+        self.assertEqual(self.pendents(), inicials)
+
+    def test_el_que_va_alhora_no_es_cap_problema(self):
+        for taula in ('sessio', 'carrega'):
+            self.db.execute(f'update {taula} set profs=? where materia=?', ('P2', 'ALE'))
+        self.db.execute("update carrega set alhora=''")
+        self.assertIn('P2 té dues classes alhora, dilluns ', ' '.join(self.pendents()))
+        self.db.execute('update carrega set alhora=? where materia in (?,?)', ('OPT', 'FRA', 'ALE'))
+        self.assertNotIn('dues classes alhora', ' '.join(self.pendents()))
+
+    def test_pendents_de_reunions_i_de_sessions_partides(self):
+        sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': str(DILLUNS), 'franja': '1', 'tots': True})
+        # La càrrega, com l'horari: les Mates de 1A són només aquesta sessió de 2 hores.
+        self.db.execute("update carrega set hores=2, repartiment='2' where grup='1A' and materia='MAT'")
+        retocs.mou(self.db, BLOC, self.ids('1A', 1, 'MAT'), DILLUNS, 2)
+        textos = self.pendents()
+        self.assertIn('La sessió de 2 hores de MAT de 1A ha quedat partida.', textos)
+        self.assertTrue(any('P2 té classe amb 1B i «Claustre» alhora' in t for t in textos), textos)
+
     def test_la_graella_diu_que_es_pot_clicar(self):
         files = retocs.graella(self.db, BLOC, 'docent', 'P2')['files']
         primera = files[0]['caselles'][DILLUNS]

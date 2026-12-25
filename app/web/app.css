@@ -185,6 +185,8 @@ dialog:has(.desiderata) { width: 52rem; }
 .retoc button.classe:hover { border-color: var(--accent); }
 .retoc .classe.triada { border-color: var(--accent); background: #fff; }
 .retoc .classe.fixa { background: var(--fons); }
+.retoc td.problema { background: #fbe9e7; box-shadow: inset 0 0 0 2px var(--vermell); }
+.retoc td.problema .classe { background: #fbe9e7; }
 .retoc td.desti { cursor: pointer; }
 .retoc td.desti.be { background: #e3f4e6; }
 .retoc td.desti.avis { background: #fcecc9; }
@@ -192,3 +194,13 @@ dialog:has(.desiderata) { width: 52rem; }
 .retoc td.desti.be:hover, .retoc td.desti.avis:hover { box-shadow: inset 0 0 0 2px var(--accent); }
 #detall-retoc:not(:empty) { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--vora);
   padding: .25rem 0 .75rem; max-height: 9rem; overflow-y: auto; }
+
+#pendents h2 { margin: 0; font-size: 1.05rem; }
+#llista-pendents { margin: 0; padding: 0; list-style: none; }
+#llista-pendents li { border-bottom: 1px solid var(--vora); }
+#llista-pendents button { width: 100%; text-align: left; color: var(--vermell); font-size: .9rem; }
+
+/* Registre */
+#files-registre td:first-child { white-space: nowrap; }
+#files-registre td:nth-child(4) { overflow-wrap: anywhere; }
+#pendents { margin-top: 1rem; }

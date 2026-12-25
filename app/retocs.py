@@ -2,7 +2,8 @@
 
 El que es mou és sempre tot el que ha d'anar junt: les files «Alhora», la codocència i totes les hores d'una
 sessió llarga. Si a l'hora on va el grup té una altra classe, s'intercanvien. Els avisos no impedeixen el canvi:
-direcció decideix. Les guàrdies i els càrrecs es tornen a repartir sols.
+direcció decideix. Les guàrdies i els càrrecs es tornen a repartir sols. Sota l'horari es llista tot el que
+ara mateix no es compleix, fins que es resol.
 """
 import json
 from collections import Counter
@@ -43,12 +44,13 @@ class Horari:
         for s in self.del_bloc:
             self.a_les.setdefault((s['dia'], s['pos']), []).append(s)
 
-        self.alhora, self.llarga = {}, {}  # per (grup, matèria, docents, trimestre)
+        self.alhora, self.llarga, self.parts = {}, {}, {}  # per (grup, matèria, docents, trimestre)
         for a in carrega.assignacions(db):
             clau = (a['grup'], a['materia'], a['profs'], a['trimestre'])
             self.alhora[clau] = a['alhora'].casefold()
             parts = [int(p) for p in a['repartiment'].split('+')] if a['repartiment'] else [1]
             self.llarga[clau] = max(parts + [self.llarga.get(clau, 1)])
+            self.parts.setdefault(clau, []).extend(parts if a['repartiment'] else [1] * a['hores'])
 
         self.noms = genera.noms_docents(db)
         self.reunions = sense_grup.dels_docents(db)
@@ -245,8 +247,7 @@ class Horari:
             abans, despres = setmanes
             qui = genera._qui(p, self.noms)
             if maxim is not None:
-                reunit = [{pos for pos, num in enumerate(self.nums) if (dia, num) in self.reunions.get(p, {})}
-                          for dia in range(len(DIES))]
+                reunit = self._no_son_forat(p)
                 antes, ara = (sum(_forats(d, reunit[i]) for i, d in enumerate(s)) for s in setmanes)
                 if ara > max(maxim, antes):
                     problemes.append(f'{qui} tindria {ara} hores lliures entre classes (el màxim és {maxim}).')
@@ -256,6 +257,168 @@ class Horari:
                         problemes.append(f'{qui} només tindria {len(despres[dia])} h de classe el '
                                          f'{DIES[dia].lower()}.')
         return problemes
+
+    def _no_son_forat(self, p):
+        """Per dia, les hores que no compten com a forat d'un docent: les de reunió i les que demana lliures."""
+        fora = (set(self.reunions.get(p, ())), self.demanades.get(p, set()))
+        return [{pos for pos, num in enumerate(self.nums) if any((dia, num) in hores for hores in fora)}
+                for dia in range(len(DIES))]
+
+    # --- El que queda pendent -------------------------------------------------------------------
+
+    def _hora(self, dia, pos):
+        inici = next(f['inici'] for f in self.franges if f['num'] == self.nums[pos])
+        return f'{DIES[dia].lower()} {inici}'
+
+    def pendents(self):
+        """Tot el que ara mateix no compleix l'horari del bloc, vingui o no d'un retoc.
+
+        Cada problema diu el text, a quina vista s'ensenya, i els grups, docents i hores que s'han de marcar.
+        """
+        llista = {}  # text → problema
+
+        def apunta(text, hores, grups=(), docents=(), vista=None):
+            vista = vista or ('grup' if grups else 'docent')
+            llista.setdefault(text, {
+                'text': text, 'vista': vista, 'codi': (grups if vista == 'grup' else docents)[0],
+                'grups': _sense_repetits(grups), 'docents': _sense_repetits(docents),
+                'caselles': [[dia, self.nums[pos]] for dia, pos in sorted(set(hores))]})
+
+        self._xocs(apunta)
+        self._hores_prohibides(apunta)
+        self._desiderates(apunta, obligatories=True)
+        self._partides_i_repetides(apunta)
+        self._setmana_dels_grups(apunta)
+        self._setmana_dels_docents(apunta)
+        self._desiderates(apunta, obligatories=False)
+        return list(llista.values())
+
+    def _xocs(self, apunta):
+        """Un docent, una aula o un grup a dos llocs alhora."""
+        a_la_vegada = {}
+        for s in self.totes:
+            a_la_vegada.setdefault((s['dia'], s['pos']), []).append(s)
+        etiqueta = lambda s: (s['bloc'], self.alhora.get(self._clau(s)))
+        for hora, sessions in sorted(a_la_vegada.items()):
+            for i, a in enumerate(sessions):
+                for b in sessions[i + 1:]:
+                    if self.bloc not in (a['bloc'], b['bloc']) or not carrega.coincideixen(a, b):
+                        continue
+                    if etiqueta(a)[1] and etiqueta(a) == etiqueta(b):
+                        continue  # van «Alhora»: és volgut
+                    quan, grups = self._hora(*hora), [s['grup'] for s in (a, b) if s['bloc'] == self.bloc]
+                    totes = f'{a["grup"]} {a["materia"]} i {b["grup"]} {b["materia"]}'
+                    seus = set(carrega._separa(b['profs']))
+                    for p in carrega._separa(a['profs']):
+                        if p in seus:
+                            apunta(f'{genera._qui(p, self.noms)} té dues classes alhora, {quan}: {totes}.',
+                                   [hora], grups, [p], 'docent')
+                    profs = carrega._separa(a['profs']) + carrega._separa(b['profs'])
+                    if a['aula'] and a['aula'] == b['aula']:
+                        apunta(f'L\'aula {a["aula"]} té dues classes alhora, {quan}: {totes}.', [hora], grups, profs)
+                    if a['grup'] == b['grup']:
+                        apunta(f'{a["grup"]} té dues classes alhora, {quan}: {a["materia"]} i {b["materia"]}.',
+                               [hora], grups, profs)
+
+    def _hores_prohibides(self, apunta):
+        """Classes durant una reunió, en una hora vetada a la matèria o fora de les hores del grup."""
+        for s in self.del_bloc:
+            hora, num = (s['dia'], s['pos']), self.nums[s['pos']]
+            quan, profs = self._hora(*hora), carrega._separa(s['profs'])
+            for p in profs:
+                for titol, _ in self.reunions.get(p, {}).get((s['dia'], num), ()):
+                    apunta(f'{genera._qui(p, self.noms)} té classe amb {s["grup"]} i «{titol}» alhora, {quan}.',
+                           [hora], [s['grup']], [p], 'docent')
+            if (s['dia'], num) in self.vetades.get(s['materia'], ()):
+                apunta(f'{s["materia"]} de {s["grup"]} no es pot fer {quan}.', [hora], [s['grup']], profs)
+            if s['pos'] not in self.hores_grup.get(s['grup'], ()):
+                apunta(f'{s["grup"]} fa {s["materia"]} fora de les seves hores, {quan}.', [hora], [s['grup']], profs)
+
+    def _desiderates(self, apunta, obligatories):
+        classes = {}  # docent → {(dia, número de franja): és d'aquest bloc}
+        for s in self.totes:
+            for p in carrega._separa(s['profs']):
+                hores = classes.setdefault(p, {})
+                hora = (s['dia'], self.nums[s['pos']])
+                hores[hora] = hores.get(hora, False) or s['bloc'] == self.bloc
+        for p, peticions in sorted(desiderates.de_cadascu(self.db).items()):
+            for _, text, caselles, obligatoria in peticions:
+                xoquen = caselles & set(classes.get(p, ()))
+                if obligatoria == obligatories and any(classes[p][h] for h in xoquen):
+                    quina = 'desiderata obligatòria' if obligatoria else 'desiderata'
+                    apunta(f'{genera._qui(p, self.noms)}: no es compleix la {quina} «{text}».',
+                           [(dia, self.nums.index(num)) for dia, num in xoquen], (), [p])
+
+    def _partides_i_repetides(self, apunta):
+        """Sessions de més d'una hora trencades, i dues sessions d'una matèria el mateix dia."""
+        index = [i for i, f in enumerate(self.franges) if f['tipus'] == 'classe']
+        segueix = lambda a, b: b == a + 1 and [index[a], index[b]] in genera._tires(self.franges, 2, self.travessa)
+        hores = {}  # (grup, matèria, docents, trimestre) → {dia: posicions}
+        for s in self.del_bloc:
+            hores.setdefault(self._clau(s), {}).setdefault(s['dia'], set()).add(s['pos'])
+        for (grup, materia, profs, _), dies in sorted(hores.items()):
+            clau = (grup, materia, profs, _)
+            parts = self.parts.get(clau, [])
+            tires = []  # hores seguides: [dia, posicions, quantes en queden per repartir]
+            for dia, posicions in sorted(dies.items()):
+                for pos in sorted(posicions):
+                    if tires and tires[-1][0] == dia and segueix(tires[-1][1][-1], pos):
+                        tires[-1][1].append(pos)
+                        tires[-1][2] += 1
+                    else:
+                        tires.append([dia, [pos], 1])
+            qui = carrega._separa(profs)
+            if sum(map(len, dies.values())) < sum(parts):
+                continue  # la càrrega ha canviat després de generar: no hi ha res trencat per un retoc
+            for durada in sorted((p for p in parts if p > 1), reverse=True):
+                on = min((t for t in tires if t[2] >= durada), key=lambda t: t[2], default=None)
+                if on:
+                    on[2] -= durada
+                    continue
+                apunta(f'La sessió de {durada} hores de {materia} de {grup} ha quedat partida.',
+                       [(d, p) for d, posicions, _ in tires if len(posicions) < durada for p in posicions],
+                       [grup], qui)
+                break
+            if 1 < len(parts) <= len(DIES):  # amb més sessions que dies, algun dia n'ha de tenir dues
+                for dia, posicions in sorted(dies.items()):
+                    if len(posicions) > max(parts):
+                        apunta(f'{grup} té {materia} més d\'una vegada el {DIES[dia].lower()}.',
+                               [(dia, p) for p in posicions], [grup], qui)
+
+    def _setmana_dels_grups(self, apunta):
+        for grup in sorted({s['grup'] for s in self.del_bloc}):
+            disponibles = self.hores_grup.get(grup)
+            for dia in range(len(DIES)):
+                te = {s['pos'] for s in self.del_bloc if s['grup'] == grup and s['dia'] == dia}
+                if not te:
+                    continue
+                nom = DIES[dia].lower()
+                if self.sense_forats and _forats(te):
+                    apunta(f'{grup} té hores lliures entremig el {nom}.',
+                           [(dia, p) for p in range(min(te), max(te)) if p not in te], [grup])
+                if grup in self.primera and disponibles and min(disponibles) not in te:
+                    apunta(f'{grup} no comença a primera hora el {nom}.', [(dia, min(disponibles))], [grup])
+
+    def _setmana_dels_docents(self, apunta):
+        maxim, minim = self.regles['forats'], self.regles['minim']
+        if maxim is None and minim is None:
+            return
+        for p in sorted({p for s in self.del_bloc for p in carrega._separa(s['profs'])}):
+            dies = [{s['pos'] for s in self.totes if s['dia'] == d and p in carrega._separa(s['profs'])}
+                    for d in range(len(DIES))]
+            qui = genera._qui(p, self.noms)
+            if maxim is not None:
+                fora = self._no_son_forat(p)
+                buides = [(d, pos) for d, te in enumerate(dies) if te
+                          for pos in range(min(te), max(te)) if pos not in te and pos not in fora[d]]
+                if len(buides) > maxim:
+                    apunta(f'{qui} té {len(buides)} hores lliures entre classes (el màxim és {maxim}).',
+                           buides, (), [p])
+            if minim is not None and sum(map(len, dies)) >= minim:
+                for d, te in enumerate(dies):
+                    if 0 < len(te) < minim:
+                        apunta(f'{qui} només té {len(te)} h de classe el {DIES[d].lower()}.',
+                               [(d, pos) for pos in te], (), [p])
 
 
 def _forats(posicions, no_compten=frozenset()):
@@ -300,7 +463,9 @@ def graella(db, bloc, vista, codi):
     return {'files': [{'franja': f, 'caselles': [] if f['tipus'] != 'classe' else [
         [entrada(c, files) for c, files in sorted(caselles.get((d, pos[f['num']]), {}).items())] + fixes(d, f['num'])
         for d in range(len(DIES))]} for f in h.franges],
-        'desfer': db.execute('select count(*) from retoc where bloc=?', (bloc,)).fetchone()[0]}
+        'desfer': db.execute('select count(*) from retoc where bloc=?', (bloc,)).fetchone()[0],
+        'problemes': h.pendents(),
+        'falten_guardies': sum(1 for b, _, _ in sense_grup.reparteix(db)[1] if b == bloc)}
 
 
 def opcions(db, bloc, ids):
@@ -321,9 +486,9 @@ def mou(db, bloc, ids, dia, franja):
     h = Horari(db, bloc)
     if dia not in range(len(DIES)) or franja not in h.nums:
         raise Error('Tria una hora de classe.')
-    estat, problemes, _, canvis = h.pla(ids, dia, h.nums.index(franja))
+    estat, problemes, intercanvi, canvis = h.pla(ids, dia, h.nums.index(franja))
     if estat == 'aqui':
-        return
+        return 'No canvia res.'
     if estat == 'no':
         raise Error(problemes[0])
     antigues = {s['id']: (s['dia'], s['franja']) for s in h.del_bloc}
@@ -332,6 +497,12 @@ def mou(db, bloc, ids, dia, franja):
         db.executemany('update sessio set dia=?, franja=? where rowid=?', [(d, f, i) for i, _, _, d, f in fets])
         db.execute('insert into retoc(bloc, canvis) values(?,?)', (bloc, json.dumps(fets)))
         db.execute('update generat set retocat=1 where bloc=?', (bloc,))
+    _, durada, mogudes = h.tria(ids)
+    classe = ', '.join(_sense_repetits(f'{s["grup"]} · {s["materia"]}' for s in mogudes))
+    fet = f'{classe}: {h._hora(mogudes[0]["dia"], mogudes[0]["pos"])} → {h._hora(dia, h.nums.index(franja))}'
+    if intercanvi:
+        fet += f' (intercanvi amb {", ".join(intercanvi)})'
+    return fet + (f'. Avisos acceptats: {" ".join(problemes)}' if problemes else '')
 
 
 def desfes(db, bloc):
@@ -346,3 +517,4 @@ def desfes(db, bloc):
         db.execute('delete from retoc where id=?', (ident,))
         if not db.execute('select 1 from retoc where bloc=?', (bloc,)).fetchone():
             db.execute('update generat set retocat=0 where bloc=?', (bloc,))
+    return f'{bloc}: s\'ha desfet l\'últim moviment.'
