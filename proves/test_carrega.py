@@ -7,7 +7,7 @@ import urllib.request
 
 from test_dades import Base, excel
 
-from app import carrega, dades, servidor
+from app import carrega, dades, exporta, servidor
 
 BLOC = 'ESO i Batxillerat'
 
@@ -121,6 +121,44 @@ class ProvesImportarCarrega(AmbLlistes):
 
     def test_la_plantilla_es_pot_importar(self):
         self.assertEqual(carrega.importa(self.db, carrega.plantilla())['importades'], 0)
+
+
+class ProvesImportarGrups(AmbLlistes):
+    CAPCALERA = ('Grup', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Previstes')
+
+    def grup(self, codi='1A'):
+        return next(g for g in carrega.quadre(self.db)['grups'] if g['codi'] == codi)
+
+    def test_les_cel_les_buides_no_canvien_res(self):
+        carrega.importa_grups(self.db, excel(self.CAPCALERA, ('1a', None, '9:35 - 13:50', 'No', None, 30)))
+        g = self.grup()
+        self.assertEqual((g['torn'], g['inici'], g['final'], g['primera'], g['previstes']),
+                         ('mati', '09:35', '13:50', False, 30))
+        r = carrega.importa_grups(self.db, excel(('Grup', 'Previstes'), ('1A', 29)))
+        self.assertEqual(r['importades'], 1)
+        self.assertEqual({**self.grup(), 'previstes': 30}, g)
+
+    def test_en_canviar_de_torn_l_horari_d_abans_no_compta(self):
+        abans = self.grup()
+        horari = f'{abans["inici"]}–{abans["final"]}'
+        carrega.importa_grups(self.db, excel(self.CAPCALERA, ('1A', 'Tarda', horari, None, None, None)))
+        g = self.grup()
+        self.assertEqual((g['torn'], g['inici']), ('tarda', '15:05'))
+
+    def test_la_descarrega_es_pot_tornar_a_importar_sense_canvis(self):
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'hores': '30', 'torn': 'tot', 'desde': '2'})
+        abans = carrega.quadre(self.db)['grups']
+        carrega.importa_grups(self.db, exporta.excel(self.db, 'hores-grups'))
+        self.assertEqual(carrega.quadre(self.db)['grups'], abans)
+
+    def test_amb_un_error_no_s_importa_res(self):
+        fitxer = excel(self.CAPCALERA, ('1A', None, None, None, None, 30), ('9Z', None, None, None, None, 1))
+        with self.assertRaisesRegex(dades.Error, 'Fila 3: No existeix el grup'):
+            carrega.importa_grups(self.db, fitxer)
+        self.assertIsNone(self.grup()['previstes'])
+        with self.assertRaisesRegex(dades.Error, 'Assignacions'):
+            carrega.importa_grups(self.db, excel(('Grup', 'Matèria', 'Hores'), ('1A', 'MAT', 3)))
+        self.assertEqual(carrega.importa_grups(self.db, carrega.plantilla_grups())['importades'], 0)
 
 
 class ProvesServidorCarrega(AmbLlistes):

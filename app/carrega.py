@@ -125,6 +125,16 @@ def _codis(db):
     return codis
 
 
+def _codi_o_nom_de_grup(grup, codis):
+    """El que s'ha escrit per dir un grup: si no és cap codi, pot ser el nom."""
+    if grup.casefold() in codis['grups']:
+        return grup
+    trobats = codis['noms_de_grup'].get(_capcalera(grup), [])
+    if len(trobats) > 1:
+        raise Error(f'«{grup}» és el nom de més d\'un grup ({", ".join(trobats)}): posa-hi el codi.')
+    return trobats[0] if trobats else grup
+
+
 def _revisa(x, codis):
     """Comprova una assignació i la retorna neta."""
     def codi(taula, valor, nom):
@@ -134,13 +144,7 @@ def _revisa(x, codis):
             raise Error(f'No existeix {nom} «{valor}».')
         return codis[taula][valor.casefold()]
 
-    grup = _text(x.get('grup'))
-    if grup.casefold() not in codis['grups']:  # si no és cap codi, pot ser el nom
-        trobats = codis['noms_de_grup'].get(_capcalera(grup), [])
-        if len(trobats) > 1:
-            raise Error(f'«{grup}» és el nom de més d\'un grup ({", ".join(trobats)}): posa-hi el codi.')
-        grup = trobats[0] if trobats else grup
-    grup = codi('grups', grup, 'el grup')
+    grup = codi('grups', _codi_o_nom_de_grup(_text(x.get('grup')), codis), 'el grup')
     materia = codi('materies', _text(x.get('materia')), 'la matèria')
     profs = []
     for p in _separa(_text(x.get('profs'))):
@@ -263,6 +267,14 @@ def desa_previsio(db, x):
         with db:
             db.execute('insert or replace into prof_hores values(?,?)', (codi, _enter(x.get('hores'), 'Hores', 0, 40)))
         return
+    fila = _revisa_grup(db, x)
+    with db:
+        _escriu_grup(db, fila)
+
+
+def _revisa_grup(db, x):
+    """Comprova la configuració d'un grup i retorna la fila que s'ha de desar."""
+    codi = _text(x.get('codi'))
     grup = db.execute('select bloc from grups where codi=?', (codi,)).fetchone()
     if not grup:
         raise Error(f'El codi «{codi}» no existeix.')
@@ -296,9 +308,115 @@ def desa_previsio(db, x):
         fins = None
     if primera == _primera_per_defecte(grup[0]):
         primera = None
+    return codi, hores, torn, aula, desde, fins, primera
+
+
+def _escriu_grup(db, fila):
+    db.execute('insert or replace into grup_config(codi, hores, torn, aula, desde, fins, a_primera) '
+               'values(?,?,?,?,?,?,?)', fila)
+
+
+# --- Importar les hores per grup --------------------------------------------------------------
+
+# Les mateixes columnes que la descàrrega d'«Hores per grup».
+PLANTILLA_GRUPS = [
+    ('Grup', '1ESOA', 'El codi o el nom del grup, tal com és al programa.'),
+    ('Torn', 'Matí', 'Matí, Tarda o Tot el dia.'),
+    ('Horari', '08:00–14:30', 'La primera i l\'última hora en què pot fer classe, com a les franges.'),
+    ('Comença a primera', 'Sí', 'Sí o No: si comença cada dia a la primera hora.'),
+    ('Aula', 'A01', 'El codi de l\'aula del grup.'),
+    ('Previstes', '30', 'Hores setmanals previstes.'),
+]
+INSTRUCCIONS_GRUPS = [
+    'Una fila per grup. Només cal la columna «Grup» i les que vulguis canviar.',
+    'Una cel·la buida no canvia res.',
+]
+COLUMNES_GRUPS = {
+    'codi': ('grup', 'codi grup'), 'hores': ('previstes', 'hores previstes', 'hores setmanals', 'hores'),
+    'torn': ('torn',), 'horari': ('horari',), 'primera': ('comenca a primera',), 'aula': ('aula', 'codi aula'),
+}
+
+
+def plantilla_grups():
+    return plantilla_amb_exemple('Hores per grup', PLANTILLA_GRUPS, INSTRUCCIONS_GRUPS)
+
+
+def _fila_de_grup(x, actual, codis, classes):
+    """El que diu una fila, completat amb el que el grup ja té."""
+    torns = {'mati': 'mati', 'tarda': 'tarda', 'tot': 'tot', 'tot el dia': 'tot'}
+    torn = torns.get(_capcalera(x['torn'])) if x.get('torn') else actual['torn']
+    if not torn:
+        raise Error('A «Torn» hi ha d\'anar Matí, Tarda o Tot el dia.')
+    primera = {'si': '1', 'no': '0', '': '1' if actual['primera'] else '0'}.get(_capcalera(x.get('primera', '')))
+    if primera is None:
+        raise Error('A «Comença a primera» hi ha d\'anar Sí o No.')
+
+    # L'horari escrit només compta si és diferent del que ja es fa: en canviar de torn, l'antic no serveix.
+    desde, fins = actual['desde'], actual['fins']
+    horari = re.sub(r'\s', '', x.get('horari', ''))
+    if torn != actual['torn']:
+        desde, fins = None, None
+    if horari:
+        hores = [h.zfill(5) for h in re.split('[–—-]', horari)]
+        if hores != [actual['inici'], actual['final']]:
+            inicis = {f['inici']: f['num'] for f in classes}
+            finals = {f['final']: f['num'] for f in classes}
+            if len(hores) != 2 or hores[0] not in inicis or hores[1] not in finals:
+                raise Error(f'Horari «{x["horari"]}»: escriu l\'inici i el final de dues hores de classe, '
+                            'com ara 08:40–14:50.')
+            desde, fins = inicis[hores[0]], finals[hores[1]]
+
+    aula = x.get('aula') or actual['aula']
+    return {'codi': actual['codi'], 'hores': x.get('hores') or actual['previstes'], 'torn': torn,
+            'aula': codis['aules'].get(aula.casefold(), aula), 'desde': desde, 'fins': fins, 'primera': primera}
+
+
+def importa_grups(db, contingut):
+    """Importa les hores per grup. O hi entra tot, o no es canvia res."""
+    files = llegeix(contingut)
+    for inici, fila in enumerate(files[:10]):
+        capcalera = [_capcalera(x) for x in fila]
+        posicions = {camp: capcalera.index(nom) for camp, noms in COLUMNES_GRUPS.items()
+                     for nom in reversed(noms) if nom in capcalera}
+        if 'codi' in posicions and len(posicions) > 1:
+            break
+    else:
+        raise Error('No trobo la columna «Grup» i cap de les altres: «Torn», «Horari», «Comença a primera», '
+                    '«Aula» o «Previstes».')
+    if 'materia' in capcalera:
+        raise Error('Aquest fitxer porta matèries: importa\'l a la pestanya «Assignacions».')
+
+    codis = _codis(db)
+    classes = [f for f in franges(db) if f['tipus'] == 'classe']
+    actuals = {g['codi']: g for g in quadre(db)['grups']}
+    # El quadre porta les hores efectives; per desar cal el que hi ha escrit (buit: el del torn).
+    escrites = {c: (desde, fins) for c, desde, fins in db.execute('select codi, desde, fins from grup_config')}
+    bones, errors, vistes, saltades = [], [], {}, 0
+    for numero, fila in enumerate(files[inici + 1:], inici + 2):
+        x = {camp: _cella(fila[i]) if i < len(fila) else '' for camp, i in posicions.items()}
+        if not x['codi']:
+            saltades += any(_cella(v) for v in fila)
+            continue
+        try:
+            codi = codis['grups'].get(_codi_o_nom_de_grup(x['codi'], codis).casefold())
+            if not codi:
+                raise Error(f'No existeix el grup «{x["codi"]}».')
+            if codi in vistes:
+                raise Error(f'repeteix el grup de la fila {vistes[codi]}.')
+            vistes[codi] = numero
+            desde, fins = escrites.get(codi, (None, None))
+            actual = {**actuals[codi], 'desde': desde, 'fins': fins}
+            bones.append(_revisa_grup(db, _fila_de_grup(x, actual, codis, classes)))
+        except Error as e:
+            errors.append(f'Fila {numero}: {e}')
+    if errors:
+        mes = f'\n… i {len(errors) - 8} errors més.' if len(errors) > 8 else ''
+        raise Error('No s\'ha importat res. Corregeix el fitxer:\n' + '\n'.join(errors[:8]) + mes)
+
     with db:
-        db.execute('insert or replace into grup_config(codi, hores, torn, aula, desde, fins, a_primera) '
-                   'values(?,?,?,?,?,?,?)', (codi, hores, torn, aula, desde, fins, primera))
+        for bona in bones:
+            _escriu_grup(db, bona)
+    return {'importades': len(bones), 'saltada': saltades}
 
 
 def quadre(db):

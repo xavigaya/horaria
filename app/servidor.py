@@ -82,6 +82,8 @@ class Peticio(BaseHTTPRequestHandler):
             taula = parametres.get('taula')
             if taula == 'carrega':
                 return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
+            if taula == 'hores-grups':
+                return self._descarrega(carrega.plantilla_grups(), 'plantilla-hores-grups.xlsx', EXCEL)
             if taula == 'carrecs':
                 return self._descarrega(carrecs.plantilla(), 'plantilla-carrecs.xlsx', EXCEL)
             if taula in dades.CAMPS:
@@ -160,6 +162,9 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/carrega/importa':
             copies.fes(cami, 'importar')
             return carrega.importa(db, cos)
+        if ruta == '/api/grups-hores/importa':
+            copies.fes(cami, 'importar')
+            return carrega.importa_grups(db, cos)
         if ruta == '/api/carrecs/importa':
             copies.fes(cami, 'importar')
             return carrecs.importa_excel(db, cos)

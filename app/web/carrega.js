@@ -17,6 +17,12 @@ const PER_TRIAR_FEINA = {
 // Les matèries trimestrals només es fan en aquest bloc.
 const BLOC_TRIMESTRES = 'ESO i Batxillerat';
 const TRIMESTRES = {0: '', 1: '1r', 2: '2n', 3: '3r'};
+// Les pestanyes on es pot importar: adreça, plantilla i com es diu el que s'importa.
+const IMPORTACIONS = {
+  assignacions: {cami: '/api/carrega/importa', plantilla: 'carrega', que: 'Assignacions'},
+  carrecs: {cami: '/api/carrecs/importa', plantilla: 'carrecs', que: 'Càrrecs'},
+  grups: {cami: '/api/grups-hores/importa', plantilla: 'hores-grups', que: 'Grups actualitzats'},
+};
 const TIPUS_CARREC = {lectiva: 'Lectiva', permanencia: 'Permanència', apart: 'A part'};
 const TORNS = [['mati', 'Matí'], ['tarda', 'Tarda'], ['tot', 'Tot el dia']];
 
@@ -162,8 +168,9 @@ function pintaFeina() {
 
   $('explicacio-feina').textContent = PESTANYES_FEINA[pestanyaFeina].explicacio;
   $('afegeix-feina').hidden = !['assignacions', 'carrecs', 'franges'].includes(pestanyaFeina);
-  $('importa-feina').hidden = $('plantilla-feina').hidden = !['assignacions', 'carrecs'].includes(pestanyaFeina);
-  $('plantilla-feina').href = `/plantilla?taula=${pestanyaFeina === 'carrecs' ? 'carrecs' : 'carrega'}`;
+  const importacio = IMPORTACIONS[pestanyaFeina];
+  $('importa-feina').hidden = $('plantilla-feina').hidden = !importacio;
+  if (importacio) $('plantilla-feina').href = `/plantilla?taula=${importacio.plantilla}`;
   $('avisos-feina').replaceChildren(...feina.quadre.avisos.map(textContent => el('li', {textContent})));
 
   const taula = taulaFeina();
@@ -328,11 +335,12 @@ $('fitxer-feina').onchange = async e => {
   if (!fitxer) return;
   $('importa-feina').disabled = true;
   try {
-    const quin = pestanyaFeina === 'carrecs' ? 'Càrrecs' : 'Assignacions';
-    const r = await envia(`/api/${pestanyaFeina === 'carrecs' ? 'carrecs' : 'carrega'}/importa`, fitxer);
+    const {cami, que} = IMPORTACIONS[pestanyaFeina];
+    const r = await envia(cami, fitxer);
     await llegeixFeina();
-    const saltades = r.saltada ? ` Files sense grup ni matèria: ${r.saltada}.` : '';
-    avisa(`Importació feta. ${quin}: ${r.importades}. Substituïts: ${r.substituides}.${saltades}`);
+    const saltades = r.saltada ? ` Files sense grup: ${r.saltada}.` : '';
+    const substituits = r.substituides === undefined ? '' : ` Substituïts: ${r.substituides}.`;
+    avisa(`Importació feta. ${que}: ${r.importades}.${substituits}${saltades}`);
   } catch (error) {
     // La llista d'errors pot ser llarga: es mostra en una finestra que no desapareix sola.
     dialeg({titol: 'No s\'ha pogut importar', text: error.message, boto: 'D\'acord', fes: async () => ''});
