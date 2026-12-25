@@ -21,6 +21,7 @@ TAULES_CARREGA = (
     # L'horari generat: una fila per cada hora de classe de cada assignació.
     'sessio(bloc text, dia integer, franja integer, grup text, materia text, profs text, aula text)',
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
+    'regla(clau text primary key, valor integer)',  # les regles del centre
 )
 # Columnes afegides després de la primera versió: s'afegeixen als fitxers que ja existien.
 COLUMNES_NOVES = (

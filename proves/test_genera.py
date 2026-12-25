@@ -114,6 +114,92 @@ class ProvesGenera(Escola):
         tot = openpyxl.load_workbook(io.BytesIO(exporta.excel(self.db, 'tot')))
         self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()))
 
+    def dies_de(self, docent):
+        """Per a cada dia, les posicions (sense comptar esbarjos) on el docent té classe."""
+        posicio = {f['num']: i for i, f in enumerate(
+            f for f in carrega.franges(self.db) if f['tipus'] == 'classe')}
+        dies = {}
+        for s in self.sessions():
+            if docent in carrega._separa(s['profs']):
+                dies.setdefault(s['dia'], set()).add(posicio[s['franja']])
+        return dies
+
+    def forats(self, docent):
+        return sum(max(d) - min(d) + 1 - len(d) for d in self.dies_de(docent).values())
+
+    def test_genera_tots_els_blocs_alhora(self):
+        # El mateix nom d'«Alhora» a un altre bloc no ajunta les classes.
+        carrega.desa(self.db, {'grup': 'CF1', 'materia': 'MAT', 'profs': 'P3', 'hores': '3', 'alhora': 'OPT'})
+        self.assertEqual(genera.genera(self.db)['blocs'], [BLOC, CICLES])
+        sessions = self.sessions()
+        self.assertEqual({s['bloc'] for s in sessions}, {BLOC, CICLES})
+        for docent in ('P1', 'P2', 'P3'):
+            fa = {}
+            for s in sessions:
+                if s['profs'] == docent:
+                    fa.setdefault((s['dia'], s['franja']), set()).add((s['bloc'], s['materia']))
+            self.assertTrue(all(len(x) == 1 or {b for b, _ in x} == {BLOC} for x in fa.values()), fa)
+        for bloc in (BLOC, CICLES):
+            self.assertFalse(genera.estat(self.db, bloc)['generat']['canviat'])
+
+    def test_regles_del_professorat(self):
+        genera.desa_regles(self.db, {'forats': '2', 'minim': '2'})
+        self.assertEqual(genera.estat(self.db, BLOC)['regles'], {'forats': 2, 'minim': 2})
+        genera.genera(self.db)
+        for docent in ('P1', 'P2', 'P3'):
+            self.assertLessEqual(self.forats(docent), 2, docent)
+            self.assertTrue(all(len(d) >= 2 for d in self.dies_de(docent).values()), (docent, self.dies_de(docent)))
+        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+        genera.desa_regles(self.db, {'forats': '', 'minim': ''})
+        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+        with self.assertRaisesRegex(dades.Error, 'número'):
+            genera.desa_regles(self.db, {'minim': '1'})
+
+    def un_docent_a_dos_grups(self, bloc_b):
+        """P9 fa una hora a Q1 (només pot ser a la franja 1) i una a Q2 (només a la franja 3)."""
+        for bloc in ('CF U', bloc_b):
+            if bloc not in dades.blocs(self.db):
+                dades.afegeix_bloc(self.db, bloc)
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
+            for codi, bloc in (('Q1', 'CF U'), ('Q2', bloc_b)):
+                dades.desa(self.db, 'grups', {'codi': codi, 'bloc': bloc}, 'nova')
+        for codi, franja in (('Q1', '1'), ('Q2', '3')):
+            carrega.desa(self.db, {'grup': codi, 'materia': 'TAL', 'profs': 'P9', 'hores': '1'})
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': codi, 'torn': 'mati',
+                                            'desde': franja, 'fins': franja})
+
+    def test_sense_forats_de_vegades_no_hi_cap(self):
+        self.un_docent_a_dos_grups('CF U')
+        genera.desa_regles(self.db, {'minim': '2'})  # el mateix dia, amb una hora lliure entremig
+        genera.genera(self.db, 'CF U')
+        self.assertEqual((len(self.dies_de('P9')), self.forats('P9')), (1, 1))
+        genera.desa_regles(self.db, {'minim': '2', 'forats': '0'})
+        with self.assertRaisesRegex(dades.Error, 'regles del professorat'):
+            genera.genera(self.db, 'CF U', segons=3)
+
+    def test_el_minim_passa_davant_de_repartir_en_dies_diferents(self):
+        # Tres hores soltes d'un docent i almenys dues al dia: han d'anar totes el mateix dia.
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': 'Q1', 'bloc': 'CF U'}, 'nova')
+        carrega.desa(self.db, {'grup': 'Q1', 'materia': 'TAL', 'profs': 'P9', 'hores': '3'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q1', 'torn': 'mati'})
+        genera.desa_regles(self.db, {'minim': '2'})
+        genera.genera(self.db, 'CF U', segons=8)
+        self.assertEqual(len(self.dies_de('P9')), 1)
+
+    def test_les_regles_compten_les_hores_dels_altres_blocs(self):
+        self.un_docent_a_dos_grups('CF V')
+        genera.genera(self.db, 'CF U')
+        genera.desa_regles(self.db, {'minim': '2'})
+        genera.genera(self.db, 'CF V')  # ha de posar la classe el dia que P9 ja ve
+        self.assertEqual(len(self.dies_de('P9')), 1)
+        genera.desa_regles(self.db, {'minim': '2', 'forats': '0'})
+        with self.assertRaisesRegex(dades.Error, 'tots els blocs'):
+            genera.genera(self.db, 'CF V', segons=3)
+
     def test_les_hores_de_cada_grup(self):
         # 1A no fa ni la primera ni l'última hora del matí.
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'aula': 'A1',

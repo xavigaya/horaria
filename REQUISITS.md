@@ -21,6 +21,8 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Per a cada grup es pot decidir a partir de quina hora i fins a quina fa classe, i si comença cada dia a la primera.
   Hi ha grups que no fan servir les primeres ni les últimes hores.
 - Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
+- Els blocs es poden generar tots alhora o d'un en un.
+- Regles del professorat, per a tot el centre i opcionals: màxim d'hores lliures setmanals i mínim d'hores al dia.
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
 - Del professorat només es desa el codi i el departament: ni noms ni DNI.
 - Al formulari no es demanaran mai els motius de la desiderata.

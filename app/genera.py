@@ -14,7 +14,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import carrega
+from . import carrega, dades
 from .dades import Error
 
 DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
@@ -28,6 +28,29 @@ def troba_fet():
     return os.environ.get('FET_CL') or shutil.which('fet-cl')
 
 
+# --- Les regles del centre -------------------------------------------------------------------
+
+# Cada regla: (mínim, màxim) del valor. Sense valor, la regla no s'aplica.
+REGLES = {
+    'forats': (0, 20),  # hores lliures entre classes d'un docent, com a màxim per setmana
+    'minim': (2, 6),  # hores de classe d'un docent el dia que en té
+}
+
+
+def regles(db):
+    desades = dict(db.execute('select clau, valor from regla'))
+    return {clau: desades.get(clau) for clau in REGLES}
+
+
+def desa_regles(db, x):
+    with db:
+        for clau, (menys, mes) in REGLES.items():
+            valor = str(x.get(clau) if x.get(clau) is not None else '').strip()
+            if valor and not (valor.isdigit() and menys <= int(valor) <= mes):
+                raise Error(f'La regla ha de ser un número del {menys} al {mes}.')
+            db.execute('insert or replace into regla values(?,?)', (clau, int(valor) if valor else None))
+
+
 # --- Què s'ha de col·locar -------------------------------------------------------------------
 
 def _durades(a):
@@ -36,11 +59,11 @@ def _durades(a):
     return sorted(parts, reverse=True)
 
 
-def _activitats(files):
+def _activitats(files, bloc_de):
     """Ajunta les files que van alhora. Cada activitat és (unitat, durada, files que hi participen)."""
     unitats = {}
-    for a in files:
-        unitats.setdefault(a['alhora'].casefold() or a['id'], []).append(a)
+    for a in files:  # el mateix nom d'«Alhora» a dos blocs no vol dir que vagin junts
+        unitats.setdefault((bloc_de[a['grup']], a['alhora'].casefold()) if a['alhora'] else a['id'], []).append(a)
     activitats = []
     for unitat, grup in enumerate(unitats.values()):
         parts = [_durades(a) for a in grup]
@@ -111,10 +134,10 @@ def _comprova_primera_hora(activitats, primera, hores_grup):
                         '(a «Càrrega», «Hores per grup»).')
 
 
-def problema(db, bloc):
-    """Tot el que cal per generar un bloc, comprovat."""
+def problema(db, *blocs):
+    """Tot el que cal per generar un bloc, o uns quants alhora, comprovat."""
     franges = carrega.franges(db)
-    grups = {g['codi']: g for g in carrega.quadre(db)['grups'] if g['bloc'] == bloc}
+    grups = {g['codi']: g for g in carrega.quadre(db)['grups'] if g['bloc'] in blocs}
     files = [a for a in carrega.assignacions(db) if a['grup'] in grups]
     if not files:
         raise Error('Aquest bloc no té cap assignació. Afegeix-ne al pas «Càrrega».')
@@ -126,7 +149,7 @@ def problema(db, bloc):
     index = {f['num']: i for i, f in enumerate(franges)}
     hores_grup = {codi: [index[f['num']] for f in carrega.hores_del_grup(
         [franges[i] for i in classes], g['torn'], g['desde'], g['fins'])] for codi, g in grups.items()}
-    activitats = _activitats(files)
+    activitats = _activitats(files, {codi: g['bloc'] for codi, g in grups.items()})
 
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
     for _, durada, hi_son in activitats:
@@ -148,8 +171,12 @@ def problema(db, bloc):
     avisos = _comprova_alhora(activitats)
     primera = sorted(codi for codi, g in grups.items() if g['primera'])
     _comprova_primera_hora(activitats, primera, hores_grup)
-    return {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
-            'primera': primera}
+    p = {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
+         'primera': primera}
+    r = {clau: valor for clau, valor in regles(db).items() if valor is not None}
+    if r:  # només quan n'hi ha, perquè els horaris fets sense regles no constin com a canviats
+        p['regles'] = r
+    return p
 
 
 def _empremta(p):
@@ -157,12 +184,12 @@ def _empremta(p):
     return hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
 
 
-def _ocupat_per_altres_blocs(db, bloc, franges):
-    """Les hores que docents i aules ja tenen als horaris generats dels altres blocs."""
+def _ocupat_per_altres_blocs(db, blocs, franges):
+    """Les hores que docents i aules ja tenen als horaris generats dels blocs que no es toquen."""
     index = {f['num']: i for i, f in enumerate(franges)}
     ocupat = {}
-    for dia, franja, profs, aula in db.execute('select dia, franja, profs, aula from sessio where bloc<>?', (bloc,)):
-        if franja in index:
+    for bloc, dia, franja, profs, aula in db.execute('select bloc, dia, franja, profs, aula from sessio'):
+        if bloc not in blocs and franja in index:
             for recurs in [('P', p) for p in carrega._separa(profs)] + ([('A', aula)] if aula else []):
                 ocupat.setdefault(recurs, set()).add((dia, index[franja]))
     return ocupat
@@ -210,16 +237,30 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
                    sorted({nom('G', a['grup']) for a in hi_son}))
                   for unitat, durada, hi_son in p['activitats']]
 
+    # Amb regles del professorat, les hores que un docent ja té en altres blocs hi van com a classes fixades:
+    # així compten per als forats i per al mínim del dia. Si no, n'hi ha prou de marcar-les com a ocupades.
+    regles_prof = p.get('regles', {})
+    docents = [clau for clau in noms if clau[0] == 'P']
+    fixes = [(noms[clau], dia, hora) for clau in docents for dia, hora in sorted(ocupat.get(clau, ()))
+             ] if regles_prof else []
+    hores_docent = {noms[clau]: 0 for clau in docents}
+    for x in [x for _, durada, profs, _ in activitats for x in profs * durada] + [x for x, _, _ in fixes]:
+        if x in hores_docent:
+            hores_docent[x] += 1
+
     _omple(arrel, [
-        ('Subjects_List', [('Subject', [('Name', f'M{u}')]) for u in sorted({u for u, *_ in activitats})]),
+        ('Subjects_List', [('Subject', [('Name', f'M{u}')]) for u in sorted({u for u, *_ in activitats})]
+                          + ([('Subject', [('Name', 'FIXA')])] if fixes else [])),
         ('Activity_Tags_List', None),
         ('Teachers_List', [('Teacher', [('Name', x)]) for (tipus, _), x in noms.items() if tipus != 'G']),
         ('Students_List', [('Year', [('Name', x), ('Number_of_Students', 0)])
                            for (tipus, _), x in noms.items() if tipus == 'G']),
         ('Activities_List', [('Activity', [
-            *[('Teacher', x) for x in profs], ('Subject', f'M{unitat}'), *[('Students', g) for g in grups],
+            *[('Teacher', x) for x in profs], ('Subject', materia), *[('Students', g) for g in grups],
             ('Duration', durada), ('Total_Duration', durada), ('Id', ident), ('Activity_Group_Id', 0),
-            ('Active', 'true')]) for ident, (unitat, durada, profs, grups) in enumerate(activitats, 1)]),
+            ('Active', 'true')]) for ident, (materia, durada, profs, grups) in enumerate(
+                [(f'M{u}', durada, profs, grups) for u, durada, profs, grups in activitats]
+                + [('FIXA', 1, [x], []) for x, _, _ in fixes], 1)]),
         ('Buildings_List', None),
         ('Rooms_List', None),
     ])
@@ -238,16 +279,34 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
                 ('Students', noms['G', codi]), ('Number_of_Not_Available_Times', len(fora)),
                 *_hores('Not_Available_Time', fora)])
     for recurs, caselles in sorted(ocupat.items()):
-        if recurs in noms:
+        if recurs in noms and not (fixes and recurs[0] == 'P'):
             _restriccio(temps, 'ConstraintTeacherNotAvailableTimes', [
                 ('Teacher', noms[recurs]), ('Number_of_Not_Available_Times', len(caselles)),
                 *_hores('Not_Available_Time', caselles)])
+    minim = regles_prof.get('minim')
     for unitat in sorted({u for u, *_ in activitats}):
         ids = [i for i, a in enumerate(activitats, 1) if a[0] == unitat]
-        if 1 < len(ids) <= len(DIES):
+        # Amb un mínim d'hores al dia, qui té poques hores ve pocs dies. Demanar (ni que sigui al 95 %) que les
+        # sessions vagin en més dies que aquests deixa el FET encallat.
+        dies = len(DIES)
+        if minim:
+            dies = min([dies] + [hores_docent[x] // minim for i in ids for x in activitats[i - 1][2]
+                                 if hores_docent.get(x, 0) >= minim])
+        if 1 < len(ids) <= dies:
             _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
                 ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(ids)),
                 *[('Activity_Id', i) for i in ids], ('MinDays', 1)], PES_DIES_DIFERENTS)
+    for ident, (_, dia, hora) in enumerate(fixes, len(activitats) + 1):
+        _restriccio(temps, 'ConstraintActivityPreferredStartingTime', [
+            ('Activity_Id', ident), ('Preferred_Day', DIES[dia]), ('Preferred_Hour', f'H{hora}'),
+            ('Permanently_Locked', 'true')])
+    for x, total in hores_docent.items():
+        if 'forats' in regles_prof:
+            _restriccio(temps, 'ConstraintTeacherMaxGapsPerWeek', [
+                ('Teacher_Name', x), ('Max_Gaps', regles_prof['forats'])])
+        if total >= regles_prof.get('minim', total + 1):  # amb menys hores que el mínim no es pot demanar
+            _restriccio(temps, 'ConstraintTeacherMinHoursDaily', [
+                ('Teacher_Name', x), ('Minimum_Hours_Daily', regles_prof['minim']), ('Allow_Empty_Days', 'true')])
     if sense_forats:
         _restriccio(temps, 'ConstraintStudentsMaxGapsPerWeek', [('Max_Gaps', 0)])
     if amb_primera:
@@ -288,7 +347,8 @@ def _col_loca(p, ocupat, sense_forats, amb_primera, segons):
         entrada = Path(temporal) / 'bloc.fet'
         escriu(p, ocupat, sense_forats, amb_primera, entrada)
         llocs = executa(troba_fet(), entrada, Path(temporal) / 'sortida', segons)
-    return llocs if llocs and len(llocs) == len(p['activitats']) else None
+    ids = range(1, len(p['activitats']) + 1)  # les classes fixades dels altres blocs van després
+    return llocs if llocs and all(i in llocs for i in ids) else None
 
 
 def _per_que_no(p, ocupat, sense_forats, segons):
@@ -296,32 +356,51 @@ def _per_que_no(p, ocupat, sense_forats, segons):
     if p['primera'] and _col_loca(p, ocupat, sense_forats, False, segons):
         return ('Si algun grup no ha de començar cada dia a primera hora, sí que n\'hi ha: '
                 'canvia-ho a «Càrrega», «Hores per grup».')
+    if p.get('regles') and _col_loca({**p, 'regles': {}}, ocupat, sense_forats, True, segons):
+        return 'Si afluixes les regles del professorat, sí que n\'hi ha.'
     if sense_forats and _col_loca(p, ocupat, False, False, segons):
         return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
     return 'Revisa les hores del professorat, les aules i les hores de cada grup.'
 
 
-def genera(db, bloc, sense_forats=True, segons=SEGONS):
-    """Genera l'horari d'un bloc i el desa, substituint el que hi hagués d'aquest bloc."""
+def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
+    """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia."""
     if not troba_fet():
         raise Error('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).')
-    p = problema(db, bloc)
-    ocupat = _ocupat_per_altres_blocs(db, bloc, p['franges'])
+    bloc_de = dict(db.execute('select codi, bloc from grups'))
+    if bloc is None:  # tots els que tenen alguna assignació
+        amb_feina = {bloc_de.get(a['grup']) for a in carrega.assignacions(db)}
+        blocs = [b for b in dades.blocs(db) if b in amb_feina]
+        if not blocs:
+            raise Error('Encara no hi ha cap assignació. Afegeix-ne al pas «Càrrega».')
+    else:
+        blocs = [bloc]
+    p = problema(db, *blocs)
+    # En generar-ho tot no es conserva res d'abans.
+    ocupat = {} if bloc is None else _ocupat_per_altres_blocs(db, blocs, p['franges'])
     inici = datetime.datetime.now()
     llocs = _col_loca(p, ocupat, sense_forats, True, segons)
     if not llocs:
         motiu = _per_que_no(p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC))
+        if ocupat and p.get('regles'):
+            motiu += ' També pots provar «Genera tots els blocs».'
         raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu}')
 
-    sessions = [(bloc, dia, p['franges'][hora + k]['num'], a['grup'], a['materia'], a['profs'], a['aula'])
+    sessions = [(bloc_de[a['grup']], dia, p['franges'][hora + k]['num'], a['grup'], a['materia'], a['profs'], a['aula'])
                 for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
                 for dia, hora in [llocs[ident]] for k in range(durada) for a in hi_son]
     with db:
-        db.execute('delete from sessio where bloc=?', (bloc,))
+        if bloc is None:
+            db.execute('delete from sessio')
+            db.execute('delete from generat')
+        else:
+            db.execute('delete from sessio where bloc=?', (bloc,))
         db.executemany('insert into sessio values(?,?,?,?,?,?,?)', sessions)
-        db.execute('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
-                   (bloc, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(p)))
-    return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds())}
+        db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
+                       [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(problema(db, b)))
+                        for b in blocs])
+    return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
+            'blocs': blocs}
 
 
 # --- Ensenyar l'horari -----------------------------------------------------------------------
@@ -355,7 +434,8 @@ def estat(db, bloc):
     generat = None
     if fila:
         generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
-    return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos}
+    return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
+            'regles': regles(db)}
 
 
 def graella(db, bloc, vista, codi):

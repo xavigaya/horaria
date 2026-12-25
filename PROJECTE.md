@@ -10,7 +10,18 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Millores abans de la fase 4: fetes.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de les llistes en Excel, plantilles amb exemple i ordre i filtres per columna.
 - **Fase 4: programada, pendent que la provis.** Es genera un bloc amb el FET i es veu per grup, docent i aula. Només s'ha provat amb dades inventades (20 grups de 30 hores: menys d'un segon).
 
-Queda per a més endavant: matèries que només es fan una part del curs i hores sense grup (guàrdies, reunions, càrrecs).
+## Fase 5: regles triades
+
+Es fa per parts, i cada part es prova abans de passar a la següent.
+
+| Part | Què | Estat |
+|---|---|---|
+| 5.1 | Generar tots els blocs alhora (o continuar d'un en un) | Programada, pendent de provar |
+| 5.2 | Professorat: màxim d'hores lliures i mínim d'hores el dia que ve | Programada, pendent de provar |
+| 5.3 | Reunions a hora fixa i docents de guàrdia | Cal concretar-ho |
+| 5.4 | Matèries que només es poden fer a certes hores | Pendent |
+| 5.5 | Sessions amb l'esbarjo al mig | Pendent |
+| 5.6 | Matèries que només es fan una part del curs | Cal concretar-ho |
 
 ## Com ha de ser la interfície
 
@@ -64,9 +75,7 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 
 **Aplicat a la fase 4:** en generar un bloc, les hores que el professorat i les aules ja tenen als altres blocs generats queden bloquejades.
 
-**Per confirmar:** l'ordre proposat és primer ESO i Batxillerat i després cada família de cicles.
-
-Inconvenient: els últims blocs tenen menys marge. Si algun no hi cap, caldrà canviar l'ordre o generar junts els blocs afectats.
+**Decidit a la fase 5:** es poden generar tots alhora, o d'un en un. D'un en un, els últims blocs tenen menys marge; si algun no hi cap, es generen tots junts.
 
 ## Riscos
 
@@ -85,5 +94,6 @@ El programari previst és gratuït. Abans de qualsevol despesa, de publicar el f
 
 - Com arriba ara la càrrega lectiva de cada departament? (hi ha una plantilla Excel; cal veure si els serveix)
 - Cal poder treure la càrrega d'un horari ja fet del curs anterior (exportació d'iEduca o Kronowin)? Ara només es copia d'un horari fet amb Horaria.
-- És bo l'ordre de generació dels blocs? (cal abans de la fase 5)
+- Quines reunions tenen hora fixa i quants docents de guàrdia calen a cada hora? (cal per a la part 5.3)
+- Les matèries de mig curs, són semestrals o trimestrals, i quines comparteixen l'hora? (cal per a la part 5.6)
 - El centre accepta recollir les desiderates a Google? (cal abans de la fase 6)

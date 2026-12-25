@@ -20,8 +20,13 @@ async function llegeixGenera() {
     opcionsDe = `${horari}|${bloc}`;
     $('sense-forats').checked = generat ? generat.sense_forats : true;
   }
-  $('genera').disabled = generant || !disponible;
+  $('genera').disabled = $('genera-tot').disabled = generant || !disponible;
   $('genera').textContent = generant ? 'Generant…' : generat ? 'Torna a generar' : 'Genera l\'horari';
+  for (const [regla, valor] of Object.entries(generacio.regles)) {
+    const tria = $(`regla-${regla}`);
+    if (valor !== null && ![...tria.options].some(o => o.value === String(valor))) tria.append(opcio([valor, valor]));
+    tria.value = valor ?? '';
+  }
   $('estat-genera').textContent = !disponible
     ? 'No trobo el motor d\'horaris FET en aquest ordinador. S\'ha d\'instal·lar (paquet «fet»).'
     : generat ? `Generat el ${generat.quan}.${generat.canviat ? ' Atenció: les dades han canviat des de llavors.' : ''}`
@@ -58,18 +63,28 @@ async function pintaGraella() {
   }));
 }
 
-$('genera').onclick = async () => {
+async function desaRegles() {
+  try {
+    await envia('/api/regles', JSON.stringify({forats: $('regla-forats').value, minim: $('regla-minim').value}));
+    await llegeixGenera();
+  } catch (error) {
+    avisa(error.message, true);
+  }
+}
+$('regla-forats').onchange = $('regla-minim').onchange = desaRegles;
+
+async function generaHorari(tots) {
   const bloc = $('bloc').value;
   const obert = horari;
   generant = true;
-  $('genera').disabled = true;
+  $('genera').disabled = $('genera-tot').disabled = true;
   $('genera').textContent = 'Generant…';
   $('error-genera').textContent = '';
   $('estat-genera').textContent = 'Col·locant les classes. Pot trigar uns dos minuts.';
   let problema = '';
   try {
-    const r = await envia('/api/genera', JSON.stringify({bloc, sense_forats: $('sense-forats').checked}));
-    avisa(`Horari generat en ${r.segons || 'menys d\'1'} s.`);
+    const r = await envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));
+    avisa(`Horari generat en ${r.segons || 'menys d\'1'} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`);
   } catch (error) {
     problema = error.message;
   }
@@ -79,7 +94,9 @@ $('genera').onclick = async () => {
   $('error-genera').textContent = problema;
   // Si el motiu ja sortia com a avís, ara només es deixa com a error.
   for (const avis of [...$('avisos-genera').children]) if (avis.textContent === problema) avis.remove();
-};
+}
+$('genera').onclick = () => generaHorari(false);
+$('genera-tot').onclick = () => generaHorari(true);
 
 $('codi-horari').onchange = () => pintaGraella().catch(error => avisa(error.message, true));
 

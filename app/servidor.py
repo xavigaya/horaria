@@ -157,13 +157,15 @@ class Peticio(BaseHTTPRequestHandler):
         x = json.loads(cos or b'{}')
         if ruta == '/api/genera':
             copies.fes(cami, 'generar')
-            return genera.genera(db, x.get('bloc'), bool(x.get('sense_forats', True)))
+            bloc = None if x.get('tots') else x.get('bloc') or ''
+            return genera.genera(db, bloc, bool(x.get('sense_forats', True)))
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),
             '/api/franja/desa': lambda: carrega.desa_franja(db, x, parametres.get('mode')),
             '/api/franja/esborra': lambda: carrega.esborra_franja(db, x.get('num')),
             '/api/previsio': lambda: carrega.desa_previsio(db, x),
+            '/api/regles': lambda: genera.desa_regles(db, x),
         }
         if ruta in feina:
             copies.fes(cami, 'canviar')

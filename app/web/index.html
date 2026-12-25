@@ -137,13 +137,27 @@
       <div class="targeta">
         <div class="eines">
           <button id="genera" class="principal">Genera l'horari</button>
+          <button id="genera-tot">Genera tots els blocs</button>
           <label class="marca-opcio"><input type="checkbox" id="sense-forats"> Els grups sense hores lliures entremig</label>
         </div>
+        <fieldset class="regles">
+          <legend>Regles del professorat (per a tots els blocs)</legend>
+          <label>Hores lliures entre classes, com a màxim per setmana
+            <select id="regla-forats">
+              <option value="">Sense límit</option><option>0</option><option>1</option><option>2</option>
+              <option>3</option><option>4</option><option>5</option><option>6</option>
+            </select></label>
+          <label>El dia que té classe, en té almenys
+            <select id="regla-minim">
+              <option value="">Sense mínim</option><option value="2">2 hores</option><option value="3">3 hores</option>
+            </select></label>
+        </fieldset>
         <p class="nota" id="estat-genera" role="status"></p>
         <ul id="avisos-genera" class="avisos"></ul>
         <p class="error" id="error-genera" role="alert"></p>
         <p class="nota">Es respecten els torns i les hores de cada grup (es trien a «Càrrega», «Hores per grup»), els esbarjos, el repartiment i les files «Alhora», i cap docent, grup ni aula
-          té dues classes a la vegada. Les regles del centre i les desiderates encara no hi són.</p>
+          té dues classes a la vegada. Qui té menys hores que el mínim en total queda fora d'aquesta regla.
+          «Genera tots els blocs» els calcula junts, i és com millor es compleixen les regles. Les desiderates encara no hi són.</p>
       </div>
 
       <div id="resultat">
