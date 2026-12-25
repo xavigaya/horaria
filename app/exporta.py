@@ -43,9 +43,11 @@ def _taules(db):
     taules = {t: ([c.capitalize() for c in camps], [[f[c] or '' for c in camps] for f in llistes[t]])
               for t, camps in CAMPS.items()}
     noms = genera.noms_docents(db)
-    # La columna dels noms és només per llegir-la: en tornar a importar, manen els codis.
-    taules['assignacions'] = ([*carrega.TITOLS, 'Nom del professorat'], [
-        [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula'],
+    nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
+    # Les columnes de noms són només per llegir-les: en tornar a importar, manen els codis.
+    taules['assignacions'] = (['Nom del grup', 'Nom de la matèria', *carrega.TITOLS, 'Nom del professorat'], [
+        [nom_grup.get(a['grup'], a['grup']), nom_materia.get(a['materia'], a['materia']),
+         a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula'],
          a['trimestre'] or '', genera.noms_de(a['profs'], noms)]
         for a in feina['assignacions']])
     taules['carrecs'] = ([*carrecs.TITOLS, 'Nom del professorat'], [
@@ -71,7 +73,8 @@ def _taules(db):
     regles = [f + [''] for f in regles] + [
         [FIXA, '', r['nom'], genera.DIES[r['dia']], next(x['inici'] for x in feina['franges'] if x['num'] == r['franja']),
          TOTS if r['tots'] else ', '.join(r['docents']), r['durada']] for r in sense_grup.fixes(db)]
-    taules['regles'] = (['Regla', 'Bloc', 'Matèria o departament', 'Dia', 'Inici', 'Valor', 'Hores'], regles)
+    taules['regles'] = (['Regla', 'Bloc', 'Matèria o departament', 'Dia', 'Inici', 'Valor', 'Hores', 'Nom de la matèria'],
+                        [f + [nom_materia.get(f[2], f[2]) if f[0] == VETADA else ''] for f in regles])
     return taules
 
 
@@ -162,7 +165,8 @@ def excel(db, llista, claus=None):
 
 def problemes(db, bloc):
     """El que l'horari del bloc no compleix, tal com surt a «Retoca»."""
-    files = [[', '.join(p['grups']), ', '.join(p['docents']), p['text']] for p in retocs.Horari(db, bloc).pendents()]
+    h = retocs.Horari(db, bloc)
+    files = [[', '.join(map(h.g, p['grups'])), ', '.join(p['docents']), p['text']] for p in h.pendents()]
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
     importa.escriu_full(llibre.create_sheet('Problemes pendents'), ['Grups', 'Docents', 'Problema'], files)
@@ -179,8 +183,9 @@ def horari(db, bloc, vista, codi=''):
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
     noms = genera.noms_docents(db) if vista == 'docent' else {}
-    for un in triats:
-        titol = f'{un} {noms[un]}' if un in noms else un
+    nom_grup = carrega.noms(db, 'grups') if vista == 'grup' else {}
+    for un in sorted(triats, key=lambda c: nom_grup.get(c, c).casefold()):
+        titol = f'{un} {noms[un]}' if un in noms else nom_grup.get(un, un)
         full = llibre.create_sheet(re.sub(r'[\\/*?:\[\]]', '-', titol)[:31])
         files = []
         for f in genera.graella(db, bloc, vista, un)['files']:

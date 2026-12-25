@@ -58,6 +58,10 @@ class ProvesHoraris(AmbHorari):
         self.assertEqual((llistes['blocs'], llistes['grups'], len(feina['franges'])), ([BLOC], [], 16))
 
     def test_la_descarrega_completa_reconstrueix_l_horari(self):
+        # Amb noms diferents dels codis: les columnes de noms no han de confondre la importació.
+        with self.db:
+            self.db.execute("update grups set nom='Primer A'")
+            self.db.execute("update materies set nom='Matemàtiques'")
         fitxer = exporta.excel(self.db, 'tot')
         nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', contingut=fitxer)
         self.assertEqual(self.resum(nou), self.resum('prova'))

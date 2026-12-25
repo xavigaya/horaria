@@ -54,12 +54,25 @@ ACCIONS = {
 }
 # El que es mira abans d'esborrar, perquè al registre no hi quedi només un número.
 ABANS_D_ESBORRAR = {
-    '/api/carrega/esborra': 'select grup, materia, profs, hores from carrega where id=?',
+    '/api/carrega/esborra': "select coalesce(nullif(g.nom, ''), c.grup), coalesce(nullif(m.nom, ''), c.materia), "
+                            'c.profs, c.hores from carrega c left join grups g on g.codi=c.grup '
+                            'left join materies m on m.codi=c.materia where c.id=?',
     '/api/carrecs/esborra': 'select codi, nom, hores from carrec where id=?',
     '/api/reunio-fixa/esborra': 'select nom from reunio_fixa where id=?',
 }
 NOMS_DE_CAMP = {'materia': 'matèria', 'profs': 'professorat', 'num': 'número', 'sense_forats': 'sense forats',
                 'amb_carrega': 'amb càrrega', 'maxim': 'màxim', 'minim': 'mínim', 'limit': 'límit'}
+
+
+def _amb_noms(db, camps):
+    """Els grups i les matèries d'una petició, pel nom."""
+    camps = dict(camps)
+    if camps.get('tipus') == 'grup':
+        camps['grup'] = camps.pop('codi', None)
+    for clau, taula in (('grup', 'grups'), ('materia', 'materies')):
+        if camps.get(clau):
+            camps[clau] = carrega.noms(db, taula).get(camps[clau], camps[clau])
+    return camps
 
 
 def _detall(camps):
@@ -276,7 +289,7 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/retoca/opcions':  # només es mira: no canvia res
             return retocs.opcions(db, x.get('bloc'), x.get('ids') or [])
         if self.nota:
-            detall = _detall({**{k: v for k, v in parametres.items() if k != 'h'}, **x})
+            detall = _detall(_amb_noms(db, {**{k: v for k, v in parametres.items() if k != 'h'}, **x}))
             if ruta in ABANS_D_ESBORRAR:
                 fila = db.execute(ABANS_D_ESBORRAR[ruta], (x.get('id'),)).fetchone()
                 detall = ' · '.join(str(v) for v in fila or () if v != '')

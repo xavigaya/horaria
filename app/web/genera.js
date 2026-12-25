@@ -47,10 +47,12 @@ async function pintaGraella() {
     onclick: () => { vistaHorari = clau; pintaGraella().catch(error => avisa(error.message, true)); },
   }, titol, clau === 'guardia' ? '' : el('span', {className: 'compte', textContent: generacio.codis[clau].length}))));
 
-  const codis = generacio.codis[vistaHorari];
-  const triat = codis.includes($('codi-horari').value) ? $('codi-horari').value : codis[0] || '';
   const nom = c => (vistaHorari === 'docent' && generacio.noms[c] ? `${c} (${generacio.noms[c]})` : c);
-  $('codi-horari').replaceChildren(...codis.map(c => opcio([c, nom(c)])));
+  const parelles = vistaHorari === 'grup' ? perNom('grups', generacio.codis.grup)
+    : generacio.codis[vistaHorari].map(c => [c, nom(c)]);
+  const codis = parelles.map(([codi]) => codi);
+  const triat = codis.includes($('codi-horari').value) ? $('codi-horari').value : codis[0] || '';
+  $('codi-horari').replaceChildren(...parelles.map(opcio));
   $('codi-horari').value = triat;
   $('baixa-graella').disabled = $('baixa-graelles').disabled = !triat;
   // De guàrdies només n'hi ha una graella: no cal triar res.
@@ -186,9 +188,10 @@ function pintaMateries() {
   const {materies, vetades, franges} = generacio;
   const limitades = materies.filter(m => vetades[m]).length;
   $('materies-titol').textContent = `Matèries a certes hores${limitades ? ` (${limitades} amb límits)` : ''}`;
-  materiaTriada = materies.includes(materiaTriada) ? materiaTriada : materies[0] || '';
+  const parelles = perNom('materies', materies);
+  materiaTriada = materies.includes(materiaTriada) ? materiaTriada : parelles[0]?.[0] || '';
   const tria = $('materia-tria');
-  tria.replaceChildren(...materies.map(m => opcio([m, vetades[m] ? `${m} (amb límits)` : m])));
+  tria.replaceChildren(...parelles.map(([m, nom]) => opcio([m, vetades[m] ? `${nom} (amb límits)` : nom])));
   tria.value = materiaTriada;
   tria.hidden = !materies.length;
   if (!materies.length) {

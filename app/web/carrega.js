@@ -69,8 +69,6 @@ function assignacionsDelBloc() {
 // La llista per triar una aula; `buit` explica què passa si no se'n tria cap.
 const opcionsAula = buit => [['', buit], ...dades.aules.map(a => [a.codi, [a.codi, a.nom].filter(Boolean).join(' · ')])];
 
-const nomMateria = codi => dades.materies.find(m => m.codi === codi)?.nom || '';
-
 // El codi d'un docent amb el nom al costat, si el té.
 function qui(codi) {
   const nom = dades.professorat.find(p => p.codi === codi)?.nom;
@@ -87,17 +85,17 @@ function taulaFeina() {
     return {
       columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula',
         ...trimestres ? ['Trimestre'] : []],
-      files: assignacionsDelBloc().map(a => {
-        const materia = [a.materia, nomMateria(a.materia)].filter(Boolean).join(' · ');
-        return {
+      files: assignacionsDelBloc().map(a => ({...a, nomGrup: nomDe('grups', a.grup),
+        nomMateria: nomDe('materies', a.materia)}))
+        .sort((x, y) => compara(x.nomGrup, y.nomGrup) || compara(x.nomMateria, y.nomMateria))
+        .map(a => ({
           clau: a.id,
-          cerca: [a.grup, materia, quins(a.profs), a.alhora, a.aula].join(' '),
-          caselles: [a.grup, materia,
+          cerca: [a.nomGrup, a.grup, a.nomMateria, a.materia, quins(a.profs), a.alhora, a.aula].join(' '),
+          caselles: [a.nomGrup, a.nomMateria,
             quins(a.profs) || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
             a.hores, a.repartiment, a.alhora, a.aula, ...trimestres ? [TRIMESTRES[a.trimestre]] : []],
           botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a), 'vermell')],
-        };
-      }),
+        })),
       buit: 'Encara no hi ha cap assignació en aquest bloc. Importa un fitxer o fes servir «Afegeix».',
     };
   }
@@ -116,10 +114,11 @@ function taulaFeina() {
   if (pestanyaFeina === 'grups') {
     return {
       columnes: ['Grup', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
-      files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value).map(g => ({
+      files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value)
+        .sort((x, y) => compara(x.nom || x.codi, y.nom || y.codi)).map(g => ({
         clau: g.codi,
         cerca: `${g.codi} ${g.nom}`,
-        caselles: [g.codi, Object.fromEntries(TORNS)[g.torn], `${g.inici}–${g.final}`, g.primera ? 'Sí' : 'No',
+        caselles: [g.nom || g.codi, Object.fromEntries(TORNS)[g.torn], `${g.inici}–${g.final}`, g.primera ? 'Sí' : 'No',
           g.aula, g.assignades, g.previstes ?? '', g.disponibles,
           estat(g.assignades, g.previstes, g.disponibles)],
         botons: [boto('Edita', () => editaGrup(g))],
@@ -192,16 +191,19 @@ function formulariAssignacio(titol, a = {}) {
   if (!grups.length) return avisa('Primer afegeix els grups d\'aquest bloc al pas «Dades».', true);
   const bloc = $('bloc').value;
   // Primer les matèries del bloc triat, que són les més probables.
-  const materies = [...dades.materies].sort((x, y) => (y.bloc === bloc) - (x.bloc === bloc));
+  const nomsMateries = etiquetes('materies');
+  const materies = [...dades.materies].sort((x, y) => (y.bloc === bloc) - (x.bloc === bloc)
+    || compara(nomsMateries.get(x.codi), nomsMateries.get(y.codi)));
+  const codiDe = new Map(materies.map(m => [senseAccents(nomsMateries.get(m.codi)), m.codi]));
   const docents = dades.professorat.map(p => [p.codi, [p.nom, p.departament].filter(Boolean).join(' · ')]);
   const [docent = '', ...altres] = (a.profs || '').split(', ');
-  const etiquetes = [...new Set(feina.assignacions.map(x => x.alhora).filter(Boolean))];
+  const alhores = [...new Set(feina.assignacions.map(x => x.alhora).filter(Boolean))];
   dialeg({
     titol,
     camps: [
-      {nom: 'grup', etiqueta: 'Grup', valor: a.grup, opcions: grups.map(g => [g.codi, g.codi])},
-      {nom: 'materia', etiqueta: 'Matèria', valor: a.materia, ajuda: 'Escriu el codi o el nom i tria.',
-        suggeriments: materies.map(m => [m.codi, m.nom || ''])},
+      {nom: 'grup', etiqueta: 'Grup', valor: a.grup, opcions: perNom('grups', grups.map(g => g.codi))},
+      {nom: 'materia', etiqueta: 'Matèria', valor: nomsMateries.get(a.materia) ?? a.materia,
+        ajuda: 'Escriu el nom i tria.', suggeriments: materies.map(m => [nomsMateries.get(m.codi), ''])},
       {nom: 'docent', etiqueta: 'Docent', valor: docent, suggeriments: docents,
         ajuda: 'Escriu el codi o el nom i tria. Buit si encara no se sap.'},
       {nom: 'codocents', etiqueta: 'Codocents (opcional)', valor: altres.join(', '),
@@ -209,7 +211,7 @@ function formulariAssignacio(titol, a = {}) {
       {nom: 'hores', etiqueta: 'Hores setmanals', valor: a.hores},
       {nom: 'repartiment', etiqueta: 'Repartiment (opcional)', valor: a.repartiment,
         ajuda: 'Per exemple 2+1. Buit: totes d\'una hora.'},
-      {nom: 'alhora', etiqueta: 'Alhora (opcional)', valor: a.alhora, suggeriments: etiquetes.map(e => [e, '']),
+      {nom: 'alhora', etiqueta: 'Alhora (opcional)', valor: a.alhora, suggeriments: alhores.map(e => [e, '']),
         ajuda: 'Les files amb la mateixa etiqueta van a la mateixa hora.'},
       ...bloc === BLOC_TRIMESTRES || a.trimestre ? [{nom: 'trimestre', etiqueta: 'Trimestre',
         valor: a.trimestre || '', opcions: [['', 'Tot el curs'], ['1', '1r'], ['2', '2n'], ['3', '3r']],
@@ -218,8 +220,8 @@ function formulariAssignacio(titol, a = {}) {
       {nom: 'aula', etiqueta: 'Aula (opcional)', valor: a.aula, opcions: opcionsAula('La del grup'),
         ajuda: 'Les files «Alhora» que parteixen el grup no agafen la seva: tria-la aquí.'},
     ],
-    fes: ({docent, codocents, ...valors}) => canviaFeina('/api/carrega/desa',
-      {...valors, id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
+    fes: ({docent, codocents, materia, ...valors}) => canviaFeina('/api/carrega/desa',
+      {...valors, materia: codiDe.get(senseAccents(materia.trim())) ?? materia, id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
       'S\'ha desat l\'assignació.'),
   });
 }
@@ -229,7 +231,7 @@ const editaAssignacio = a => formulariAssignacio('Edita l\'assignació', a);
 function esborraAssignacio(a) {
   dialeg({
     titol: 'Esborrar l\'assignació?',
-    text: `${a.materia} amb el grup ${a.grup} (${quins(a.profs) || 'sense assignar'})`
+    text: `${nomDe('materies', a.materia)} amb el grup ${nomDe('grups', a.grup)} (${quins(a.profs) || 'sense assignar'})`
       + `${a.trimestre ? `, ${TRIMESTRES[a.trimestre]} trimestre` : ''}.`,
     boto: 'Esborra',
     perill: true,
@@ -272,7 +274,7 @@ function esborraCarrec(c) {
 function editaGrup(g) {
   const classes = feina.franges.filter(f => f.tipus === 'classe');
   dialeg({
-    titol: `Grup «${g.codi}»`,
+    titol: `Grup «${g.nom || g.codi}»`,
     camps: [
       {nom: 'torn', etiqueta: 'Torn', valor: g.torn, opcions: TORNS},
       {nom: 'primera', etiqueta: 'Comença cada dia a la primera hora', valor: g.primera ? '1' : '0',

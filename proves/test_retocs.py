@@ -121,6 +121,19 @@ class ProvesRetocs(Escola):
         self.assertIn('La sessió de 2 hores de MAT de 1A ha quedat partida.', textos)
         self.assertTrue(any('P2 té classe amb 1B i «Claustre» alhora' in t for t in textos), textos)
 
+    def test_els_grups_i_les_materies_surten_pel_nom(self):
+        self.db.execute("update grups set nom='Primer ' || codi")
+        self.db.execute("update materies set nom='Matemàtiques' where codi='MAT'")
+        files = retocs.graella(self.db, BLOC, 'docent', 'P1')['files']
+        self.assertEqual(files[0]['caselles'][DILLUNS][0]['text'], 'Primer 1A · Matemàtiques')
+        self.assertEqual(genera.graella(self.db, BLOC, 'grup', '1A')['files'][0]['caselles'][DILLUNS][0][0],
+                         'Matemàtiques')
+        self.assertEqual(retocs.opcions(self.db, BLOC, self.ids('1A', 2, 'MAT'))['classe'], 'Primer 1A · Matemàtiques')
+        self.assertIn('Primer 1B té hores lliures entremig el dilluns.', self.pendents())
+        titols, sessions = genera.llista_de_sessions(self.db)
+        self.assertIn(('Primer 1A', 'Matemàtiques'),
+                      {(s[titols.index('Grup')], s[titols.index('Matèria')]) for s in sessions})
+
     def test_la_graella_diu_que_es_pot_clicar(self):
         files = retocs.graella(self.db, BLOC, 'docent', 'P2')['files']
         primera = files[0]['caselles'][DILLUNS]

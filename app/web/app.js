@@ -134,6 +134,24 @@ function delBloc(llista) {
 
 const senseAccents = text => text.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
+// Els grups i les matèries s'ensenyen pel nom; el codi només es fa servir per dins.
+const nomDe = (llista, codi) => dades[llista].find(x => x.codi === codi)?.nom || codi;
+
+// Per triar-ne un: si dos es diuen igual, s'hi afegeix el codi per distingir-los. {codi: etiqueta}
+function etiquetes(llista) {
+  const cops = new Map();
+  const clau = x => senseAccents(x.nom || x.codi);
+  for (const x of dades[llista]) cops.set(clau(x), (cops.get(clau(x)) || 0) + 1);
+  return new Map(dades[llista].map(x => [x.codi,
+    cops.get(clau(x)) > 1 ? `${x.nom || x.codi} (${x.codi})` : x.nom || x.codi]));
+}
+
+// Les parelles [codi, etiqueta] d'uns quants codis, per ordre alfabètic de l'etiqueta.
+function perNom(llista, codis) {
+  const noms = etiquetes(llista);
+  return codis.map(c => [c, noms.get(c) || c]).sort((a, b) => compara(a[1], b[1]));
+}
+
 function pinta() {
   const {camps, explicacio, plural} = LLISTES[pestanya];
   $('pestanyes').replaceChildren(...Object.entries(LLISTES).map(([clau, l]) => el('button', {
@@ -164,6 +182,9 @@ function pinta() {
 const departaments = () => [...new Set(dades.professorat.map(p => p.departament).filter(Boolean))]
   .sort((a, b) => a.localeCompare(b, 'ca'));
 
+// Com es diu una fila als missatges: els grups i les matèries, pel nom.
+const comEsDiu = (taula, fila) => (AMB_BLOC.includes(taula) && fila.nom?.trim()) || fila.codi.trim();
+
 function formulariFila(titol, fila, mode) {
   const taula = pestanya;
   const bloc = $('bloc').value;
@@ -176,25 +197,25 @@ function formulariFila(titol, fila, mode) {
       if (AMB_BLOC.includes(taula)) valors.bloc = bloc;
       await envia('/api/desa', JSON.stringify(valors), {taula, mode});
       await carrega();
-      return `S'ha desat «${valors.codi.trim()}».`;
+      return `S'ha desat «${comEsDiu(taula, valors)}».`;
     },
   });
 }
 
-const edita = fila => formulariFila(`Edita «${fila.codi}»`, fila, 'edita');
+const edita = fila => formulariFila(`Edita «${comEsDiu(pestanya, fila)}»`, fila, 'edita');
 $('afegeix').onclick = () => formulariFila(LLISTES[pestanya].nou, {}, 'nova');
 
 function esborra(fila) {
   const taula = pestanya;
   dialeg({
-    titol: `Esborrar «${fila.codi}»?`,
+    titol: `Esborrar «${comEsDiu(taula, fila)}»?`,
     text: 'Abans es desa una còpia de seguretat.',
     boto: 'Esborra',
     perill: true,
     fes: async () => {
       await envia('/api/esborra', JSON.stringify({codi: fila.codi}), {taula});
       await carrega();
-      return `S'ha esborrat «${fila.codi}».`;
+      return `S'ha esborrat «${comEsDiu(taula, fila)}».`;
     },
   });
 }

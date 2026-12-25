@@ -101,6 +101,11 @@ def _primera_per_defecte(bloc):
     return bloc == BLOC_INICIAL
 
 
+def noms(db, taula):
+    """{codi: com s'ensenya} dels grups o de les matèries: pel nom, o pel codi si no en tenen."""
+    return {codi: nom or codi for codi, nom in db.execute(f'select codi, nom from {taula}')}
+
+
 # --- Assignacions -----------------------------------------------------------------------------
 
 def assignacions(db):
@@ -452,22 +457,23 @@ def quadre(db):
             hores_alhora.setdefault(a['alhora'].casefold(), (a['alhora'], set()))[1].add(a['hores'])
     avisos = [f'Alhora «{nom}»: les files no tenen les mateixes hores.'
               for nom, hores in hores_alhora.values() if len(hores) > 1]
-    return {'docents': docents, 'grups': grups, 'avisos': avisos + _avisos_de_trimestres(totes)}
+    return {'docents': docents, 'grups': grups,
+            'avisos': avisos + _avisos_de_trimestres(totes, noms(db, 'grups'), noms(db, 'materies'))}
 
 
-def _avisos_de_trimestres(totes):
+def _avisos_de_trimestres(totes, nom_grup, nom_materia):
     """Hores que un grup tindria lliures una part del curs."""
     avisos, relleus = [], {}
     for a in totes:
         if a['alhora']:
             relleus.setdefault((a['grup'], a['alhora'].casefold()), (a['alhora'], set()))[1].add(a['trimestre'])
         elif a['trimestre']:
-            avisos.append(f'{a["grup"]} · {a["materia"]} és d\'un trimestre i no té «Alhora»: '
+            avisos.append(f'{nom_grup.get(a["grup"], a["grup"])} · {nom_materia.get(a["materia"], a["materia"])} és d\'un trimestre i no té «Alhora»: '
                           'aquella hora queda lliure la resta del curs.')
     for (grup, _), (nom, trimestres) in relleus.items():
         if 0 not in trimestres and len(trimestres) < 3:
             falten = ' i '.join(n for t, n in NOM_TRIMESTRE.items() if t not in trimestres)
-            avisos.append(f'Alhora «{nom}»: el grup {grup} no hi té res al {falten} trimestre.')
+            avisos.append(f'Alhora «{nom}»: el grup {nom_grup.get(grup, grup)} no hi té res al {falten} trimestre.')
     return avisos
 
 

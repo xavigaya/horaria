@@ -74,6 +74,12 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    Clicant-ne un s'obre l'horari afectat, amb les hores en vermell. Cada problema desapareix quan es resol, i la
    llista es pot descarregar en Excel.
 
+## Noms i codis
+
+Els grups i les matèries s'ensenyen pel nom a les pantalles, els horaris, els avisos i el registre. El codi es veu
+a «Dades», i en una llista de tria quan dues matèries es diuen igual. Els Excel que es poden tornar a importar
+porten el nom i també el codi.
+
 ## Registre
 
 Al menú, **Registre** apunta el que passa al programa: quan s'engega i s'atura, canvis, importacions,

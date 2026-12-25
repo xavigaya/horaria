@@ -12,10 +12,12 @@ async function llegeixRetoca(codiVolgut) {
   triada = null;
   const estat = await demana(adreca('/api/genera', {bloc}));
   if (aquesta !== peticioRetoc) return;
-  const codis = estat.generat ? estat.codis[vista] : [];
+  const tots = estat.generat ? estat.codis[vista] : [];
+  const parelles = vista === 'grup' ? perNom('grups', tots)
+    : tots.map(c => [c, estat.noms[c] ? `${c} (${estat.noms[c]})` : c]);
+  const codis = parelles.map(([codi]) => codi);
   const abans = codiVolgut || $('codi-retoc').value;
-  $('codi-retoc').replaceChildren(...codis.map(c => opcio(
-    [c, vista === 'docent' && estat.noms[c] ? `${c} (${estat.noms[c]})` : c])));
+  $('codi-retoc').replaceChildren(...parelles.map(opcio));
   $('codi-retoc').value = codis.includes(abans) ? abans : codis[0] || '';
   if (!codis.length) {
     retoc = {files: [], desfer: 0, problemes: [], falten_guardies: 0};

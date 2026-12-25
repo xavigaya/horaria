@@ -130,7 +130,7 @@ def _activitats(files, bloc_de):
     return activitats
 
 
-def _comprova_alhora(activitats):
+def _comprova_alhora(activitats, nom_materia):
     """Les files que van alhora es col·loquen juntes: aquí es mira que ningú no hagi de ser a dos llocs.
 
     Retorna els avisos de coses que poden ser correctes però convé mirar.
@@ -145,7 +145,7 @@ def _comprova_alhora(activitats):
             aules, materies = {}, {}
             for a in ara:
                 for p in carrega._separa(a['profs']):
-                    materies.setdefault(p, set()).add(a['materia'])
+                    materies.setdefault(p, set()).add(nom_materia.get(a['materia'], a['materia']))
                     if a['aula']:
                         aules.setdefault(p, set()).add(a['aula'])
             for p, on in sorted(aules.items()):
@@ -155,7 +155,8 @@ def _comprova_alhora(activitats):
             for a, b in itertools.combinations(ara, 2):
                 docents = set(carrega._separa(a['profs'])) & set(carrega._separa(b['profs']))
                 if a['aula'] and a['aula'] == b['aula'] and a['materia'] != b['materia'] and not docents:
-                    raise Error(f'Alhora «{nom}»: {a["materia"]} i {b["materia"]} no es poden fer a la vegada '
+                    raise Error(f'Alhora «{nom}»: {nom_materia.get(a["materia"], a["materia"])} i '
+                                f'{nom_materia.get(b["materia"], b["materia"])} no es poden fer a la vegada '
                                 f'a l\'aula {a["aula"]} amb docents diferents.')
             avisos |= {f'Alhora «{nom}»: el docent {p} hi fa {" i ".join(sorted(m))} a la vegada. Comprova-ho.'
                        for p, m in materies.items() if len(m) > 1}
@@ -176,7 +177,7 @@ def noms_de(codis, noms):
     return ', '.join(noms[c] for c in codis.split(', ') if c in noms)
 
 
-def _comprova_primera_hora(activitats, primera, hores_grup, noms):
+def _comprova_primera_hora(activitats, primera, hores_grup, noms, nom_grup):
     """Atura de seguida un cas impossible que el FET buscaria en va durant minuts.
 
     Si totes les classes d'uns grups que comencen cada dia a primera hora són d'un mateix docent (o a una mateixa
@@ -199,7 +200,7 @@ def _comprova_primera_hora(activitats, primera, hores_grup, noms):
         if total > carrega.DIES:
             unic = 'l\'únic' if tipus == 'El docent' else 'l\'única'
             quin = _qui(codi, noms) if tipus == 'El docent' else codi
-            raise Error(f'{tipus} {quin} és {unic} de {", ".join(sorted(grups))}, que han de començar cada dia a '
+            raise Error(f'{tipus} {quin} és {unic} de {", ".join(sorted(nom_grup.get(g, g) for g in grups))}, que han de començar cada dia a '
                         f'primera hora: serien {total} primeres hores i la setmana només té {carrega.DIES} dies. '
                         'Posa «Comença cada dia a la primera hora: No» a algun d\'aquests grups '
                         '(a «Càrrega», «Hores per grup»).')
@@ -233,6 +234,7 @@ def problema(db, *blocs):
     activitats = _activitats(files, {codi: g['bloc'] for codi, g in grups.items()})
 
     limitades = vetades(db)
+    nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
     fora = {}  # activitat → hores on no es pot fer, per les matèries que porta
     travessen = []  # sessions de més d'una hora que poden tenir l'esbarjo al mig
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
@@ -248,14 +250,14 @@ def problema(db, *blocs):
         tires = _tires(franges, durada, travessa)
         for a in hi_son:
             if not any(set(t) <= set(hores_grup[a['grup']]) for t in tires):
-                raise Error(f'El grup {a["grup"]} no té {durada} hores seguides{"" if travessa else ", sense esbarjo"}, '
-                            f'per a la matèria {a["materia"]}.')
+                raise Error(f'El grup {nom_grup.get(a["grup"], a["grup"])} no té {durada} hores seguides{"" if travessa else ", sense esbarjo"}, '
+                            f'per a la matèria {nom_materia.get(a["materia"], a["materia"])}.')
         vet = {(dia, index[franja]) for a in hi_son for dia, franja in limitades.get(a['materia'], ())}
         if vet:
             comunes = set.intersection(*(set(hores_grup[a['grup']]) for a in hi_son))
             if not any(set(t) <= comunes and not any((dia, i) in vet for i in t)
                        for dia in range(len(DIES)) for t in tires):
-                materies = ' i '.join(sorted({a['materia'] for a in hi_son}))
+                materies = ' i '.join(sorted({nom_materia.get(a['materia'], a['materia']) for a in hi_son}))
                 raise Error(f'La matèria {materies} no té cap hora possible: revisa «Matèries a certes hores» '
                             'i les hores del grup.')
             fora[str(ident)] = sorted([dia, i] for dia, i in vet)
@@ -265,9 +267,9 @@ def problema(db, *blocs):
             quin = _qui(codi, noms_docents(db)) if tipus == 'El docent' else codi
             raise Error(f'{tipus} {quin} necessita {hores} hores i només n\'hi caben {caben}.')
 
-    avisos = _comprova_alhora(activitats)
+    avisos = _comprova_alhora(activitats, nom_materia)
     primera = sorted(codi for codi, g in grups.items() if g['primera'])
-    _comprova_primera_hora(activitats, primera, hores_grup, noms_docents(db))
+    _comprova_primera_hora(activitats, primera, hores_grup, noms_docents(db), nom_grup)
     p = {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
          'primera': primera}
     r = {clau: valor for clau, valor in regles(db).items() if valor is not None}
@@ -297,7 +299,7 @@ def problema(db, *blocs):
         caben = carrega.DIES * len(hores) - sum(1 for _, i in de_tots if i in hores)
         if (ocupades.get(('El grup', codi), 0) > caben
                 and all(a['profs'] for a in files if a['grup'] == codi)):
-            raise Error(f'El grup {codi} necessita {ocupades["El grup", codi]} hores i, amb les reunions de tot el '
+            raise Error(f'El grup {nom_grup.get(codi, codi)} necessita {ocupades["El grup", codi]} hores i, amb les reunions de tot el '
                         f'professorat, només n\'hi caben {caben}.')
     if demanades:
         p['desiderates'] = demanades
@@ -750,13 +752,15 @@ def graella(db, bloc, vista, codi):
             triades.setdefault((s['franja'], s['dia']), {}).setdefault(clau, set()).add(s['grup'])
 
     noms = noms_docents(db)
+    nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
 
     def linies(clau, grups):
         trimestre, materia, profs, aula = clau
+        materia = nom_materia.get(materia, materia)
         if trimestre:
             materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
         profs = ', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
-        que = f'{", ".join(sorted(grups))} · {materia}'
+        que = f'{", ".join(sorted(nom_grup.get(g, g) for g in grups))} · {materia}'
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ' · '.join(x for x in segona if x)]
 
@@ -780,7 +784,9 @@ def graella(db, bloc, vista, codi):
 def llista_de_sessions(db):
     """Totes les sessions generades, amb les reunions, les guàrdies i els càrrecs, per a la descàrrega completa."""
     franges = {f['num']: (i, f) for i, f in enumerate(carrega.franges(db))}
-    totes = _sessions(db)
+    nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
+    totes = [{**s, 'grup': nom_grup.get(s['grup'], s['grup']), 'materia': nom_materia.get(s['materia'], s['materia'])}
+             for s in _sessions(db)]
     sense = lambda bloc, dia, franja, materia, profs: {
         'bloc': bloc, 'dia': dia, 'franja': franja, 'grup': '', 'materia': materia, 'profs': profs, 'aula': '',
         'trimestre': 0}
