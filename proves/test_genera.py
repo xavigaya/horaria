@@ -92,6 +92,7 @@ class ProvesGenera(Escola):
                 self.assertEqual(sorted(ocupades), list(range(len(ocupades))), f'{grup}, dia {dia}')
 
     def test_les_sessions_seguides_no_salten_l_esbarjo_i_van_en_dies_diferents(self):
+        genera.desa_esbarjo(self.db, {'bloc': CICLES, 'travessa': False})
         genera.genera(self.db, CICLES)
         per_dia = {}
         for s in self.sessions():
@@ -200,6 +201,42 @@ class ProvesGenera(Escola):
             genera.genera(self.db, 'CF U', segons=3)
         genera.desa_vetades(self.db, {'materia': 'TAL', 'vetades': [[d, f] for d in range(5) for f in franges]})
         with self.assertRaisesRegex(dades.Error, 'TAL no té cap hora possible'):
+            genera.problema(self.db, 'CF U')
+
+    def sessio_llarga(self, hores, repartiment=None, torn='mati', **hores_del_grup):
+        """Un grup d'un bloc nou amb una matèria de sessions llargues (de sèrie, una sola sessió)."""
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': 'Q1', 'bloc': 'CF U'}, 'nova')
+        carrega.desa(self.db, {'grup': 'Q1', 'materia': 'TAL', 'profs': 'P9', 'hores': str(hores),
+                               'repartiment': repartiment or str(hores)})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q1', 'torn': torn, **hores_del_grup})
+
+    def test_als_cicles_una_sessio_llarga_pot_saltar_l_esbarjo(self):
+        self.assertEqual([genera.travessa_esbarjo(self.db, b) for b in (BLOC, CICLES)], [False, True])
+        self.sessio_llarga(5, torn='tarda')  # a la tarda hi ha tres hores, l'esbarjo i tres més
+        genera.genera(self.db, 'CF U')
+        sessions = self.sessions()
+        self.assertEqual(len({s['dia'] for s in sessions}), 1)
+        franges = sorted(s['franja'] for s in sessions)
+        self.assertIn(franges, ([7, 8, 9, 10, 11], [8, 9, 10, 11, 12]))
+        genera.desa_esbarjo(self.db, {'bloc': 'CF U', 'travessa': False})
+        with self.assertRaisesRegex(dades.Error, '5 hores seguides, sense esbarjo'):
+            genera.genera(self.db, 'CF U')
+
+    def test_dues_sessions_llargues_van_al_mateix_dia_si_no_hi_ha_mes_remei(self):
+        self.sessio_llarga(4, '2+2')
+        franges = [f['num'] for f in carrega.franges(self.db) if f['tipus'] == 'classe']
+        with self.db:  # en un altre bloc, P9 ja està ocupat de dimarts a divendres
+            self.db.executemany('insert into sessio values(?,?,?,?,?,?,?)', [
+                (BLOC, dia, franja, '1A', 'MAT', 'P9', '') for dia in range(1, 5) for franja in franges])
+        genera.genera(self.db, 'CF U', segons=8)
+        self.assertEqual({s['dia'] for s in self.sessions() if s['bloc'] == 'CF U'}, {0})
+
+    def test_una_sessio_no_passa_del_mati_a_la_tarda(self):
+        self.sessio_llarga(3, torn='tot', desde='5', fins='8')  # dues hores de matí i dues de tarda
+        with self.assertRaisesRegex(dades.Error, 'no té 3 hores seguides'):
             genera.problema(self.db, 'CF U')
 
     def test_les_guardies(self):

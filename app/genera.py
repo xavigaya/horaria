@@ -51,6 +51,32 @@ def desa_regles(db, x):
             db.execute('insert or replace into regla values(?,?)', (clau, int(valor) if valor else None))
 
 
+def travessa_esbarjo(db, bloc):
+    """Si les sessions de més d'una hora del bloc poden tenir l'esbarjo al mig. De sèrie, només als cicles."""
+    fila = db.execute('select valor from regla where clau=?', (f'esbarjo:{bloc}',)).fetchone()
+    return bloc != dades.BLOC_INICIAL if not fila or fila[0] is None else bool(fila[0])
+
+
+def desa_esbarjo(db, x):
+    bloc = x.get('bloc')
+    if bloc not in dades.blocs(db):
+        raise Error('Aquest bloc no existeix.')
+    with db:
+        db.execute('insert or replace into regla values(?,?)', (f'esbarjo:{bloc}', int(bool(x.get('travessa')))))
+
+
+def _tires(franges, durada, travessa):
+    """Les tires de franges de classe que pot ocupar una sessió.
+
+    Han de ser seguides; si es permet travessar l'esbarjo, n'hi ha prou que no passin del matí a la tarda.
+    """
+    classes = [i for i, f in enumerate(franges) if f['tipus'] == 'classe']
+    tarda = lambda i: franges[i]['inici'] >= carrega.INICI_TARDA
+    segueix = lambda a, b: b == a + 1 or (travessa and tarda(a) == tarda(b))
+    tires = [classes[k:k + durada] for k in range(len(classes) - durada + 1)]
+    return [t for t in tires if all(segueix(a, b) for a, b in zip(t, t[1:]))]
+
+
 def vetades(db):
     """Per a cada matèria amb hores limitades, {(dia, número de franja)} on no es pot fer."""
     classes = {f['num'] for f in carrega.franges(db) if f['tipus'] == 'classe'}
@@ -178,6 +204,7 @@ def problema(db, *blocs):
 
     limitades = vetades(db)
     fora = {}  # activitat → hores on no es pot fer, per les matèries que porta
+    travessen = []  # sessions de més d'una hora que poden tenir l'esbarjo al mig
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
     for ident, (_, durada, hi_son) in enumerate(activitats, 1):
         for tipus, codis in (('El grup', {a['grup'] for a in hi_son}),
@@ -185,16 +212,19 @@ def problema(db, *blocs):
                              ('L\'aula', {a['aula'] for a in hi_son if a['aula']})):
             for codi in codis:
                 ocupades[tipus, codi] = ocupades.get((tipus, codi), 0) + durada
+        travessa = durada > 1 and travessa_esbarjo(db, grups[hi_son[0]['grup']]['bloc'])
+        if travessa:
+            travessen.append(str(ident))
+        tires = _tires(franges, durada, travessa)
         for a in hi_son:
-            lliures = hores_grup[a['grup']]
-            if not any(all(i + k in lliures for k in range(durada)) for i in lliures):
-                raise Error(f'El grup {a["grup"]} no té {durada} hores seguides, sense esbarjo, '
+            if not any(set(t) <= set(hores_grup[a['grup']]) for t in tires):
+                raise Error(f'El grup {a["grup"]} no té {durada} hores seguides{"" if travessa else ", sense esbarjo"}, '
                             f'per a la matèria {a["materia"]}.')
         vet = {(dia, index[franja]) for a in hi_son for dia, franja in limitades.get(a['materia'], ())}
         if vet:
             comunes = set.intersection(*(set(hores_grup[a['grup']]) for a in hi_son))
-            if not any(all(i + k in comunes and (dia, i + k) not in vet for k in range(durada))
-                       for dia in range(len(DIES)) for i in comunes):
+            if not any(set(t) <= comunes and not any((dia, i) in vet for i in t)
+                       for dia in range(len(DIES)) for t in tires):
                 materies = ' i '.join(sorted({a['materia'] for a in hi_son}))
                 raise Error(f'La matèria {materies} no té cap hora possible: revisa «Matèries a certes hores» '
                             'i les hores del grup.')
@@ -219,6 +249,8 @@ def problema(db, *blocs):
         p['reunions'] = reunions
     if fora:
         p['vetades'] = fora
+    if travessen:
+        p['travessen'] = travessen
     return p
 
 
@@ -260,19 +292,21 @@ def _restriccio(llista, tipus, camps=(), pes=100):
     _omple(_node(llista, tipus), [('Weight_Percentage', pes), *camps, ('Active', 'true'), ('Comments', None)])
 
 
-def _hores(etiqueta, caselles):
-    return [(etiqueta, [('Day', DIES[d]), ('Hour', f'H{h}')]) for d, h in sorted(caselles)]
-
-
 def escriu(p, ocupat, sense_forats, amb_primera, cami):
+    """El fitxer del FET. Al FET només hi ha les hores de classe: l'hora H0 és la primera franja de classe."""
+    classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
+    hora_fet = {i: f'H{k}' for k, i in enumerate(classes)}
+    caselles_fet = lambda etiqueta, caselles: [
+        (etiqueta, [('Day', DIES[d]), ('Hour', hora_fet[h])]) for d, h in sorted(caselles)]
     ocupat = dict(ocupat)  # a les hores de reunió el docent tampoc no pot fer classe
     for x, hores in p.get('reunions', {}).items():
         ocupat['P', x] = ocupat.get(('P', x), set()) | {(dia, hora) for dia, hora in hores}
+    ocupat = {recurs: {(d, h) for d, h in hores if h in hora_fet} for recurs, hores in ocupat.items()}
     arrel = ET.Element('fet', version='7.0.8')
     _omple(arrel, [('Mode', 'Official'), ('Institution_Name', 'Centre'), ('Comments', None)])
     _omple(arrel, [('Days_List', [('Number_of_Days', len(DIES))] + [('Day', [('Name', d)]) for d in DIES])])
-    n = len(p['franges'])
-    _omple(arrel, [('Hours_List', [('Number_of_Hours', n)] + [('Hour', [('Name', f'H{i}')]) for i in range(n)])])
+    _omple(arrel, [('Hours_List', [('Number_of_Hours', len(classes))]
+                    + [('Hour', [('Name', h)]) for h in hora_fet.values()])])
 
     noms = {}
     nom = lambda tipus, codi: noms.setdefault((tipus, codi), f'{tipus}{len(noms)}')
@@ -314,28 +348,30 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
 
     temps = _node(arrel, 'Time_Constraints_List')
     _restriccio(temps, 'ConstraintBasicCompulsoryTime')
-    esbarjos = [(d, i) for i, f in enumerate(p['franges']) if f['tipus'] != 'classe' for d in range(len(DIES))]
-    if esbarjos:
-        _restriccio(temps, 'ConstraintBreakTimes',
-                    [('Number_of_Break_Times', len(esbarjos)), *_hores('Break_Time', esbarjos)])
     for codi, lliures in p['hores_grup'].items():
-        fora = [(d, i) for i, f in enumerate(p['franges']) if f['tipus'] == 'classe' and i not in lliures
-                for d in range(len(DIES))]
+        fora = [(d, i) for i in classes if i not in lliures for d in range(len(DIES))]
         if ('G', codi) in noms and fora:
             _restriccio(temps, 'ConstraintStudentsSetNotAvailableTimes', [
                 ('Students', noms['G', codi]), ('Number_of_Not_Available_Times', len(fora)),
-                *_hores('Not_Available_Time', fora)])
+                *caselles_fet('Not_Available_Time', fora)])
     for recurs, caselles in sorted(ocupat.items()):
-        if recurs in noms and not (fixes and recurs[0] == 'P'):
+        if recurs in noms and caselles and not (fixes and recurs[0] == 'P'):
             _restriccio(temps, 'ConstraintTeacherNotAvailableTimes', [
                 ('Teacher', noms[recurs]), ('Number_of_Not_Available_Times', len(caselles)),
-                *_hores('Not_Available_Time', caselles)])
-    classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
+                *caselles_fet('Not_Available_Time', caselles)])
+    for ident, (_, durada, _, _) in enumerate(activitats, 1):
+        if durada > 1:  # on pot començar perquè les hores quedin seguides
+            tires = _tires(p['franges'], durada, str(ident) in p.get('travessen', []))
+            _restriccio(temps, 'ConstraintActivityPreferredStartingTimes', [
+                ('Activity_Id', ident), ('Number_of_Preferred_Starting_Times', len(tires) * len(DIES)),
+                *[('Preferred_Starting_Time', [('Preferred_Starting_Day', DIES[d]),
+                                               ('Preferred_Starting_Hour', hora_fet[t[0]])])
+                  for d in range(len(DIES)) for t in tires]])
     for ident, vet in p.get('vetades', {}).items():
         bones = [(d, i) for d in range(len(DIES)) for i in classes if [d, i] not in vet]
         _restriccio(temps, 'ConstraintActivityPreferredTimeSlots', [
             ('Activity_Id', ident), ('Number_of_Preferred_Time_Slots', len(bones)),
-            *[('Preferred_Time_Slot', [('Preferred_Day', DIES[d]), ('Preferred_Hour', f'H{i}')]) for d, i in bones]])
+            *[('Preferred_Time_Slot', [('Preferred_Day', DIES[d]), ('Preferred_Hour', hora_fet[i])]) for d, i in bones]])
     minim = regles_prof.get('minim')
     for unitat in sorted({u for u, *_ in activitats}):
         ids = [i for i, a in enumerate(activitats, 1) if a[0] == unitat]
@@ -348,13 +384,16 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         # Passa el mateix si la matèria només es pot fer uns quants dies.
         vet = p.get('vetades', {}).get(str(ids[0]), [])
         dies = min(dies, sum(1 for d in range(len(DIES)) if any([d, i] not in vet for i in classes)))
-        if 1 < len(ids) <= dies:
-            _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
-                ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(ids)),
-                *[('Activity_Id', i) for i in ids], ('MinDays', 1)], PES_DIES_DIFERENTS)
+        # Dues sessions de 2 hores o més el mateix dia són massa hores d'una matèria: entre elles s'exigeix del tot.
+        llargues = [] if p.get('dies_flexibles') else [i for i in ids if activitats[i - 1][1] > 1]
+        for juntes, pes in ((ids, PES_DIES_DIFERENTS), (llargues, 100)):
+            if 1 < len(juntes) <= dies:
+                _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
+                    ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(juntes)),
+                    *[('Activity_Id', i) for i in juntes], ('MinDays', 1)], pes)
     for ident, (_, dia, hora) in enumerate(fixes, len(activitats) + 1):
         _restriccio(temps, 'ConstraintActivityPreferredStartingTime', [
-            ('Activity_Id', ident), ('Preferred_Day', DIES[dia]), ('Preferred_Hour', f'H{hora}'),
+            ('Activity_Id', ident), ('Preferred_Day', DIES[dia]), ('Preferred_Hour', hora_fet[hora]),
             ('Permanently_Locked', 'true')])
     for x, total in hores_docent.items():
         if 'forats' in regles_prof:
@@ -398,13 +437,16 @@ def executa(fet, entrada, sortida, segons):
 
 
 def _col_loca(p, ocupat, sense_forats, amb_primera, segons):
-    """Prova de col·locar totes les activitats. Retorna els llocs, o None si no pot."""
+    """Prova de col·locar totes les activitats. Retorna {activitat: (dia, franja on comença)}, o None."""
     with tempfile.TemporaryDirectory(prefix='horaria_') as temporal:
         entrada = Path(temporal) / 'bloc.fet'
         escriu(p, ocupat, sense_forats, amb_primera, entrada)
         llocs = executa(troba_fet(), entrada, Path(temporal) / 'sortida', segons)
     ids = range(1, len(p['activitats']) + 1)  # les classes fixades dels altres blocs van després
-    return llocs if llocs and all(i in llocs for i in ids) else None
+    if not llocs or not all(i in llocs for i in ids):
+        return None
+    classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
+    return {i: (llocs[i][0], classes[llocs[i][1]]) for i in ids}
 
 
 def _per_que_no(p, ocupat, sense_forats, segons):
@@ -440,15 +482,23 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
     ocupat = {} if bloc is None else _ocupat_per_altres_blocs(db, blocs, p['franges'])
     inici = datetime.datetime.now()
     llocs = _col_loca(p, ocupat, sense_forats, True, segons)
+    llargues = [unitat for unitat, durada, _ in p['activitats'] if durada > 1]
+    if not llocs and len(llargues) > len(set(llargues)):  # alguna matèria té més d'una sessió llarga
+        # Si no hi cap exigint que vagin en dies diferents, es deixa de fer-ho.
+        p = {**p, 'dies_flexibles': True}
+        llocs = _col_loca(p, ocupat, sense_forats, True, min(segons, SEGONS_DIAGNOSTIC))
     if not llocs:
         motiu = _per_que_no(p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC))
         if ocupat and p.get('regles'):
             motiu += ' També pots provar «Genera tots els blocs».'
         raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu}')
 
-    sessions = [(bloc_de[a['grup']], dia, p['franges'][hora + k]['num'], a['grup'], a['materia'], a['profs'], a['aula'])
+    # Les hores d'una sessió són les franges de classe següents a la de començament (pot saltar l'esbarjo).
+    nums = [f['num'] for f in p['franges'] if f['tipus'] == 'classe']
+    sessions = [(bloc_de[a['grup']], dia, num, a['grup'], a['materia'], a['profs'], a['aula'])
                 for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
-                for dia, hora in [llocs[ident]] for k in range(durada) for a in hi_son]
+                for dia, hora in [llocs[ident]]
+                for num in nums[nums.index(p['franges'][hora]['num']):][:durada] for a in hi_son]
     with db:
         if bloc is None:
             db.execute('delete from sessio')
@@ -500,7 +550,7 @@ def estat(db, bloc):
     mancances = sense_grup.reparteix(db)[1]
     del_bloc = {c for c, in db.execute('select codi from grups where bloc=?', (bloc,))}
     return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
-            'regles': regles(db),
+            'regles': regles(db), 'travessa': travessa_esbarjo(db, bloc),
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},
             'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),

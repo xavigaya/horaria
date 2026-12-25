@@ -133,6 +133,7 @@ p.error { color: var(--vermell); }
 
 /* Horari */
 .marca-opcio { display: flex; align-items: center; gap: .4rem; margin-left: .5rem; }
+.targeta > .marca-opcio { margin: .6rem 0 0; }
 #resultat { margin-top: 1rem; }
 .graella { table-layout: fixed; margin-top: .75rem; }
 .graella th:first-child { width: 6.5rem; }

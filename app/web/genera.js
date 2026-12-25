@@ -28,6 +28,7 @@ async function llegeixGenera() {
     if (valor !== null && ![...tria.options].some(o => o.value === String(valor))) tria.append(opcio([valor, valor]));
     tria.value = valor ?? '';
   }
+  $('travessa').checked = generacio.travessa;
   pintaSenseGrup();
   pintaMateries();
   $('estat-genera').textContent = !disponible
@@ -149,7 +150,8 @@ async function desa(ruta, valors) {
     avisa(error.message, true);
   }
 }
-$('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/guardies',
+$('travessa').onchange = () => desa('/api/esbarjo', {bloc: $('bloc').value, travessa: $('travessa').checked});
+$('guardia-docents').onchange =$('guardia-maxim').onchange = () => desa('/api/guardies',
   {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
 async function generaHorari(tots) {
