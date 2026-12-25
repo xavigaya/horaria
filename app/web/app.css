@@ -170,3 +170,11 @@ dialog:has(.desiderata) { width: 52rem; }
 .desiderata .quadricula input { display: inline; width: auto; margin: 0; }
 .desiderata .marca-opcio { display: flex; margin: .5rem 0 0; }
 .desiderata .marca-opcio input { width: auto; margin: 0; }
+
+/* Reunions */
+.subtitol { margin: .9rem 0 .25rem; font-weight: 600; }
+.tria-docents { grid-column: 1 / -1; }
+.tria-docents > div { max-height: 14rem; overflow-y: auto; margin: .5rem 0; }
+.tria-docents label, #dialeg-camps .tots { margin: 0 0 .35rem; }
+.tria-docents label[hidden] { display: none; }
+.tria-docents label input, #dialeg-camps .tots input { width: auto; margin: 0; }

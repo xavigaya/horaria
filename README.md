@@ -44,7 +44,9 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    Regles del professorat (per a tots els blocs): màxim d'hores lliures entre classes a la setmana i mínim
    d'hores el dia que té classe. Qui té menys hores que el mínim en total no el compleix, i qui té poques hores
    pot tenir més d'una sessió de la mateixa matèria el mateix dia.
-   Reunions de departament: es tria dia i hora, i aquella hora el departament no té classe.
+   Reunions: les de departament (dia i hora per a cadascun) i les que s'hi afegeixin (claustre, equip directiu…),
+   per a tot el professorat o per a qui es triï. A aquelles hores, qui hi va no té classe ni guàrdia, i no
+   compten com a hores lliures entre classes.
    Guàrdies: es demanen per bloc (de sèrie 4 a ESO i Batxillerat i 2 als cicles) amb un màxim per docent a la
    setmana (de sèrie 5). Es reparteixen entre qui hi té classe aquell dia, en un forat o just abans o després;
    primer es cobreix ESO i Batxillerat. El programa diu on en falten.

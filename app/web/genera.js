@@ -100,7 +100,81 @@ function pintaSenseGrup() {
   if (!departaments.length) {
     $('reunions').append(el('p', {className: 'nota', textContent: 'Posa el departament al professorat, al pas «Dades».'}));
   }
+  pintaReunionsFixes();
 }
+
+// Claustre, equip directiu i les altres reunions que es fan cada setmana
+function pintaReunionsFixes() {
+  const {reunions_fixes: fixes, reunions, franges} = generacio;
+  const total = fixes.length + reunions.length;
+  $('reunions-titol').textContent = `Reunions${total ? ` (${total})` : ''}`;
+  $('reunions-fixes').replaceChildren(...fixes.map(r => {
+    const inici = franges.find(f => f.num === r.franja)?.inici;
+    const qui = r.tots ? 'Tot el professorat' : `${r.docents.length} docents`;
+    return el('div', {className: 'reunio'},
+      el('span', {textContent: r.nom}),
+      `${DIES_SETMANA[r.dia]} ${inici}${r.durada > 1 ? ` (${r.durada} h)` : ''} · ${qui}`,
+      el('button', {textContent: 'Edita', className: 'discret', onclick: () => formulariReunio(r)}),
+      el('button', {textContent: 'Esborra', className: 'discret vermell', onclick: () => esborraReunio(r)}));
+  }));
+}
+
+// La llista del professorat amb caselles i un cercador per codi, nom o departament.
+function triaDocents(triats) {
+  const files = dades.professorat.map(p => {
+    const text = [p.codi, p.nom, p.departament].filter(Boolean).join(' · ');
+    return {cerca: senseAccents(text), fila: el('label', {className: 'marca-opcio'},
+      el('input', {type: 'checkbox', name: `d-${p.codi}`, checked: triats.includes(p.codi)}), text)};
+  });
+  const cercador = el('input', {type: 'search', placeholder: 'Cerca un docent…', ariaLabel: 'Cerca un docent',
+    autocomplete: 'off'});
+  cercador.oninput = () => files.forEach(f => { f.fila.hidden = !f.cerca.includes(senseAccents(cercador.value.trim())); });
+  cercador.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+  return el('div', {className: 'tria-docents'}, cercador, el('div', {}, ...files.map(f => f.fila)));
+}
+
+function formulariReunio(r = {}) {
+  const {franges} = generacio;
+  const tots = el('label', {className: 'marca-opcio tots'},
+    el('input', {type: 'checkbox', name: 'tots', checked: !!r.tots}), 'Tot el professorat');
+  const llista = triaDocents(r.tots ? [] : r.docents || []);
+  llista.hidden = !!r.tots;
+  tots.firstChild.onchange = e => { llista.hidden = e.target.checked; };
+  dialeg({
+    titol: r.id ? `Edita «${r.nom}»` : 'Nova reunió setmanal',
+    camps: [
+      {nom: 'nom', etiqueta: 'Nom', valor: r.nom,
+        suggeriments: ['Claustre', 'Equip directiu', 'Coordinació pedagògica', 'Equip docent'].map(n => [n, ''])},
+      {nom: 'dia', etiqueta: 'Dia', valor: r.dia, opcions: DIES_SETMANA.map((nom, i) => [i, nom])},
+      {nom: 'franja', etiqueta: 'Comença a les', valor: r.franja, opcions: franges.map(f => [f.num, f.inici])},
+      {nom: 'durada', etiqueta: 'Hores que dura', valor: r.durada, opcions: [1, 2, 3, 4].map(n => [n, n])},
+      {node: tots},
+      {node: llista},
+    ],
+    fes: async valors => {
+      const docents = Object.keys(valors).filter(k => k.startsWith('d-')).map(k => k.slice(2));
+      await envia('/api/reunio-fixa/desa', JSON.stringify({...valors, id: r.id, tots: !!valors.tots, docents}));
+      await llegeixGenera();
+      return `S'ha desat «${valors.nom.trim()}».`;
+    },
+  });
+}
+
+function esborraReunio(r) {
+  dialeg({
+    titol: `Esborrar la reunió «${r.nom}»?`,
+    text: 'Abans es desa una còpia de seguretat.',
+    boto: 'Esborra',
+    perill: true,
+    fes: async () => {
+      await envia('/api/reunio-fixa/esborra', JSON.stringify({id: r.id}));
+      await llegeixGenera();
+      return `S'ha esborrat «${r.nom}».`;
+    },
+  });
+}
+
+$('nova-reunio').onclick = () => formulariReunio();
 
 // Matèries que només es poden fer a certes hores
 let materiaTriada = '';

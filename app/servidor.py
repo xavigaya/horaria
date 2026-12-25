@@ -175,6 +175,8 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/regles': lambda: genera.desa_regles(db, x),
             '/api/guardies': lambda: sense_grup.desa_guardies(db, x),
             '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
+            '/api/reunio-fixa/desa': lambda: sense_grup.desa_fixa(db, x),
+            '/api/reunio-fixa/esborra': lambda: sense_grup.esborra_fixa(db, x.get('id')),
             '/api/materia-hores': lambda: genera.desa_vetades(db, x),
             '/api/esbarjo': lambda: genera.desa_esbarjo(db, x),
             '/api/desiderates/desa': lambda: desiderates.desa(db, x),

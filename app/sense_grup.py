@@ -45,11 +45,70 @@ def desa_reunio(db, x):
         db.execute('insert or replace into reunio values(?,?,?)', (departament, int(dia), int(franja)))
 
 
+def fixes(db):
+    """Les altres reunions, amb les franges que ocupen i el professorat que hi va."""
+    nums = [f['num'] for f in _classes(db)]
+    professorat = [c for c, in db.execute('select codi from professorat order by codi')]
+    existeixen = set(professorat)
+    resultat = []
+    for ident, nom, dia, franja, durada, tots, docents in db.execute(
+            'select id, nom, dia, franja, durada, tots, docents from reunio_fixa order by dia, franja, nom'):
+        if franja in nums:  # una franja esborrada ja no compta
+            resultat.append({
+                'id': ident, 'nom': nom, 'dia': dia, 'franja': franja, 'durada': durada, 'tots': bool(tots),
+                'franges': nums[nums.index(franja):][:durada],
+                'docents': professorat if tots else [c for c in carrega._separa(docents) if c in existeixen]})
+    return resultat
+
+
+def desa_fixa(db, x):
+    """Crea una reunió fixa o, si porta `id`, la canvia."""
+    nom = str(x.get('nom') or '').strip()
+    if not nom:
+        raise Error('Posa un nom a la reunió.')
+    nums = [f['num'] for f in _classes(db)]
+    dia = carrega._enter(x.get('dia'), 'Dia', 0, DIES - 1)
+    franja = carrega._enter(x.get('franja'), 'Hora', 1, 99)
+    durada = carrega._enter(x.get('durada') or 1, 'Hores que dura', 1, 6)
+    if franja not in nums or nums.index(franja) + durada > len(nums):
+        raise Error('A partir d\'aquesta hora no hi ha prou hores de classe.')
+    tots = bool(x.get('tots'))
+    docents = [] if tots else x.get('docents') or []
+    existeixen = {c for c, in db.execute('select codi from professorat')}
+    if not isinstance(docents, list) or not all(c in existeixen for c in docents):
+        raise Error('Hi ha algun docent que no existeix.')
+    if not (tots or docents):
+        raise Error('Tria qui hi va, o marca «Tot el professorat».')
+    valors = (nom, dia, franja, durada, int(tots), ', '.join(docents))
+    with db:
+        if not x.get('id'):
+            db.execute('insert into reunio_fixa(nom, dia, franja, durada, tots, docents) values(?,?,?,?,?,?)', valors)
+        elif not db.execute('update reunio_fixa set nom=?, dia=?, franja=?, durada=?, tots=?, docents=? where id=?',
+                            (*valors, x['id'])).rowcount:
+            raise Error('Aquesta reunió ja no existeix.')
+
+
+def esborra_fixa(db, ident):
+    with db:
+        db.execute('delete from reunio_fixa where id=?', (ident,))
+
+
 def dels_docents(db):
-    """Per a cada docent amb reunió, {(dia, número de franja): departament}."""
+    """Per a cada docent amb reunions, {(dia, número de franja): [(títol, detall)]}."""
+    resultat = {}
+
+    def afegeix(codi, dia, franja, titol, detall):
+        resultat.setdefault(codi, {}).setdefault((dia, franja), []).append((titol, detall))
+
     del_departament = {r['departament']: r for r in reunions(db)}
-    return {codi: {(del_departament[d]['dia'], del_departament[d]['franja']): d}
-            for codi, d in db.execute('select codi, departament from professorat') if d in del_departament}
+    for codi, d in db.execute('select codi, departament from professorat'):
+        if d in del_departament:
+            afegeix(codi, del_departament[d]['dia'], del_departament[d]['franja'], 'Reunió de departament', d)
+    for r in fixes(db):
+        for codi in r['docents']:
+            for franja in r['franges']:
+                afegeix(codi, r['dia'], franja, r['nom'], 'Reunió')
+    return resultat
 
 
 # --- Guàrdies --------------------------------------------------------------------------------
@@ -97,9 +156,12 @@ def reparteix(db):
             for p in carrega._separa(profs):
                 ocupat.setdefault((p, dia), set()).add(posicio[franja])
                 del_bloc.setdefault(bloc, set()).add(p)
-    for p, reunio in dels_docents(db).items():
-        for dia, franja in reunio:
-            ocupat.setdefault((p, dia), set()).add(posicio[franja])
+    # Durant una reunió no es fa guàrdia. Les reunions no allarguen la presència: qui té classe al matí i reunió
+    # a la tarda no fa guàrdies al mig.
+    reunit = {}  # (docent, dia) → posicions
+    for p, hores in dels_docents(db).items():
+        for dia, franja in hores:
+            reunit.setdefault((p, dia), set()).add(posicio[franja])
 
     # A les hores demanades: si són obligatòries, cap guàrdia; si no, només quan no hi ha ningú més.
     vetades = desiderates.caselles_demanades(db, nomes_obligatories=True)
@@ -121,7 +183,7 @@ def reparteix(db):
                     for p in del_bloc.get(bloc, ()):
                         seves = ocupat.get((p, dia))
                         if (seves and i not in seves and fetes[p] < limit and min(seves) - 1 <= i <= max(seves) + 1
-                                and hora not in vetades.get(p, ())
+                                and hora not in vetades.get(p, ()) and i not in reunit.get((p, dia), ())
                                 and (en_demanades or hora not in voldria.get(p, ()))):
                             entremig = min(seves) < i < max(seves)  # millor omplir un forat que allargar el dia
                             opcions.append((not entremig, fetes[p], p))

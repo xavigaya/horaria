@@ -284,12 +284,21 @@ def problema(db, *blocs):
             continue
         demanades[x] = [[obligatoria, sorted([dia, index[num]] for dia, num in caselles)]
                         for _, _, caselles, obligatoria in llista]
-        vetades_x = {(dia, i) for obligatoria, hores in demanades[x] if obligatoria for dia, i in hores}
+    for x in sorted(docents):
+        vetades_x = {(dia, i) for obligatoria, hores in demanades.get(x, ()) if obligatoria for dia, i in hores}
         vetades_x |= {(dia, i) for dia, i in reunions.get(x, ())}
         caben = carrega.DIES * len(classes) - len(vetades_x)
         if ocupades.get(('El docent', x), 0) > caben:
             raise Error(f'El docent {_qui(x, noms_docents(db))} necessita {ocupades["El docent", x]} hores i, amb '
-                        f'les desiderates obligatòries i les reunions, només n\'hi caben {caben}.')
+                        f'les reunions i les desiderates obligatòries, només n\'hi caben {caben}.')
+    # A les hores d'una reunió de tothom, un grup amb tot el professorat posat no pot tenir classe.
+    de_tots = {(r['dia'], index[franja]) for r in sense_grup.fixes(db) if r['tots'] for franja in r['franges']}
+    for codi, hores in sorted(hores_grup.items()):
+        caben = carrega.DIES * len(hores) - sum(1 for _, i in de_tots if i in hores)
+        if (ocupades.get(('El grup', codi), 0) > caben
+                and all(a['profs'] for a in files if a['grup'] == codi)):
+            raise Error(f'El grup {codi} necessita {ocupades["El grup", codi]} hores i, amb les reunions de tot el '
+                        f'professorat, només n\'hi caben {caben}.')
     if demanades:
         p['desiderates'] = demanades
     if fora:
@@ -343,9 +352,6 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
     hora_fet = {i: f'H{k}' for k, i in enumerate(classes)}
     caselles_fet = lambda etiqueta, caselles: [
         (etiqueta, [('Day', DIES[d]), ('Hour', hora_fet[h])]) for d, h in sorted(caselles)]
-    ocupat = dict(ocupat)  # a les hores de reunió el docent tampoc no pot fer classe
-    for x, hores in p.get('reunions', {}).items():
-        ocupat['P', x] = ocupat.get(('P', x), set()) | {(dia, hora) for dia, hora in hores}
     ocupat = {recurs: {(d, h) for d, h in hores if h in hora_fet} for recurs, hores in ocupat.items()}
     arrel = ET.Element('fet', version='7.0.8')
     _omple(arrel, [('Mode', 'Official'), ('Institution_Name', 'Centre'), ('Comments', None)])
@@ -362,9 +368,10 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
                    sorted({nom('G', a['grup']) for a in hi_son}))
                   for unitat, durada, hi_son in p['activitats']]
 
-    # Amb regles del professorat, les reunions i les hores que un docent ja té en altres blocs hi van com a
-    # classes fixades:
+    # Amb regles del professorat, les hores que un docent ja té en altres blocs hi van com a classes fixades:
     # així compten per als forats i per al mínim del dia. Si no, n'hi ha prou de marcar-les com a ocupades.
+    # Les reunions no: el FET no compta com a forat una hora no disponible, i una reunió a la tarda no ha de
+    # convertir en forats les hores del migdia.
     regles_prof = p.get('regles', {})
     docents = [clau for clau in noms if clau[0] == 'P']
     fixes = [(noms[clau], dia, hora) for clau in docents for dia, hora in sorted(ocupat.get(clau, ()))
@@ -399,10 +406,13 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
             _restriccio(temps, 'ConstraintStudentsSetNotAvailableTimes', [
                 ('Students', noms['G', codi]), ('Number_of_Not_Available_Times', len(fora)),
                 *caselles_fet('Not_Available_Time', fora)])
-    # Les hores que un docent vol lliures: no hi pot fer classe, però tampoc no compten com a feina.
-    lliures = {('P', x): {(d, h) for d, h in hores if h in hora_fet} for x, hores in p.get('lliures', {}).items()}
+    # Les hores de reunió i les que un docent vol lliures: no hi pot fer classe, però no compten com a classe.
+    sense_classe = {}
+    for quines in ('reunions', 'lliures'):
+        for x, hores in p.get(quines, {}).items():
+            sense_classe.setdefault(('P', x), set()).update((d, h) for d, h in hores if h in hora_fet)
     no_pot = {recurs: set(hores) for recurs, hores in ocupat.items() if not (fixes and recurs[0] == 'P')}
-    for recurs, hores in lliures.items():
+    for recurs, hores in sense_classe.items():
         no_pot.setdefault(recurs, set()).update(hores - ocupat.get(recurs, set()))
     for recurs, caselles in sorted(no_pot.items()):
         if recurs in noms and caselles:
@@ -425,7 +435,7 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
     minim = regles_prof.get('minim')
     # Quants dies té cada docent amb alguna hora on es pugui posar classe.
     dies_possibles = {noms[recurs]: sum(1 for d in range(len(DIES)) if any((d, i) not in hores for i in classes))
-                      for recurs, hores in lliures.items() if recurs in noms}
+                      for recurs, hores in sense_classe.items() if recurs in noms}
     for unitat in sorted({u for u, *_ in activitats}):
         ids = [i for i, a in enumerate(activitats, 1) if a[0] == unitat]
         # Amb un mínim d'hores al dia, qui té poques hores ve pocs dies. Demanar (ni que sigui al 95 %) que les
@@ -513,7 +523,7 @@ def _per_que_no(p, ocupat, sense_forats, segons):
     if p.get('regles') and _col_loca({**p, 'regles': {}}, ocupat, sense_forats, True, segons):
         return 'Si afluixes les regles del professorat, sí que n\'hi ha.'
     if p.get('reunions') and _col_loca({**p, 'reunions': {}}, ocupat, sense_forats, True, segons):
-        return 'Si treus o mous les reunions de departament, sí que n\'hi ha.'
+        return 'Si treus o mous alguna reunió, sí que n\'hi ha.'
     if p.get('vetades') and _col_loca({**p, 'vetades': {}}, ocupat, sense_forats, True, segons):
         return 'Si permets més hores a «Matèries a certes hores», sí que n\'hi ha.'
     if sense_forats and _col_loca(p, ocupat, False, False, segons):
@@ -693,6 +703,7 @@ def estat(db, bloc):
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},
             'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),
+            'reunions_fixes': sense_grup.fixes(db),
             'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe'],
             'noms': noms_docents(db),
             'incompleixen': _peticions_no_complertes(db, {p for s in _sessions(db) if s['bloc'] == bloc
@@ -721,7 +732,7 @@ def graella(db, bloc, vista, codi):
     """La setmana d'un grup, docent o aula: per a cada franja i dia, les classes com a parelles de línies.
 
     Del docent i de l'aula surten les classes de tots els blocs; del grup, les del seu. Del docent també les
-    guàrdies i la reunió de departament.
+    guàrdies i les reunions.
     """
     if vista not in VISTES:
         raise Error('Aquesta vista no existeix.')
@@ -740,7 +751,7 @@ def graella(db, bloc, vista, codi):
         trimestre, materia, profs, aula = clau
         if trimestre:
             materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
-        profs =', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
+        profs = ', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
         que = f'{", ".join(sorted(grups))} · {materia}'
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ' · '.join(x for x in segona if x)]
@@ -751,7 +762,7 @@ def graella(db, bloc, vista, codi):
             if p == codi:
                 altres[franja, dia] = [['Guàrdia', b]]
         for (dia, franja), departament in sense_grup.dels_docents(db).get(codi, {}).items():
-            altres.setdefault((franja, dia), []).append(['Reunió de departament', departament])
+            altres.setdefault((franja, dia), []).extend(map(list, departament))
 
     return {'files': [{'franja': f, 'caselles': [
         [linies(c, g) for c, g in sorted(triades.get((f['num'], d), {}).items())] + altres.get((f['num'], d), [])
@@ -768,9 +779,13 @@ def llista_de_sessions(db):
     if totes:
         totes += [sense(b, d, f, 'Guàrdia', p) for b, d, f, p in sense_grup.reparteix(db)[0]]
         for r in sense_grup.reunions(db):
-            docents = sorted(p for p, hores in sense_grup.dels_docents(db).items() if r['departament'] in hores.values())
+            docents = [p for p, in db.execute('select codi from professorat where departament=? order by codi',
+                                              (r['departament'],))]
             totes.append(sense('', r['dia'], r['franja'], f'Reunió de departament {r["departament"]}',
                                ', '.join(docents)))
+        totes += [sense('', r['dia'], franja, r['nom'],
+                        'Tot el professorat' if r['tots'] else ', '.join(r['docents']))
+                  for r in sense_grup.fixes(db) for franja in r['franges']]
     sessions = sorted((s for s in totes if s['franja'] in franges),
                       key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup'], s['trimestre']))
     noms = noms_docents(db)

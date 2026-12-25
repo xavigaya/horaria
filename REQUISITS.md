@@ -30,6 +30,10 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Als Cicles Formatius, les sessions llargues poden tenir l'esbarjo al mig; a ESO i Batxillerat, no.
 - Guàrdies: mínim 4 docents a cada hora a ESO i Batxillerat; a Cicles Formatius, 2 o 3 (recomanable).
 - Cada docent fa com a màxim 5 hores de guàrdia a la setmana.
+- Reunions fixes setmanals: claustre (tot el professorat), equip directiu i altres. Durant una reunió, qui hi va no
+  té classe ni guàrdia.
+- Cada docent té 18 hores lectives i 6 hores de permanència al centre. A més de les classes, té hores de càrrec
+  (tutoria, direcció, atenció a l'alumnat, biblioteca, guàrdia TIC…). **Pendent de programar.**
 - Desiderates: hores concretes lliures (amb un màxim per docent que posa direcció), un dia o mitja jornada lliure,
   i entrar tard o plegar aviat. Són preferències, excepte les que direcció marqui com a obligatòries.
 - Les desiderates es recullen primer amb Excel; el formulari de Google, més endavant. Són de cada curs.

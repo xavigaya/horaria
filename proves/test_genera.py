@@ -154,7 +154,7 @@ class ProvesGenera(Escola):
         carrega.desa(self.db, {'grup': 'Q1', 'materia': 'TAL', 'profs': 'P9', 'hores': '5'})
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q1', 'torn': 'mati', 'desde': '1', 'fins': '1'})
         sense_grup.desa_reunio(self.db, {'departament': 'INF', 'dia': '2', 'franja': '1'})
-        with self.assertRaisesRegex(dades.Error, 'reunions de departament'):
+        with self.assertRaisesRegex(dades.Error, 'alguna reunió'):
             genera.genera(self.db, 'CF U', segons=3)
 
     def test_materia_que_no_es_pot_fer_a_certes_hores(self):
@@ -480,6 +480,61 @@ class ProvesComprovacions(Escola):
         db = dades.obre(cami)
         self.assertEqual(carrega.assignacions(db)[0]['aula'], '')
         db.close()
+
+
+class ProvesReunions(Escola):
+    def reunio(self, **x):
+        sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '1', 'tots': True, **x})
+
+    def test_qui_hi_va(self):
+        self.reunio(durada='2')
+        self.reunio(nom='Equip directiu', dia='0', franja='2', tots=False, docents=['P2'])
+        hores = sense_grup.dels_docents(self.db)
+        self.assertEqual(sorted(hores), ['P1', 'P2', 'P3'])
+        self.assertEqual(hores['P1'], {(2, 1): [('Claustre', 'Reunió')], (2, 2): [('Claustre', 'Reunió')]})
+        self.assertEqual(hores['P2'][0, 2], [('Equip directiu', 'Reunió')])
+        with self.assertRaisesRegex(dades.Error, 'Tria qui hi va'):
+            self.reunio(tots=False)
+        sense_grup.esborra_fixa(self.db, sense_grup.fixes(self.db)[0]['id'])
+        self.assertEqual([r['nom'] for r in sense_grup.fixes(self.db)], ['Claustre'])
+
+    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    def test_a_la_reunio_ni_classe_ni_guardia(self):
+        self.reunio()
+        genera.desa_regles(self.db, {'forats': '2'})
+        genera.genera(self.db, segons=20)
+        self.assertFalse([s for s in self.sessions() if (s['dia'], s['franja']) == (2, 1)])
+        self.assertFalse([g for g in sense_grup.reparteix(self.db)[0] if g[1:3] == (2, 1)])
+        files = genera.graella(self.db, BLOC, 'docent', 'P1')['files']
+        self.assertEqual(files[0]['caselles'][2], [['Claustre', 'Reunió']])
+        self.assertIn('Claustre', [f[5] for f in genera.llista_de_sessions(self.db)[1]])
+
+    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    def test_una_reunio_a_la_tarda_no_compta_com_a_hores_lliures(self):
+        # Els docents de matí tenen claustre a la tarda: amb «0 hores lliures» l'horari ha de sortir igualment.
+        franges = [f['num'] for f in carrega.franges(self.db) if f['tipus'] == 'classe']
+        self.reunio(franja=str(franges[-2]))
+        genera.desa_regles(self.db, {'forats': '2'})
+        p = genera.problema(self.db, BLOC)
+        dimecres = {(2, i) for i, f in enumerate(p['franges']) if f['tipus'] == 'classe'}
+        self.assertTrue(set(map(tuple, p['reunions']['P1'])) <= dimecres)
+        genera.genera(self.db, BLOC, segons=20)
+
+    def test_un_claustre_que_no_deixa_prou_hores_al_grup(self):
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'desde': '1', 'fins': '3'})
+        for dia in range(5):
+            self.reunio(dia=str(dia))
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': 'P3', 'hores': '2'})  # ja en són 11
+        with self.assertRaisesRegex(dades.Error, 'El grup 1A necessita 11 hores.*només n.hi caben 10'):
+            genera.problema(self.db, BLOC)
+
+    def test_la_descarrega_completa_les_recupera(self):
+        self.reunio(durada='2')
+        self.reunio(nom='Equip directiu', dia='0', franja='2', tots=False, docents=['P2', 'P3'])
+        sense_ids = lambda db: [{k: v for k, v in r.items() if k != 'id'} for r in sense_grup.fixes(db)]
+        with closing(dades.obre(self.cami.parent / 'nou.db')) as nou:
+            exporta.importa_tot(nou, exporta.excel(self.db, 'tot'))
+            self.assertEqual(sense_ids(nou), sense_ids(self.db))
 
 
 class ProvesDesiderates(Escola):

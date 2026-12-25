@@ -23,6 +23,9 @@ TAULES_CARREGA = (
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
     'regla(clau text primary key, valor integer)',  # les regles del centre
     'reunio(departament text primary key, dia integer, franja integer)',  # les de departament
+    # Les altres reunions fixes (claustre, equip directiu…): per a tothom, o per als codis de `docents`.
+    'reunio_fixa(id integer primary key, nom text, dia integer, franja integer, durada integer, tots integer, '
+    'docents text)',
     'materia_vetada(materia text, dia integer, franja integer)',  # hores on una matèria no es pot fer
     'desiderata(codi text primary key, hores text, lliure_dia integer, lliure_part text, sense_primera text, '
     'sense_ultima text, obliga_hores integer, obliga_lliure integer, obliga_vores integer)',

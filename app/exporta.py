@@ -22,6 +22,8 @@ ESBARJO = 'Sessions llargues amb l\'esbarjo al mig'
 LIMIT = 'Hores lliures que pot demanar cada docent, màxim'
 REUNIO = 'Reunió de departament'
 VETADA = 'Hora en què una matèria no es pot fer'
+FIXA = 'Reunió fixa'
+TOTS = 'Tot el professorat'
 NOMS_TORN = {'mati': 'Matí', 'tarda': 'Tarda', 'tot': 'Tot el dia'}
 
 
@@ -58,7 +60,12 @@ def _taules(db):
         [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
     taules['blocs'] = (['Bloc'], [[b] for b in llistes['blocs']])
     taules['desiderates'] = (list(desiderates.TITOLS), desiderates.files(db))
-    taules['regles'] = (['Regla', 'Bloc', 'Matèria o departament', 'Dia', 'Inici', 'Valor'], _regles(db))
+    regles = _regles(db)
+    # Les reunions fixes porten, a més, les hores que duren; a «Valor», qui hi va.
+    regles = [f + [''] for f in regles] + [
+        [FIXA, '', r['nom'], genera.DIES[r['dia']], next(x['inici'] for x in feina['franges'] if x['num'] == r['franja']),
+         TOTS if r['tots'] else ', '.join(r['docents']), r['durada']] for r in sense_grup.fixes(db)]
+    taules['regles'] = (['Regla', 'Bloc', 'Matèria o departament', 'Dia', 'Inici', 'Valor', 'Hores'], regles)
     return taules
 
 
@@ -105,6 +112,12 @@ def _restaura_regles(db, files):
             dia, franja = quan(f)
             sense_grup.desa_reunio(db, {'departament': f['Matèria o departament'], 'dia': str(dia),
                                         'franja': str(franja)})
+        elif f['Regla'] == FIXA:
+            dia, franja = quan(f)
+            tots = f['Valor'] == TOTS
+            sense_grup.desa_fixa(db, {'nom': f['Matèria o departament'], 'dia': dia, 'franja': franja,
+                                      'durada': f.get('Hores', ''), 'tots': tots,
+                                      'docents': [] if tots else carrega._separa(f['Valor'])})
         elif f['Regla'] == VETADA:
             vetades.setdefault(f['Matèria o departament'], []).append(list(quan(f)))
     for materia, hores in vetades.items():
