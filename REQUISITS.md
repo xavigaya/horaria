@@ -24,6 +24,7 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Els blocs es poden generar tots alhora o d'un en un.
 - Regles del professorat, per a tot el centre i opcionals: màxim d'hores lliures setmanals i mínim d'hores al dia.
 - Reunions de departament amb dia i hora fixos.
+- Hi ha matèries que només es poden fer a certes hores.
 - Guàrdies: mínim 4 docents a cada hora a ESO i Batxillerat; a Cicles Formatius, 2 o 3 (recomanable).
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
 - Del professorat només es desa el codi i el departament: ni noms ni DNI.

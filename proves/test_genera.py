@@ -155,6 +155,53 @@ class ProvesGenera(Escola):
         with self.assertRaisesRegex(dades.Error, 'reunions de departament'):
             genera.genera(self.db, 'CF U', segons=3)
 
+    def test_materia_que_no_es_pot_fer_a_certes_hores(self):
+        genera.genera(self.db, BLOC)
+        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[d, f] for d in range(5) for f in (1, 2)]})
+        estat = genera.estat(self.db, BLOC)
+        self.assertTrue(estat['generat']['canviat'])
+        self.assertEqual((len(estat['vetades']['MAT']), estat['materies']), (10, ['ALE', 'FRA', 'LLE', 'MAT']))
+        for grup in ('1A', '1B'):
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': grup, 'torn': 'mati', 'primera': '0'})
+        genera.genera(self.db, BLOC)
+        self.assertFalse([s for s in self.sessions() if s['materia'] == 'MAT' and s['franja'] in (1, 2)])
+        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': []})
+        self.assertEqual(genera.vetades(self.db), {})
+        for dolentes in ([[0, 17]], [[5, 1]], 'res'):  # esbarjo, dissabte, i un disbarat
+            with self.assertRaisesRegex(dades.Error, 'no són vàlides'):
+                genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': dolentes})
+        with self.assertRaisesRegex(dades.Error, 'No existeix'):
+            genera.desa_vetades(self.db, {'materia': 'XYZ', 'vetades': []})
+
+    def nomes_dilluns(self, *materies):
+        """Un grup d'un bloc nou amb unes matèries que només es poden fer dilluns; retorna les franges."""
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': 'Q1', 'bloc': 'CF U'}, 'nova')
+        franges = [f['num'] for f in carrega.franges(self.db) if f['tipus'] == 'classe']
+        for materia, hores in materies:
+            carrega.desa(self.db, {'grup': 'Q1', 'materia': materia, 'profs': 'P9', 'hores': str(hores)})
+            genera.desa_vetades(self.db, {'materia': materia,
+                                          'vetades': [[d, f] for d in range(1, 5) for f in franges]})
+        return franges
+
+    def test_les_hores_limitades_passen_davant_de_repartir_en_dies_diferents(self):
+        self.nomes_dilluns(('TAL', 3))
+        genera.genera(self.db, 'CF U', segons=8)
+        self.assertEqual({s['dia'] for s in self.sessions()}, {0})
+
+    def test_diu_quan_les_hores_de_les_materies_impedeixen_l_horari(self):
+        franges = self.nomes_dilluns(('TAL', 1), ('MAT', 1))
+        for materia in ('TAL', 'MAT'):  # totes dues, només dilluns a primera
+            genera.desa_vetades(self.db, {'materia': materia, 'vetades': [
+                [d, f] for d in range(5) for f in franges if (d, f) != (0, 1)]})
+        with self.assertRaisesRegex(dades.Error, 'Matèries a certes hores'):
+            genera.genera(self.db, 'CF U', segons=3)
+        genera.desa_vetades(self.db, {'materia': 'TAL', 'vetades': [[d, f] for d in range(5) for f in franges]})
+        with self.assertRaisesRegex(dades.Error, 'TAL no té cap hora possible'):
+            genera.problema(self.db, 'CF U')
+
     def test_les_guardies(self):
         dades.afegeix_bloc(self.db, 'CF U')
         with self.db:  # un horari posat a mà: P8 fa la primera hora de dilluns i P9 la segona

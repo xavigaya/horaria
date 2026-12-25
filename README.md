@@ -36,6 +36,7 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    Guàrdies: es demanen per bloc (de sèrie 4 a ESO i Batxillerat i 2 als cicles) amb un màxim per docent a la
    setmana (de sèrie 3). Es reparteixen entre qui hi té classe aquell dia, en un forat o just abans o després;
    primer es cobreix ESO i Batxillerat. El programa diu on en falten.
+   Matèries a certes hores: per a cada matèria es desmarquen les hores (i els dies) en què no es pot fer.
    A «Hores per grup» es tria, per a cada grup, a partir de quina hora i fins a quina fa classe, i si comença
    cada dia a la primera (per defecte, només a ESO i Batxillerat).
 

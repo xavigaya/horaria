@@ -168,6 +168,7 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/regles': lambda: genera.desa_regles(db, x),
             '/api/guardies': lambda: sense_grup.desa_guardies(db, x),
             '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
+            '/api/materia-hores': lambda: genera.desa_vetades(db, x),
         }
         if ruta in feina:
             copies.fes(cami, 'canviar')

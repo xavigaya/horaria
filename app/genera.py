@@ -51,6 +51,31 @@ def desa_regles(db, x):
             db.execute('insert or replace into regla values(?,?)', (clau, int(valor) if valor else None))
 
 
+def vetades(db):
+    """Per a cada matèria amb hores limitades, {(dia, número de franja)} on no es pot fer."""
+    classes = {f['num'] for f in carrega.franges(db) if f['tipus'] == 'classe'}
+    hores = {}
+    for materia, dia, franja in db.execute('select materia, dia, franja from materia_vetada'):
+        if franja in classes:  # una franja esborrada ja no compta
+            hores.setdefault(materia, set()).add((dia, franja))
+    return hores
+
+
+def desa_vetades(db, x):
+    """Substitueix les hores on una matèria no es pot fer. `vetades` és una llista de [dia, franja]."""
+    materia = str(x.get('materia') or '')
+    if not db.execute('select 1 from materies where codi=?', (materia,)).fetchone():
+        raise Error(f'No existeix la matèria «{materia}».')
+    classes = {f['num'] for f in carrega.franges(db) if f['tipus'] == 'classe'}
+    noves = x.get('vetades')
+    if not isinstance(noves, list) or not all(
+            isinstance(h, list) and len(h) == 2 and h[0] in range(len(DIES)) and h[1] in classes for h in noves):
+        raise Error('Aquestes hores no són vàlides.')
+    with db:
+        db.execute('delete from materia_vetada where materia=?', (materia,))
+        db.executemany('insert into materia_vetada values(?,?,?)', [(materia, dia, franja) for dia, franja in noves])
+
+
 # --- Què s'ha de col·locar -------------------------------------------------------------------
 
 def _durades(a):
@@ -151,8 +176,10 @@ def problema(db, *blocs):
         [franges[i] for i in classes], g['torn'], g['desde'], g['fins'])] for codi, g in grups.items()}
     activitats = _activitats(files, {codi: g['bloc'] for codi, g in grups.items()})
 
+    limitades = vetades(db)
+    fora = {}  # activitat → hores on no es pot fer, per les matèries que porta
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
-    for _, durada, hi_son in activitats:
+    for ident, (_, durada, hi_son) in enumerate(activitats, 1):
         for tipus, codis in (('El grup', {a['grup'] for a in hi_son}),
                              ('El docent', {p for a in hi_son for p in carrega._separa(a['profs'])}),
                              ('L\'aula', {a['aula'] for a in hi_son if a['aula']})):
@@ -163,6 +190,15 @@ def problema(db, *blocs):
             if not any(all(i + k in lliures for k in range(durada)) for i in lliures):
                 raise Error(f'El grup {a["grup"]} no té {durada} hores seguides, sense esbarjo, '
                             f'per a la matèria {a["materia"]}.')
+        vet = {(dia, index[franja]) for a in hi_son for dia, franja in limitades.get(a['materia'], ())}
+        if vet:
+            comunes = set.intersection(*(set(hores_grup[a['grup']]) for a in hi_son))
+            if not any(all(i + k in comunes and (dia, i + k) not in vet for k in range(durada))
+                       for dia in range(len(DIES)) for i in comunes):
+                materies = ' i '.join(sorted({a['materia'] for a in hi_son}))
+                raise Error(f'La matèria {materies} no té cap hora possible: revisa «Matèries a certes hores» '
+                            'i les hores del grup.')
+            fora[str(ident)] = sorted([dia, i] for dia, i in vet)
     for (tipus, codi), hores in sorted(ocupades.items()):
         caben = carrega.DIES * len(hores_grup[codi] if tipus == 'El grup' else classes)
         if hores > caben:
@@ -181,6 +217,8 @@ def problema(db, *blocs):
                 for x, hores in sense_grup.dels_docents(db).items() if x in docents}
     if reunions:
         p['reunions'] = reunions
+    if fora:
+        p['vetades'] = fora
     return p
 
 
@@ -292,6 +330,12 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
             _restriccio(temps, 'ConstraintTeacherNotAvailableTimes', [
                 ('Teacher', noms[recurs]), ('Number_of_Not_Available_Times', len(caselles)),
                 *_hores('Not_Available_Time', caselles)])
+    classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
+    for ident, vet in p.get('vetades', {}).items():
+        bones = [(d, i) for d in range(len(DIES)) for i in classes if [d, i] not in vet]
+        _restriccio(temps, 'ConstraintActivityPreferredTimeSlots', [
+            ('Activity_Id', ident), ('Number_of_Preferred_Time_Slots', len(bones)),
+            *[('Preferred_Time_Slot', [('Preferred_Day', DIES[d]), ('Preferred_Hour', f'H{i}')]) for d, i in bones]])
     minim = regles_prof.get('minim')
     for unitat in sorted({u for u, *_ in activitats}):
         ids = [i for i, a in enumerate(activitats, 1) if a[0] == unitat]
@@ -301,6 +345,9 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         if minim:
             dies = min([dies] + [hores_docent[x] // minim for i in ids for x in activitats[i - 1][2]
                                  if hores_docent.get(x, 0) >= minim])
+        # Passa el mateix si la matèria només es pot fer uns quants dies.
+        vet = p.get('vetades', {}).get(str(ids[0]), [])
+        dies = min(dies, sum(1 for d in range(len(DIES)) if any([d, i] not in vet for i in classes)))
         if 1 < len(ids) <= dies:
             _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
                 ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(ids)),
@@ -369,6 +416,8 @@ def _per_que_no(p, ocupat, sense_forats, segons):
         return 'Si afluixes les regles del professorat, sí que n\'hi ha.'
     if p.get('reunions') and _col_loca({**p, 'reunions': {}}, ocupat, sense_forats, True, segons):
         return 'Si treus o mous les reunions de departament, sí que n\'hi ha.'
+    if p.get('vetades') and _col_loca({**p, 'vetades': {}}, ocupat, sense_forats, True, segons):
+        return 'Si permets més hores a «Matèries a certes hores», sí que n\'hi ha.'
     if sense_forats and _col_loca(p, ocupat, False, False, segons):
         return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
     return 'Revisa les hores del professorat, les aules i les hores de cada grup.'
@@ -449,12 +498,15 @@ def estat(db, bloc):
     if fila:
         generat = {'quan': fila[0], 'sense_forats': bool(fila[1]), 'canviat': empremta != fila[2]}
     mancances = sense_grup.reparteix(db)[1]
+    del_bloc = {c for c, in db.execute('select codi from grups where bloc=?', (bloc,))}
     return {'disponible': bool(troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
             'regles': regles(db),
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},
             'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),
-            'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe']}
+            'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe'],
+            'materies': sorted({a['materia'] for a in carrega.assignacions(db) if a['grup'] in del_bloc}),
+            'vetades': {m: sorted(map(list, hores)) for m, hores in vetades(db).items()}}
 
 
 def _graella_de_guardies(db, bloc):

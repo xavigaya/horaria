@@ -29,6 +29,7 @@ async function llegeixGenera() {
     tria.value = valor ?? '';
   }
   pintaSenseGrup();
+  pintaMateries();
   $('estat-genera').textContent = !disponible
     ? 'No trobo el motor d\'horaris FET en aquest ordinador. S\'ha d\'instal·lar (paquet «fet»).'
     : generat ? `Generat el ${generat.quan}.${generat.canviat ? ' Atenció: les dades han canviat des de llavors.' : ''}`
@@ -97,6 +98,48 @@ function pintaSenseGrup() {
     $('reunions').append(el('p', {className: 'nota', textContent: 'Posa el departament al professorat, al pas «Dades».'}));
   }
 }
+
+// Matèries que només es poden fer a certes hores
+let materiaTriada = '';
+
+function pintaMateries() {
+  const {materies, vetades, franges} = generacio;
+  const limitades = materies.filter(m => vetades[m]).length;
+  $('materies-titol').textContent = `Matèries a certes hores${limitades ? ` (${limitades} amb límits)` : ''}`;
+  materiaTriada = materies.includes(materiaTriada) ? materiaTriada : materies[0] || '';
+  const tria = $('materia-tria');
+  tria.replaceChildren(...materies.map(m => opcio([m, vetades[m] ? `${m} (amb límits)` : m])));
+  tria.value = materiaTriada;
+  tria.hidden = !materies.length;
+  if (!materies.length) {
+    $('materia-graella').replaceChildren(el('tr', {}, el('td', {className: 'nota',
+      textContent: 'Aquest bloc no té cap assignació. Posa-n\'hi al pas «Càrrega».'})));
+    return;
+  }
+  const materia = materiaTriada;
+  const vet = new Set((vetades[materia] || []).map(([dia, franja]) => `${dia}-${franja}`));
+  const caselles = [];  // [casella, dia, franja]
+  const desaHores = () => desa('/api/materia-hores',
+    {materia, vetades: caselles.filter(([c]) => !c.checked).map(([, dia, franja]) => [dia, franja])});
+  const files = franges.map(f => {
+    const seves = DIES_SETMANA.map((nom, dia) => {
+      const casella = el('input', {type: 'checkbox', checked: !vet.has(`${dia}-${f.num}`),
+        ariaLabel: `${nom} ${f.inici}`, onchange: desaHores});
+      caselles.push([casella, dia, f.num]);
+      return casella;
+    });
+    const fila = el('button', {textContent: `${f.inici}–${f.final}`, onclick: () => {
+      const totes = seves.every(c => c.checked);
+      seves.forEach(c => { c.checked = !totes; });
+      desaHores();
+    }});
+    return el('tr', {}, el('th', {}, fila), ...seves.map(c => el('td', {}, c)));
+  });
+  $('materia-graella').replaceChildren(
+    el('tr', {}, el('th', {textContent: 'Hora'}), ...DIES_SETMANA.map(textContent => el('th', {textContent}))), ...files);
+}
+
+$('materia-tria').onchange = () => { materiaTriada = $('materia-tria').value; pintaMateries(); };
 
 async function desa(ruta, valors) {
   try {

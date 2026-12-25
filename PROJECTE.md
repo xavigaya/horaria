@@ -19,7 +19,7 @@ Es fa per parts, i cada part es prova abans de passar a la següent.
 | 5.1 | Generar tots els blocs alhora (o continuar d'un en un) | Programada, pendent de provar |
 | 5.2 | Professorat: màxim d'hores lliures i mínim d'hores el dia que ve | Programada, pendent de provar |
 | 5.3 | Reunions de departament i docents de guàrdia | Programada, pendent de provar |
-| 5.4 | Matèries que només es poden fer a certes hores | Pendent |
+| 5.4 | Matèries que només es poden fer a certes hores | Programada, pendent de provar |
 | 5.5 | Sessions amb l'esbarjo al mig | Pendent |
 | 5.6 | Matèries que només es fan una part del curs | Cal concretar-ho |
 

@@ -23,6 +23,7 @@ TAULES_CARREGA = (
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
     'regla(clau text primary key, valor integer)',  # les regles del centre
     'reunio(departament text primary key, dia integer, franja integer)',  # les de departament
+    'materia_vetada(materia text, dia integer, franja integer)',  # hores on una matèria no es pot fer
 )
 # Columnes afegides després de la primera versió: s'afegeixen als fitxers que ja existien.
 COLUMNES_NOVES = (
