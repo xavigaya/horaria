@@ -63,6 +63,7 @@ el treu). Sota cada títol hi ha el filtre d'aquella columna; «Treu els filtres
 
 Cada llista té el botó «Descarrega l'Excel», amb les files que es veuen a la pantalla i en el mateix ordre.
 «Descarrega-ho tot» posa totes les llistes senceres en un sol Excel, que serveix per crear un altre horari.
+També porta les desiderates i, al full «Regles», les regles, les guàrdies, les reunions i les hores de les matèries.
 Les plantilles porten una fila d'exemple, que no s'importa, i una explicació de cada columna.
 
 ## Còpies de seguretat

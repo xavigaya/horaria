@@ -568,6 +568,25 @@ class ProvesDesiderates(Escola):
             with closing(dades.obre(horaris.cami(carpeta, ident))) as db:
                 self.assertEqual(len(desiderates.totes(db)), quantes)
 
+    def test_la_descarrega_completa_recupera_les_regles(self):
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P1', 'departament': 'Ciències'}, 'edita')
+        genera.desa_regles(self.db, {'forats': '0', 'minim': '2'})
+        sense_grup.desa_guardies(self.db, {'bloc': CICLES, 'docents': '0', 'maxim': '7'})
+        genera.desa_esbarjo(self.db, {'bloc': BLOC, 'travessa': True})
+        sense_grup.desa_reunio(self.db, {'departament': 'Ciències', 'dia': '1', 'franja': '2'})
+        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1], [4, 2]]})
+        desiderates.desa_limit(self.db, {'limit': '2'})
+
+        def regles(db):
+            return (genera.regles(db), sense_grup.maxim(db), desiderates.limit(db),
+                    [(sense_grup.demanades(db, b), genera.travessa_esbarjo(db, b)) for b in (BLOC, CICLES)],
+                    sense_grup.reunions(db), genera.vetades(db))
+
+        with closing(dades.obre(self.cami.parent / 'nou.db')) as nou:
+            exporta.importa_tot(nou, exporta.excel(self.db, 'tot'))
+            self.assertEqual(regles(nou), regles(self.db))
+
     def test_la_descarrega_completa_les_recupera(self):
         desiderates.desa_limit(self.db, {'limit': '6'})
         self.demana('P1', hores=[[d, 1] for d in range(5)] + [[0, 2]], obliga_hores=True)

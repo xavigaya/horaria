@@ -4,15 +4,24 @@ import re
 import openpyxl
 from openpyxl.styles import Alignment
 
-from . import carrega, dades, desiderates, genera, importa
+from . import carrega, dades, desiderates, genera, importa, sense_grup
 from .dades import CAMPS, Error
 
 # Clau de cada llista → nom del full.
 FULLS = {
     'professorat': 'Professorat', 'grups': 'Grups', 'materies': 'Matèries', 'aules': 'Aules',
     'assignacions': 'Assignacions', 'hores-grups': 'Hores per grup', 'hores-docents': 'Hores per docent',
-    'franges': 'Franges', 'blocs': 'Blocs', 'desiderates': 'Desiderates',
+    'franges': 'Franges', 'blocs': 'Blocs', 'desiderates': 'Desiderates', 'regles': 'Regles',
 }
+# El nom de cada regla al full «Regles».
+FORATS = 'Hores lliures entre classes d\'un docent, màxim per setmana'
+MINIM = 'Hores de classe d\'un docent el dia que en té, mínim'
+GUARDIES = 'Docents de guàrdia a cada hora'
+MAXIM = 'Guàrdies d\'un docent a la setmana, màxim'
+ESBARJO = 'Sessions llargues amb l\'esbarjo al mig'
+LIMIT = 'Hores lliures que pot demanar cada docent, màxim'
+REUNIO = 'Reunió de departament'
+VETADA = 'Hora en què una matèria no es pot fer'
 NOMS_TORN = {'mati': 'Matí', 'tarda': 'Tarda', 'tot': 'Tot el dia'}
 
 
@@ -49,7 +58,57 @@ def _taules(db):
         [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
     taules['blocs'] = (['Bloc'], [[b] for b in llistes['blocs']])
     taules['desiderates'] = (list(desiderates.TITOLS), desiderates.files(db))
+    taules['regles'] = (['Regla', 'Bloc', 'Matèria o departament', 'Dia', 'Inici', 'Valor'], _regles(db))
     return taules
+
+
+def _regles(db):
+    """Les regles del centre, les reunions i les hores vetades a les matèries, una per fila."""
+    generals = genera.regles(db)
+    blocs = dades.blocs(db)
+    inicis = {f['num']: f['inici'] for f in carrega.franges(db)}
+    materies = {c for c, in db.execute('select codi from materies')}
+    departaments = sense_grup.departaments(db)
+    files = [[FORATS, '', '', '', '', generals['forats']],
+             [MINIM, '', '', '', '', generals['minim']],
+             [MAXIM, '', '', '', '', sense_grup.maxim(db)],
+             [LIMIT, '', '', '', '', desiderates.limit(db)]]
+    files += [[GUARDIES, b, '', '', '', sense_grup.demanades(db, b)] for b in blocs]
+    files += [[ESBARJO, b, '', '', '', 'Sí' if genera.travessa_esbarjo(db, b) else 'No'] for b in blocs]
+    files += [[REUNIO, '', r['departament'], genera.DIES[r['dia']], inicis[r['franja']], '']
+              for r in sense_grup.reunions(db) if r['departament'] in departaments]
+    files += [[VETADA, '', materia, genera.DIES[dia], inicis[franja], '']
+              for materia, hores in sorted(genera.vetades(db).items()) if materia in materies
+              for dia, franja in sorted(hores)]
+    return files
+
+
+def _restaura_regles(db, files):
+    num_de = {f['inici']: f['num'] for f in carrega.franges(db)}
+
+    def quan(f):
+        if f['Dia'] not in genera.DIES or f['Inici'] not in num_de:
+            raise Error(f'Full «Regles»: «{f["Dia"]} {f["Inici"]}» no és cap hora de la setmana.')
+        return genera.DIES.index(f['Dia']), num_de[f['Inici']]
+
+    valors = {f['Regla']: f['Valor'] for f in files}  # les que en tenen un de sol
+    genera.desa_regles(db, {'forats': valors.get(FORATS, ''), 'minim': valors.get(MINIM, '')})
+    if LIMIT in valors:
+        desiderates.desa_limit(db, {'limit': valors[LIMIT]})
+    vetades = {}
+    for f in files:
+        if f['Regla'] == GUARDIES:
+            sense_grup.desa_guardies(db, {'bloc': f['Bloc'], 'docents': f['Valor'], 'maxim': valors.get(MAXIM, '')})
+        elif f['Regla'] == ESBARJO:
+            genera.desa_esbarjo(db, {'bloc': f['Bloc'], 'travessa': f['Valor'] == 'Sí'})
+        elif f['Regla'] == REUNIO:
+            dia, franja = quan(f)
+            sense_grup.desa_reunio(db, {'departament': f['Matèria o departament'], 'dia': str(dia),
+                                        'franja': str(franja)})
+        elif f['Regla'] == VETADA:
+            vetades.setdefault(f['Matèria o departament'], []).append(list(quan(f)))
+    for materia, hores in vetades.items():
+        genera.desa_vetades(db, {'materia': materia, 'vetades': hores})
 
 
 def _tria(db, llista, taula, claus):
@@ -152,3 +211,5 @@ def importa_tot(db, contingut):
         carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})
     if FULLS['desiderates'] in fulls:
         desiderates.restaura(db, fulls[FULLS['desiderates']])
+    if FULLS['regles'] in fulls:
+        _restaura_regles(db, files('regles'))
