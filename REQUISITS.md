@@ -28,7 +28,9 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
 - Als Cicles Formatius, les sessions llargues poden tenir l'esbarjo al mig; a ESO i Batxillerat, no.
 - Guàrdies: mínim 4 docents a cada hora a ESO i Batxillerat; a Cicles Formatius, 2 o 3 (recomanable).
 - Aplicació local (Python i navegador). Les dades no surten de l'ordinador.
-- Del professorat només es desa el codi i el departament: ni noms ni DNI.
+- Del professorat es desa el codi, el nom i el departament; mai el DNI. El nom surt al costat del codi.
+- En importar professorat, si el codi ja hi és, se n'actualitzen el nom i el departament.
+- Els noms són dades personals: també són a les còpies de seguretat i als Excel que es descarreguen.
 - Al formulari no es demanaran mai els motius de la desiderata.
 
 ## Interfície

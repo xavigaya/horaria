@@ -52,18 +52,28 @@ class ProvesDades(Base):
 
 
 class ProvesImportacio(Base):
-    def test_del_professorat_nomes_es_desa_codi_i_departament(self):
+    def test_del_professorat_es_desa_el_nom_pero_no_el_dni(self):
         r = importa.importa(self.db, 'professorat', excel(
             ('DNI', 'Nom i cognoms', 'Codi Prof', 'Departament'),
             ('00000000X', 'Persona Inventada', 'P001', 'Mates'),
             ('11111111H', 'Sense Codi', None, 'Mates'),
         ))
         self.assertEqual(r, {'nova': 1, 'actualitzada': 0, 'saltada': 1})
-        self.assertEqual(dades.tot(self.db)['professorat'], [{'codi': 'P001', 'departament': 'Mates'}])
+        self.assertEqual(dades.tot(self.db)['professorat'],
+                         [{'codi': 'P001', 'nom': 'Persona Inventada', 'departament': 'Mates'}])
         self.db.close()
-        contingut = self.cami.read_bytes()
-        self.assertNotIn(b'00000000X', contingut)
-        self.assertNotIn(b'Inventada', contingut)
+        self.assertNotIn(b'00000000X', self.cami.read_bytes())
+
+    def test_importar_actualitza_el_professorat_que_ja_hi_es(self):
+        importa.importa(self.db, 'professorat', excel(('Codi', 'Departament'), ('P001', 'Mates'), ('P002', 'Música')))
+        # El nom pot venir repartit en columnes; un camp buit no esborra el que ja hi havia.
+        r = importa.importa(self.db, 'professorat', excel(
+            ('Codi', 'Nom', 'Primer cognom', 'Segon cognom', 'Departament'),
+            ('P001', 'Anna', 'Exemple', 'Prova', 'Ciències'), ('P002', 'Biel', 'Mostra', '', '')))
+        self.assertEqual(r, {'nova': 0, 'actualitzada': 2, 'saltada': 0})
+        self.assertEqual(dades.tot(self.db)['professorat'], [
+            {'codi': 'P001', 'nom': 'Anna Exemple Prova', 'departament': 'Ciències'},
+            {'codi': 'P002', 'nom': 'Biel Mostra', 'departament': 'Música'}])
         self.db = dades.obre(self.cami)
 
     def test_llistat_html_va_al_bloc_triat(self):

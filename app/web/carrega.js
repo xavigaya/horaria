@@ -50,6 +50,13 @@ const opcionsAula = buit => [['', buit], ...dades.aules.map(a => [a.codi, [a.cod
 
 const nomMateria = codi => dades.materies.find(m => m.codi === codi)?.nom || '';
 
+// El codi d'un docent amb el nom al costat, si el té.
+function qui(codi) {
+  const nom = dades.professorat.find(p => p.codi === codi)?.nom;
+  return nom ? `${codi} (${nom})` : codi;
+}
+const quins = profs => (profs ? profs.split(', ').map(qui).join(', ') : '');
+
 // Cada taula: columnes, files (amb el text per cercar) i botons de cada fila.
 function taulaFeina() {
   const boto = (textContent, onclick, classe = '') =>
@@ -61,9 +68,9 @@ function taulaFeina() {
         const materia = [a.materia, nomMateria(a.materia)].filter(Boolean).join(' · ');
         return {
           clau: a.id,
-          cerca: [a.grup, materia, a.profs, a.alhora, a.aula].join(' '),
+          cerca: [a.grup, materia, quins(a.profs), a.alhora, a.aula].join(' '),
           caselles: [a.grup, materia,
-            a.profs || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
+            quins(a.profs) || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
             a.hores, a.repartiment, a.alhora, a.aula],
           botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a), 'vermell')],
         };
@@ -87,11 +94,11 @@ function taulaFeina() {
   }
   if (pestanyaFeina === 'docents') {
     return {
-      columnes: ['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'],
+      columnes: ['Docent', 'Nom', 'Departament', 'Assignades', 'Previstes', 'Estat'],
       files: feina.quadre.docents.map(d => ({
         clau: d.codi,
-        cerca: `${d.codi} ${d.departament || ''}`,
-        caselles: [d.codi, d.departament || '', d.assignades, d.previstes, estat(d.assignades, d.previstes)],
+        cerca: `${d.codi} ${d.nom} ${d.departament || ''}`,
+        caselles: [d.codi, d.nom, d.departament || '', d.assignades, d.previstes, estat(d.assignades, d.previstes)],
         botons: [boto('Edita', () => editaDocent(d))],
       })),
       buit: 'Encara no hi ha professorat. Afegeix-lo al pas «Dades».',
@@ -147,7 +154,7 @@ function formulariAssignacio(titol, a = {}) {
   const bloc = $('bloc').value;
   // Primer les matèries del bloc triat, que són les més probables.
   const materies = [...dades.materies].sort((x, y) => (y.bloc === bloc) - (x.bloc === bloc));
-  const docents = dades.professorat.map(p => [p.codi, p.departament || '']);
+  const docents = dades.professorat.map(p => [p.codi, [p.nom, p.departament].filter(Boolean).join(' · ')]);
   const [docent = '', ...altres] = (a.profs || '').split(', ');
   const etiquetes = [...new Set(feina.assignacions.map(x => x.alhora).filter(Boolean))];
   dialeg({
@@ -157,7 +164,7 @@ function formulariAssignacio(titol, a = {}) {
       {nom: 'materia', etiqueta: 'Matèria', valor: a.materia, ajuda: 'Escriu el codi o el nom i tria.',
         suggeriments: materies.map(m => [m.codi, m.nom || ''])},
       {nom: 'docent', etiqueta: 'Docent', valor: docent, suggeriments: docents,
-        ajuda: 'Deixa-ho buit si encara no se sap.'},
+        ajuda: 'Escriu el codi o el nom i tria. Buit si encara no se sap.'},
       {nom: 'codocents', etiqueta: 'Codocents (opcional)', valor: altres.join(', '),
         ajuda: 'Si n\'hi ha més d\'un, separa\'ls amb comes.'},
       {nom: 'hores', etiqueta: 'Hores setmanals', valor: a.hores},
@@ -179,7 +186,7 @@ const editaAssignacio = a => formulariAssignacio('Edita l\'assignació', a);
 function esborraAssignacio(a) {
   dialeg({
     titol: 'Esborrar l\'assignació?',
-    text: `${a.materia} amb el grup ${a.grup} (${a.profs || 'sense assignar'}).`,
+    text: `${a.materia} amb el grup ${a.grup} (${quins(a.profs) || 'sense assignar'}).`,
     boto: 'Esborra',
     perill: true,
     fes: () => canviaFeina('/api/carrega/esborra', {id: a.id}, 'S\'ha esborrat l\'assignació.'),
@@ -210,7 +217,7 @@ function editaGrup(g) {
 
 function editaDocent(d) {
   dialeg({
-    titol: `Docent «${d.codi}»`,
+    titol: `Docent ${qui(d.codi)}`,
     camps: [{nom: 'hores', etiqueta: 'Hores lectives previstes', valor: d.previstes,
       ajuda: 'Jornada completa: 18. Dos terços: 12. Mitja: 9. Resta-hi les reduccions.'}],
     fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'docent', codi: d.codi}, 'S\'ha desat.'),

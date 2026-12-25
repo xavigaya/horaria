@@ -280,9 +280,9 @@ def quadre(db):
     totes = assignacions(db)
     classes = [f for f in franges(db) if f['tipus'] == 'classe']
     previstes = dict(db.execute('select codi, hores from prof_hores'))
-    docents = [{'codi': codi, 'departament': departament, 'previstes': previstes.get(codi, HORES_DOCENT),
+    docents = [{'codi': codi, 'nom': nom, 'departament': departament, 'previstes': previstes.get(codi, HORES_DOCENT),
                 'assignades': _suma([a for a in totes if codi in _separa(a['profs'])])}
-               for codi, departament in db.execute('select codi, departament from professorat order by codi')]
+               for codi, nom, departament in db.execute('select codi, nom, departament from professorat order by codi')]
 
     config = {f[0]: f[1:] for f in db.execute(
         'select codi, hores, torn, aula, desde, fins, a_primera from grup_config')}

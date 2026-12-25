@@ -20,7 +20,8 @@ COLUMNES_CODI = {
 # Fila d'exemple i explicació de cada columna de les plantilles.
 EXEMPLE = 'Exemple:'
 AJUDES = {
-    'professorat': {'codi': ('P001', 'El codi del docent. Sense nom ni DNI.'),
+    'professorat': {'codi': ('P001', 'El codi del docent. Si ja hi és, se n\'actualitzen el nom i el departament.'),
+                    'nom': ('Maria Puig Soler', 'Nom i cognoms del docent. Sense DNI.'),
                     'departament': ('Matemàtiques', 'El departament. Es pot deixar buit.')},
     'grups': {'codi': ('1ESOA', 'El codi del grup.'), 'nom': ('1r d\'ESO A', 'El nom del grup.'),
               'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
@@ -96,6 +97,15 @@ def llegeix(contingut):
     raise Error('El fitxer ha de ser un Excel .xlsx o un llistat d\'iEduca. Si és un .xls antic, desa\'l com a .xlsx.')
 
 
+def _columnes_nom_docent(capcalera):
+    """Les columnes que formen el nom d'un docent: una de sola, o «Nom» i les dels cognoms."""
+    for titol in ('nom i cognoms', 'cognoms i nom', 'nom complet', 'professor', 'docent'):
+        if titol in capcalera:
+            return [capcalera.index(titol)]
+    return ([capcalera.index('nom')] if 'nom' in capcalera else []) + [
+        i for i, titol in enumerate(capcalera) if 'cognom' in titol]
+
+
 def importa(db, taula, contingut, bloc=''):
     """Afegeix o actualitza les files del fitxer. No esborra mai res."""
     return importa_files(db, taula, llegeix(contingut), bloc)
@@ -110,21 +120,28 @@ def importa_files(db, taula, files, bloc=''):
     else:
         raise Error(f'No trobo la columna del codi. S\'ha de dir «{COLUMNES_CODI[taula][-1].capitalize()}».')
 
-    # Només es llegeixen els camps que desem: la resta (DNI, noms del professorat…) es descarta aquí.
+    # Només es llegeixen els camps que desem: la resta (DNI…) es descarta aquí.
     posicions = {'codi': capcalera.index(columna_codi)}
     for camp in CAMPS[taula][1:]:
+        if taula == 'professorat' and camp == 'nom':
+            continue
         for i, titol in enumerate(capcalera):
             if titol == camp or (camp == 'nom' and titol.startswith('nom')):
                 posicions[camp] = i
                 break
+    nom_docent = _columnes_nom_docent(capcalera) if taula == 'professorat' else []
 
     resultat = {'nova': 0, 'actualitzada': 0, 'saltada': 0}
     with db:  # o s'importa tot, o no es canvia res
         for fila in files[inici + 1:]:
             valors = {c: _cella(fila[i]) if i < len(fila) else '' for c, i in posicions.items()}
+            if nom_docent:
+                valors['nom'] = ' '.join(filter(None, (_cella(fila[i]) for i in nom_docent if i < len(fila))))
             if not valors['codi']:
                 resultat['saltada'] += any(_cella(x) for x in fila)
                 continue
+            valors['codi'] = next((c for c, in db.execute(f'select codi from {taula}')
+                                   if c.casefold() == valors['codi'].casefold()), valors['codi'])
             existeix = db.execute(f'select 1 from {taula} where codi=?', (valors['codi'],)).fetchone()
             if taula in AMB_BLOC:
                 if valors.get('bloc'):

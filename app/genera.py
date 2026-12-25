@@ -157,7 +157,21 @@ def _comprova_alhora(activitats):
     return sorted(avisos)
 
 
-def _comprova_primera_hora(activitats, primera, hores_grup):
+def noms_docents(db):
+    """{codi: nom} del professorat que en té."""
+    return {codi: nom for codi, nom in db.execute('select codi, nom from professorat') if nom}
+
+
+def _qui(codi, noms):
+    return f'{codi} ({noms[codi]})' if codi in noms else codi
+
+
+def noms_de(codis, noms):
+    """Els noms d'una llista de codis com «P001, P002»."""
+    return ', '.join(noms[c] for c in codis.split(', ') if c in noms)
+
+
+def _comprova_primera_hora(activitats, primera, hores_grup, noms):
     """Atura de seguida un cas impossible que el FET buscaria en va durant minuts.
 
     Si totes les classes d'uns grups que comencen cada dia a primera hora són d'un mateix docent (o a una mateixa
@@ -179,7 +193,8 @@ def _comprova_primera_hora(activitats, primera, hores_grup):
         total = sum(grups.values())
         if total > carrega.DIES:
             unic = 'l\'únic' if tipus == 'El docent' else 'l\'única'
-            raise Error(f'{tipus} {codi} és {unic} de {", ".join(sorted(grups))}, que han de començar cada dia a '
+            quin = _qui(codi, noms) if tipus == 'El docent' else codi
+            raise Error(f'{tipus} {quin} és {unic} de {", ".join(sorted(grups))}, que han de començar cada dia a '
                         f'primera hora: serien {total} primeres hores i la setmana només té {carrega.DIES} dies. '
                         'Posa «Comença cada dia a la primera hora: No» a algun d\'aquests grups '
                         '(a «Càrrega», «Hores per grup»).')
@@ -232,11 +247,12 @@ def problema(db, *blocs):
     for (tipus, codi), hores in sorted(ocupades.items()):
         caben = carrega.DIES * len(hores_grup[codi] if tipus == 'El grup' else classes)
         if hores > caben:
-            raise Error(f'{tipus} {codi} necessita {hores} hores i només n\'hi caben {caben}.')
+            quin = _qui(codi, noms_docents(db)) if tipus == 'El docent' else codi
+            raise Error(f'{tipus} {quin} necessita {hores} hores i només n\'hi caben {caben}.')
 
     avisos = _comprova_alhora(activitats)
     primera = sorted(codi for codi, g in grups.items() if g['primera'])
-    _comprova_primera_hora(activitats, primera, hores_grup)
+    _comprova_primera_hora(activitats, primera, hores_grup, noms_docents(db))
     p = {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
          'primera': primera}
     r = {clau: valor for clau, valor in regles(db).items() if valor is not None}
@@ -555,6 +571,7 @@ def estat(db, bloc):
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},
             'departaments': sense_grup.departaments(db), 'reunions': sense_grup.reunions(db),
             'franges': [f for f in carrega.franges(db) if f['tipus'] == 'classe'],
+            'noms': noms_docents(db),
             'materies': sorted({a['materia'] for a in carrega.assignacions(db) if a['grup'] in del_bloc}),
             'vetades': {m: sorted(map(list, hores)) for m, hores in vetades(db).items()}}
 
@@ -562,13 +579,14 @@ def estat(db, bloc):
 def _graella_de_guardies(db, bloc):
     """Qui fa guàrdia al bloc a cada hora, i quants en falten."""
     guardies, mancances = sense_grup.reparteix(db)
+    noms = noms_docents(db)
 
     def casella(franja, dia):
         docents = [p for b, d, f, p in guardies if (b, d, f) == (bloc, dia, franja)]
         falten = mancances.get((bloc, dia, franja), 0)
         if not docents and not falten:
             return []
-        return [[', '.join(docents) or 'Ningú', f'En falten {falten}' if falten else '']]
+        return [[', '.join(_qui(p, noms) for p in docents) or 'Ningú', f'En falten {falten}' if falten else '']]
 
     return {'files': [{'franja': f, 'caselles': [casella(f['num'], d) for d in range(len(DIES))]}
                       for f in carrega.franges(db)]}
@@ -591,8 +609,11 @@ def graella(db, bloc, vista, codi):
             clau = (s['materia'], s['profs'], s['aula'])
             triades.setdefault((s['franja'], s['dia']), {}).setdefault(clau, set()).add(s['grup'])
 
+    noms = noms_docents(db)
+
     def linies(clau, grups):
         materia, profs, aula = clau
+        profs = ', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
         que = f'{", ".join(sorted(grups))} · {materia}'
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ' · '.join(x for x in segona if x)]
@@ -624,6 +645,7 @@ def llista_de_sessions(db):
                                ', '.join(docents)))
     sessions = sorted((s for s in totes if s['franja'] in franges),
                       key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup']))
-    return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula'],
+    noms = noms_docents(db)
+    return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula', 'Nom del professorat'],
             [[s['bloc'], DIES[s['dia']], franges[s['franja']][1]['inici'], franges[s['franja']][1]['final'],
-              s['grup'], s['materia'], s['profs'], s['aula']] for s in sessions])
+              s['grup'], s['materia'], s['profs'], s['aula'], noms_de(s['profs'], noms)] for s in sessions])

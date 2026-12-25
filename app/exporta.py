@@ -31,16 +31,19 @@ def _taules(db):
     llistes, feina = dades.tot(db), carrega.tot(db)
     taules = {t: ([c.capitalize() for c in camps], [[f[c] or '' for c in camps] for f in llistes[t]])
               for t, camps in CAMPS.items()}
-    taules['assignacions'] = (carrega.TITOLS, [
-        [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula']]
+    noms = genera.noms_docents(db)
+    # La columna dels noms és només per llegir-la: en tornar a importar, manen els codis.
+    taules['assignacions'] = ([*carrega.TITOLS, 'Nom del professorat'], [
+        [a['grup'], a['materia'], a['profs'], a['hores'], a['repartiment'], a['alhora'], a['aula'],
+         genera.noms_de(a['profs'], noms)]
         for a in feina['assignacions']])
     taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
         [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], f'{g["inici"]}–{g["final"]}',
          'Sí' if g['primera'] else 'No', g['aula'], g['assignades'], g['previstes'],
          g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles'])]
         for g in feina['quadre']['grups']])
-    taules['hores-docents'] = (['Docent', 'Departament', 'Assignades', 'Previstes', 'Estat'], [
-        [d['codi'], d['departament'] or '', d['assignades'], d['previstes'], _estat(d['assignades'], d['previstes'])]
+    taules['hores-docents'] = (['Docent', 'Nom', 'Departament', 'Assignades', 'Previstes', 'Estat'], [
+        [d['codi'], d['nom'], d['departament'] or '', d['assignades'], d['previstes'], _estat(d['assignades'], d['previstes'])]
         for d in feina['quadre']['docents']])
     taules['franges'] = (['Número', 'Inici', 'Final', 'Tipus'], [
         [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
@@ -86,8 +89,10 @@ def horari(db, bloc, vista, codi=''):
         raise Error('Encara no hi ha cap horari generat d\'aquest bloc.')
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
+    noms = genera.noms_docents(db) if vista == 'docent' else {}
     for un in triats:
-        full = llibre.create_sheet(re.sub(r'[\\/*?:\[\]]', '-', un)[:31])
+        titol = f'{un} {noms[un]}' if un in noms else un
+        full = llibre.create_sheet(re.sub(r'[\\/*?:\[\]]', '-', titol)[:31])
         files = []
         for f in genera.graella(db, bloc, vista, un)['files']:
             franja = f['franja']

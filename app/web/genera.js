@@ -48,7 +48,8 @@ async function pintaGraella() {
 
   const codis = generacio.codis[vistaHorari];
   const triat = codis.includes($('codi-horari').value) ? $('codi-horari').value : codis[0] || '';
-  $('codi-horari').replaceChildren(...codis.map(c => opcio([c, c])));
+  const nom = c => (vistaHorari === 'docent' && generacio.noms[c] ? `${c} (${generacio.noms[c]})` : c);
+  $('codi-horari').replaceChildren(...codis.map(c => opcio([c, nom(c)])));
   $('codi-horari').value = triat;
   $('baixa-graella').disabled = $('baixa-graelles').disabled = !triat;
   // De guàrdies només n'hi ha una graella: no cal triar res.

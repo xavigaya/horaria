@@ -5,7 +5,7 @@ BLOC_INICIAL = 'ESO i Batxillerat'
 
 # Els camps de cada llista. El primer és sempre el codi, que no es pot repetir.
 CAMPS = {
-    'professorat': ('codi', 'departament'),
+    'professorat': ('codi', 'nom', 'departament'),
     'grups': ('codi', 'nom', 'bloc'),
     'materies': ('codi', 'nom', 'departament', 'bloc'),
     'aules': ('codi', 'nom'),
@@ -30,6 +30,7 @@ COLUMNES_NOVES = (
     ('carrega', 'aula', "text not null default ''"), ('grup_config', 'aula', "text not null default ''"),
     # Les hores de cada grup: franja on pot començar i acabar, i si comença cada dia a la primera.
     ('grup_config', 'desde', 'integer'), ('grup_config', 'fins', 'integer'), ('grup_config', 'a_primera', 'integer'),
+    ('professorat', 'nom', "text not null default ''"),
 )
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.

@@ -1,7 +1,7 @@
 // La pantalla. Els textos s'escriuen sempre amb textContent, mai com a HTML.
 const LLISTES = {
-  professorat: {titol: 'Professorat', nou: 'Afegeix un docent', plural: 'docents', camps: ['codi', 'departament'],
-    explicacio: 'Comú a tots els blocs. Només es desen el codi i el departament.'},
+  professorat: {titol: 'Professorat', nou: 'Afegeix un docent', plural: 'docents', camps: ['codi', 'nom', 'departament'],
+    explicacio: 'Comú a tots els blocs. En importar, qui ja té el mateix codi s\'actualitza.'},
   grups: {titol: 'Grups', nou: 'Afegeix un grup', plural: 'grups', camps: ['codi', 'nom'],
     explicacio: 'Els grups del bloc triat.'},
   materies: {titol: 'Matèries', nou: 'Afegeix una matèria', plural: 'matèries', camps: ['codi', 'nom', 'departament'],

@@ -20,7 +20,8 @@ Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.
 Primer es tria l'**institut i el curs**. Un horari nou pot començar de zero, com a còpia d'un altre (amb la càrrega o sense)
 o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou comença sense cap horari generat.
 
-1. **Dades:** blocs, professorat, grups, matèries i aules.
+1. **Dades:** blocs, professorat, grups, matèries i aules. En importar professorat (codi, nom i departament),
+   qui ja té el mateix codi s'actualitza, i un camp buit no esborra el que hi havia.
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
    L'aula es posa a cada assignació, o a «Hores per grup» com a aula del grup.
