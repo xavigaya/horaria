@@ -827,7 +827,7 @@ def _graella_de_guardies(db, bloc):
         falten = mancances.get((bloc, dia, franja), 0)
         if not docents and not falten:
             return []
-        return [[', '.join(_qui(p, noms) for p in docents) or 'Ningú', f'En falten {falten}' if falten else '']]
+        return [['\n'.join(_qui(p, noms) for p in docents) or 'Ningú', f'En falten {falten}' if falten else '']]
 
     return {'files': [{'franja': f, 'caselles': [casella(f['num'], d) for d in range(len(DIES))]}
                       for f in carrega.franges(db)]}
@@ -858,10 +858,10 @@ def graella(db, bloc, vista, codi):
         materia = nom_materia.get(materia, materia)
         if trimestre:
             materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
-        profs = ', '.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''
+        profs = '\n'.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''  # un a sota l'altre
         que = f'{", ".join(sorted(nom_grup.get(g, g) for g in grups))} · {materia}'
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
-        return [primera, ' · '.join(x for x in segona if x)]
+        return [primera, ('\n' if '\n' in profs else ' · ').join(x for x in segona if x)]
 
     altres = {}  # (franja, dia) → guàrdies, reunions i càrrecs del docent
     if vista == 'docent':

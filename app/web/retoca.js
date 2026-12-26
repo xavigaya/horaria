@@ -59,7 +59,7 @@ function casellaRetoc(entrades, dia, franja) {
     const marcada = triada && e.ids.some(i => triada.ids.includes(i));
     const caixa = el(mogui ? 'button' : 'div', {className: `classe${marcada ? ' triada' : ''}${mogui ? '' : ' fixa'}`,
       title: [...marques.map(p => p.text), e.text, e.detall].join('\n')},
-      el('span', {textContent: e.text}), el('small', {textContent: e.detall}));
+      liniaClasse('span', e.text), liniaClasse('small', e.detall));
     if (mogui) {
       caixa.onclick = event => {
         // Amb una classe triada, clicar-ne una altra d'una hora diferent és triar aquella hora.

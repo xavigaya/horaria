@@ -79,7 +79,7 @@ function filesGraella(files) {
     }
     return el('tr', {}, hora, ...caselles.map(casella => el('td', {}, ...casella.map(([que, on]) =>
       el('div', {className: 'classe', title: `${que}\n${on}`},
-        el('span', {textContent: que}), el('small', {textContent: on}))))));
+        liniaClasse('span', que), liniaClasse('small', on))))));
   });
 }
 
@@ -106,6 +106,9 @@ window.addEventListener('afterprint', () => $('impressio').replaceChildren());
 const imprimeixAmbAvis = codis => imprimeix(codis).catch(error => avisa(error.message, true));
 $('imprimeix-graella').onclick = () => imprimeixAmbAvis([$('codi-horari').value]);
 $('imprimeix-graelles').onclick = () => imprimeixAmbAvis([...$('codi-horari').options].map(o => o.value));
+
+// Una línia d'una classe. Si porta una llista de noms, s'ha de veure sencera, un a sota l'altre.
+const liniaClasse = (nom, text) => el(nom, {textContent: text, className: text.includes('\n') ? 'llista' : ''});
 
 // S'ensenya el matí sencer o la tarda sencera, o el dia sencer si hi ha feina a totes dues bandes.
 // `cal` diu quines hores compten encara que no hi hagi classe.
