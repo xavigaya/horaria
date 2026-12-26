@@ -256,7 +256,8 @@ async function generaHorari(tots) {
   await llegeixGenera().catch(error => avisa(error.message, true));
   $('error-genera').textContent = problema;
   // Si el motiu ja sortia com a avís, ara només es deixa com a error.
-  for (const avis of [...$('avisos-genera').children]) if (avis.textContent === problema) avis.remove();
+  const linies = problema.split('\n');
+  for (const avis of [...$('avisos-genera').children]) if (linies.includes(avis.textContent)) avis.remove();
 }
 // Tornar a generar esborra els retocs fets a mà: abans es demana.
 function demanaGenerar(tots) {

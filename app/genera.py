@@ -206,6 +206,56 @@ def _comprova_primera_hora(activitats, primera, hores_grup, noms, nom_grup):
                         '(a «Càrrega», «Hores per grup»).')
 
 
+def aules_plenes(db, p, ocupat):
+    """Les aules amb més hores de classe que hores on es poden fer, segons les hores dels grups que hi van.
+
+    Es mira per trossos del dia: les classes que només poden anar dins d'un tros (per exemple el matí) han de
+    cabre en les hores d'aquell tros. Retorna, per a cada aula plena, (què s'ensenya, explicació per al registre).
+    """
+    de_l_aula = {}  # aula → [(hores on es pot fer, durada, files que hi van)]
+    for _, durada, hi_son in p['activitats']:
+        poden = frozenset.intersection(*(frozenset(p['hores_grup'][a['grup']]) for a in hi_son))
+        for aula in {a['aula'] for a in hi_son if a['aula']}:
+            de_l_aula.setdefault(aula, []).append((poden, durada, [a for a in hi_son if a['aula'] == aula]))
+    nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
+    plenes = []
+    for aula, llista in sorted(de_l_aula.items()):
+        trossos = {poden for poden, _, _ in llista}
+        pitjor = None  # (hores que sobren, -mida, tros, hi caben, ocupades per altres blocs, classes)
+        for tros in trossos | {a | b for a in trossos for b in trossos}:
+            dins = [(durada, files) for poden, durada, files in llista if poden <= tros]
+            fora = sum(1 for _, i in ocupat.get(('A', aula), ()) if i in tros)
+            caben = carrega.DIES * len(tros) - fora
+            sobren = sum(durada for durada, _ in dins) - caben
+            if sobren > 0 and (not pitjor or (sobren, -len(tros)) > pitjor[:2]):
+                pitjor = (sobren, -len(tros), tros, caben, fora, dins)
+        if not pitjor:
+            continue
+        sobren, _, tros, caben, fora, dins = pitjor
+        cal = caben + sobren
+        tarda = {p['franges'][i]['inici'] >= carrega.INICI_TARDA for i in tros}
+        quan = ('a la tarda' if tarda == {True} else 'al matí' if tarda == {False}
+                else 'a les hores dels seus grups')
+        curt = (f'L\'aula {aula} necessita {cal} hores {quan} i només n\'hi caben {caben}: en sobren {sobren}. '
+                'Passa\'n a una altra aula (a «Càrrega») o canvia el torn d\'algun grup («Hores per grup»).')
+
+        grups = {}  # grup → {matèria: hores}
+        for durada, files in dins:
+            for grup, materia in sorted({(a['grup'], a['materia']) for a in files}):
+                materies = grups.setdefault(nom_grup.get(grup, grup), {})
+                nom = nom_materia.get(materia, materia)
+                materies[nom] = materies.get(nom, 0) + durada
+        linies = [f'Aula {aula}: {cal} h de classe {quan} ({p["franges"][min(tros)]["inici"]}–'
+                  f'{p["franges"][max(tros)]["final"]}), hi caben {caben} h, en sobren {sobren}.']
+        if fora:
+            linies.append(f'Els horaris d\'altres blocs ja hi ocupen {fora} h.')
+        for grup, materies in sorted(grups.items()):
+            linies.append(f'· {grup} ({sum(materies.values())} h): '
+                          + '; '.join(f'{m} {h} h' for m, h in sorted(materies.items())))
+        plenes.append((curt, '\n'.join(linies)))
+    return plenes
+
+
 def problema(db, *blocs):
     """Tot el que cal per generar un bloc, o uns quants alhora, comprovat."""
     franges = carrega.franges(db)
@@ -239,9 +289,8 @@ def problema(db, *blocs):
     travessen = []  # sessions de més d'una hora que poden tenir l'esbarjo al mig
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
     for ident, (_, durada, hi_son) in enumerate(activitats, 1):
-        for tipus, codis in (('El grup', {a['grup'] for a in hi_son}),
-                             ('El docent', {p for a in hi_son for p in carrega._separa(a['profs'])}),
-                             ('L\'aula', {a['aula'] for a in hi_son if a['aula']})):
+        for tipus, codis in (('El grup', {a['grup'] for a in hi_son}),  # les aules, a aules_plenes
+                             ('El docent', {p for a in hi_son for p in carrega._separa(a['profs'])})):
             for codi in codis:
                 ocupades[tipus, codi] = ocupades.get((tipus, codi), 0) + durada
         travessa = durada > 1 and travessa_esbarjo(db, grups[hi_son[0]['grup']]['bloc'])
@@ -613,6 +662,9 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
     p = problema(db, *blocs)
     # En generar-ho tot no es conserva res d'abans.
     ocupat = {} if bloc is None else _ocupat_per_altres_blocs(db, blocs, p['franges'])
+    plenes = aules_plenes(db, p, ocupat)
+    if plenes:  # no cal ni provar-ho: el motor hi buscaria en va durant minuts
+        raise Error('\n'.join(curt for curt, _ in plenes), '\n'.join(detall for _, detall in plenes))
     inici = datetime.datetime.now()
     obligatories, preferencies = _desiderates(p)
     p = {**p, 'lliures': obligatories}
@@ -694,7 +746,8 @@ def estat(db, bloc):
     fila = db.execute('select quan, sense_forats, empremta from generat where bloc=?', (bloc,)).fetchone()
     try:
         p = problema(db, bloc)
-        avisos, empremta = p['avisos'], _empremta(p)
+        plenes = aules_plenes(db, p, _ocupat_per_altres_blocs(db, [bloc], p['franges']))
+        avisos, empremta = [curt for curt, _ in plenes] + p['avisos'], _empremta(p)
     except Error as e:
         avisos, empremta = [str(e)], None  # el que ara impediria generar
     generat = None

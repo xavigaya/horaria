@@ -49,6 +49,9 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    Respecta torns, esbarjos, repartiment i files «Alhora», sense xocs, tampoc amb els blocs ja generats.
    Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia).
    «Genera tots els blocs» els calcula junts i substitueix tots els horaris.
+   Si una aula té més classes que hores (per exemple, 35 hores de grups de matí i al matí només n'hi caben 30),
+   ho diu en entrar al pas i no prova de generar. El «Registre» guarda quins grups i matèries hi van, i el temps
+   que ha trigat cada generació, surti bé o no.
    Es pot demanar que els grups no tinguin hores lliures entremig.
    Regles del professorat (per a tots els blocs): màxim d'hores lliures entre classes a la setmana i mínim
    d'hores el dia que té classe. Qui té menys hores que el mínim en total no el compleix, i qui té poques hores

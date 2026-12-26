@@ -55,7 +55,11 @@ FRANGES_INICIALS = (
 
 
 class Error(Exception):
-    """Error que s'ensenya tal qual a la persona."""
+    """Error que s'ensenya tal qual a la persona. El `detall`, si n'hi ha, només va al registre."""
+
+    def __init__(self, missatge, detall=''):
+        super().__init__(missatge)
+        self.detall = detall
 
 
 def obre(cami):

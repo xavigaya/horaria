@@ -157,6 +157,38 @@ class ProvesGenera(Escola):
         with self.assertRaisesRegex(dades.Error, 'alguna reunió'):
             genera.genera(self.db, 'CF U', segons=3)
 
+    def test_avisa_quan_una_aula_no_hi_cap(self):
+        # Dos grups de matí a la mateixa aula: 32 hores i al matí n'hi caben 30, encara que el dia en tingui més.
+        dades.afegeix_bloc(self.db, 'CF U')
+        with self.db:
+            for grup, profs in (('Q1', 'P8'), ('Q2', 'P9')):
+                dades.desa(self.db, 'professorat', {'codi': profs}, 'nova')
+                dades.desa(self.db, 'grups', {'codi': grup, 'bloc': 'CF U'}, 'nova')
+        for grup, profs in (('Q1', 'P8'), ('Q2', 'P9')):
+            carrega.desa(self.db, {'grup': grup, 'materia': 'TAL', 'profs': profs, 'hores': '16', 'aula': 'A3',
+                                   'repartiment': '4+3+3+3+3'})
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': grup, 'torn': 'mati', 'primera': '0'})
+        curt = 'L.aula A3 necessita 32 hores al matí i només n.hi caben 30: en sobren 2'
+        with self.assertRaisesRegex(dades.Error, curt) as error:
+            genera.genera(self.db, 'CF U')
+        self.assertIn('· Q1 (16 h): TAL 16 h', error.exception.detall)
+        self.assertIn('· Q2 (16 h): TAL 16 h', error.exception.detall)
+        self.assertRegex(genera.estat(self.db, 'CF U')['avisos'][0], curt)  # abans de prémer «Genera»
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q2', 'torn': 'tarda', 'primera': '0'})
+        self.assertEqual(genera.estat(self.db, 'CF U')['avisos'], [])
+        genera.genera(self.db, 'CF U', segons=10)
+
+    def test_l_aula_compta_les_hores_que_hi_tenen_els_altres_blocs(self):
+        genera.genera(self.db, BLOC)  # deixa classes a l'aula A1 al matí
+        fora = len({(s['dia'], s['franja']) for s in self.sessions() if s['aula'] == 'A1'})
+        self.assertTrue(fora)
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'CF1', 'torn': 'mati', 'aula': 'A1', 'primera': '0'})
+        carrega.desa(self.db, {'grup': 'CF1', 'materia': 'MAT', 'profs': 'P3', 'hores': '18',
+                               'repartiment': '4+4+4+3+3'})
+        with self.assertRaisesRegex(dades.Error, 'L.aula A1 necessita 30 hores al matí') as error:
+            genera.genera(self.db, CICLES)
+        self.assertIn(f'altres blocs ja hi ocupen {fora} h', error.exception.detall)
+
     def test_materia_que_no_es_pot_fer_a_certes_hores(self):
         genera.genera(self.db, BLOC)
         genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[d, f] for d in range(5) for f in (1, 2)]})

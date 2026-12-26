@@ -5,6 +5,7 @@ Les peticions sobre un horari porten el paràmetre `h`, que diu de quin institut
 import argparse
 import json
 import signal
+import time
 import traceback
 import webbrowser
 from contextlib import closing
@@ -81,7 +82,8 @@ def _detall(camps):
         camps = {'codi': camps.get('codi')}
     parts = []
     for clau, valor in camps.items():
-        if clau in ('h', 'id', 'ids', 'claus') or valor in (None, '', [], {}):
+        # «segons» és el del generador, arrodonit: el temps ja s'apunta a part.
+        if clau in ('h', 'id', 'ids', 'claus', 'segons') or valor in (None, '', [], {}):
             continue
         if isinstance(valor, bool):
             valor = 'sí' if valor else 'no'
@@ -93,6 +95,12 @@ def _detall(camps):
             valor = genera.DIES[int(valor)]
         parts.append(f'{NOMS_DE_CAMP.get(clau, clau)}: {valor}')
     return ', '.join(parts)
+
+
+def _temps(segons):
+    if segons < 60:
+        return f'{segons:.1f} s'.replace('.', ',')
+    return f'{int(segons) // 60} min {int(segons) % 60} s'
 
 
 class Peticio(BaseHTTPRequestHandler):
@@ -141,7 +149,7 @@ class Peticio(BaseHTTPRequestHandler):
         try:
             fes()
         except dades.Error as e:
-            self._error('Error', str(e))
+            self._error('Error', '\n'.join(x for x in (str(e), e.detall) if x))
             self._json({'error': str(e)}, 400)
         except Exception as e:  # el que no s'esperava: queda al registre amb el lloc on ha passat
             traceback.print_exc()
@@ -302,9 +310,14 @@ class Peticio(BaseHTTPRequestHandler):
                 self.nota[1] = fet
             return {}
         if ruta == '/api/genera':
-            copies.fes(cami, 'generar')
-            bloc = None if x.get('tots') else x.get('bloc') or ''
-            return genera.genera(db, bloc, bool(x.get('sense_forats', True)))
+            inici = time.monotonic()
+            try:
+                copies.fes(cami, 'generar')
+                bloc = None if x.get('tots') else x.get('bloc') or ''
+                return genera.genera(db, bloc, bool(x.get('sense_forats', True)))
+            finally:  # tant si surt l'horari com si no
+                if self.nota:
+                    self.nota[1] += f', temps: {_temps(time.monotonic() - inici)}'
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),

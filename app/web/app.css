@@ -203,5 +203,6 @@ dialog:has(.desiderata) { width: 52rem; }
 
 /* Registre */
 #files-registre td:first-child { white-space: nowrap; }
-#files-registre td:nth-child(4) { overflow-wrap: anywhere; }
+#files-registre td:nth-child(4) { overflow-wrap: anywhere; white-space: pre-line; }
+#error-genera { white-space: pre-line; }
 #pendents { margin-top: 1rem; }

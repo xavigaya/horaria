@@ -5,12 +5,13 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import closing
 
 import openpyxl
 
 from test_horaris import AmbHorari
 
-from app import registre, servidor
+from app import carrega, dades, genera, registre, servidor
 
 
 class ProvesRegistre(AmbHorari):
@@ -64,6 +65,28 @@ class ProvesRegistre(AmbHorari):
         accio, detall, _, resultat = self.linies()[0]
         self.assertEqual(resultat, 'Error intern')
         self.assertIn('JSONDecodeError', detall)
+
+    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    def test_de_cada_generacio_hi_queda_el_temps_i_el_motiu_detallat(self):
+        envia = lambda: self.envia('/api/genera', bloc='ESO i Batxillerat', sense_forats=True)
+        envia()
+        accio, detall, _, resultat = self.linies()[0]
+        self.assertEqual((accio, resultat), ('Genera l\'horari', 'Fet'))
+        self.assertRegex(detall, r'temps: \d+,\d s')
+        self.assertNotIn('segons', detall)
+        with closing(dades.obre(self.arrel / 'prova.db')) as db:
+            with db:
+                dades.desa(db, 'grups', {'codi': '1B', 'bloc': 'ESO i Batxillerat'}, 'nova')
+            for grup in ('1A', '1B'):  # 32 hores a la mateixa aula, i al matí n'hi caben 30
+                carrega.desa(db, {'grup': grup, 'materia': 'MAT', 'profs': '', 'hores': '16', 'aula': 'A1'})
+                carrega.desa_previsio(db, {'tipus': 'grup', 'codi': grup, 'torn': 'mati', 'primera': '0'})
+        with self.assertRaises(urllib.error.HTTPError):
+            envia()
+        accio, detall, _, resultat = self.linies()[0]
+        self.assertEqual((accio, resultat), ('Genera l\'horari', 'Error'))
+        self.assertRegex(detall, r'temps: \d+,\d s')
+        self.assertIn('L\'aula A1 necessita', detall)
+        self.assertIn('\nAula A1: ', detall)
 
     def test_en_esborrar_hi_queda_que_era_i_no_un_numero(self):
         self.envia('/api/carrega/esborra', id=1)
