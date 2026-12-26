@@ -237,3 +237,22 @@ dialog:has(.desiderata) { width: 52rem; }
 #files-registre td:first-child { white-space: nowrap; }
 #files-registre td:nth-child(4) { overflow-wrap: anywhere; white-space: pre-line; }
 #error-genera { white-space: pre-line; margin: .35rem 0; }
+
+/* El que s'imprimeix: només els horaris, un per full. A la pantalla no es veu. */
+#impressio { display: none; }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  body { display: block; background: #fff; }
+  body > :not(#impressio) { display: none !important; }
+  #impressio { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #impressio section { break-after: page; }
+  #impressio section:last-child { break-after: auto; }
+  #impressio h2 { margin: 0; font-size: 14pt; }
+  #impressio p { margin: 0 0 2mm; color: var(--suau); font-size: 9pt; }
+  #impressio .graella tr { break-inside: avoid; }
+  #impressio .graella th, #impressio .graella td { border: 1px solid var(--vora); padding: 0 1mm; font-size: 8pt;
+    line-height: 1.2; }
+  #impressio .classe { font-size: 7pt; line-height: 1.15; padding: 0 1mm; border-radius: 1mm; }
+  #impressio .classe + .classe { margin-top: .5mm; }
+  #impressio .classe small { display: inline; margin-left: 1mm; }
+}

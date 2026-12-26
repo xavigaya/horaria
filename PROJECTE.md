@@ -12,8 +12,10 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 5: programada, pendent que la provis.**
 - **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
 - **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
-- **Fase 7: en marxa.** «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa: provats. **«Exporta» a iEduca: programat, pendent que el provis** (classes, guàrdies, reunions i càrrecs en l'Excel d'importació d'iEduca). El calendari no s'ha fet.
-- **Fase 8: compilació i empaquetat.** Crear instal·ladors del sistema d'horaris per a Windows i per a linux, incloent el motor de FET. L'objectiu és que en executar l'instal·lador quedi tot el sistema instal·lat i configurat per crear horaris.
+- **Fase 7: programada.** «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa: provats. **«Exporta» a iEduca** (classes, guàrdies, reunions i càrrecs) i **imprimir o desar en PDF** els horaris: pendents que els provis.
+- **Fase 8: instal·ladors.** Per començar.
+- **Fase 9: idiomes.** Per començar.
+- **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria
 
@@ -65,8 +67,10 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 | 4. Primer horari | Generar un bloc i veure'l per grup, professor i aula | Cap professor, grup ni aula a dos llocs alhora |
 | 5. Regles i diversos blocs | Regles del centre i generació de tots els blocs sense xocs | La direcció revisa un horari sencer |
 | 6. Desiderates | Formulari de Google i importació de les respostes | El programa mostra què s'ha complert i què xoca |
-| 7. Retocs i sortides | Moure classes amb avisos, i exportar a iEduca, Excel i calendari | iEduca accepta un fitxer de prova |
-| 8. Ús real | Instal·lador, guia curta i correccions | Es prepara un horari real del centre |
+| 7. Retocs i sortides | Moure classes amb avisos, exportar a iEduca i Excel, i imprimir o desar en PDF | iEduca accepta un fitxer de prova |
+| 8. Instal·ladors | Instal·ladors per a Windows i Linux, amb el motor FET inclòs, i una guia curta | S'instal·la en un ordinador net i ja es poden crear horaris |
+| 9. Idiomes | El programa es pot configurar en qualsevol idioma que tingui traducció (i18n) | Es canvia d'idioma i tots els textos surten traduïts |
+| Més endavant: calendari | Els horaris en un calendari. Es farà quan tot funcioni i estigui provat | — |
 
 ## Decisions tècniques
 

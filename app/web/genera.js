@@ -54,9 +54,9 @@ async function pintaGraella() {
   const triat = codis.includes($('codi-horari').value) ? $('codi-horari').value : codis[0] || '';
   $('codi-horari').replaceChildren(...parelles.map(opcio));
   $('codi-horari').value = triat;
-  $('baixa-graella').disabled = $('baixa-graelles').disabled = !triat;
+  for (const id of ['baixa-graella', 'baixa-graelles', 'imprimeix-graella', 'imprimeix-graelles']) $(id).disabled = !triat;
   // De guàrdies només n'hi ha una graella: no cal triar res.
-  $('codi-horari').hidden = $('baixa-graelles').hidden = vistaHorari === 'guardia';
+  $('codi-horari').hidden = $('baixa-graelles').hidden = $('imprimeix-graelles').hidden = vistaHorari === 'guardia';
   if (!triat) {
     $('graella').replaceChildren(el('tr', {}, el('td', {colSpan: 6, className: 'buit',
       textContent: {aula: 'Cap classe té aula. Posa-la al pas «Càrrega».',
@@ -66,7 +66,12 @@ async function pintaGraella() {
   const {files} = await demana(adreca('/api/graella', {bloc: $('bloc').value, vista: vistaHorari, codi: triat}));
   // A les guàrdies hi ha llistes de noms que s'han de veure senceres.
   $('graella').closest('table').classList.toggle('retalla', vistaHorari !== 'guardia');
-  $('graella').replaceChildren(...retallaHores(files).map(({franja, caselles}) => {
+  $('graella').replaceChildren(...filesGraella(files));
+}
+
+// Les files d'una graella, sense les hores buides dels extrems.
+function filesGraella(files) {
+  return retallaHores(files).map(({franja, caselles}) => {
     const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
     if (franja.tipus !== 'classe') {
       return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: 'Esbarjo'}));
@@ -74,8 +79,32 @@ async function pintaGraella() {
     return el('tr', {}, hora, ...caselles.map(casella => el('td', {}, ...casella.map(([que, on]) =>
       el('div', {className: 'classe', title: `${que}\n${on}`},
         el('span', {textContent: que}), el('small', {textContent: on}))))));
-  }));
+  });
 }
+
+// Imprimir (o desar en PDF, des de la mateixa finestra del navegador): un full per cada horari.
+async function imprimeix(codis) {
+  const bloc = $('bloc').value;
+  const vista = vistaHorari;
+  const noms = Object.fromEntries([...$('codi-horari').options].map(o => [o.value, o.textContent]));
+  const titol = codi => (vista === 'guardia' ? 'Guàrdies' : `${{grup: 'Grup', docent: 'Docent', aula: 'Aula'}[vista]} ${noms[codi]}`);
+  const peu = [$('horari-institut').textContent, $('horari-curs').textContent, bloc].join(' · ');
+  const fulls = [];
+  for (const codi of codis) {
+    const {files} = await demana(adreca('/api/graella', {bloc, vista, codi}));
+    fulls.push(el('section', {}, el('h2', {textContent: titol(codi)}), el('p', {textContent: peu}),
+      el('table', {className: 'graella'},
+        el('thead', {}, el('tr', {}, ...['Hora', ...DIES_SETMANA].map(textContent => el('th', {textContent})))),
+        el('tbody', {}, ...filesGraella(files)))));
+  }
+  $('impressio').replaceChildren(...fulls);
+  window.print();
+}
+
+window.addEventListener('afterprint', () => $('impressio').replaceChildren());
+const imprimeixAmbAvis = codis => imprimeix(codis).catch(error => avisa(error.message, true));
+$('imprimeix-graella').onclick = () => imprimeixAmbAvis([$('codi-horari').value]);
+$('imprimeix-graelles').onclick = () => imprimeixAmbAvis([...$('codi-horari').options].map(o => o.value));
 
 // Les hores buides d'abans i de després de la jornada no s'ensenyen, perquè la setmana càpiga a la pantalla.
 // `cal` diu quines s'han d'ensenyar encara que no hi hagi classe.
