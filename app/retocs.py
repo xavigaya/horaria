@@ -45,12 +45,17 @@ class Horari:
             self.a_les.setdefault((s['dia'], s['pos']), []).append(s)
 
         self.alhora, self.llarga, self.parts = {}, {}, {}  # per (grup, matèria, docents, trimestre)
-        for a in carrega.assignacions(db):
+        self.escrits = set()  # les que tenen «Repartiment»: només aquestes avisen si una sessió queda partida
+        bloc_de = dict(db.execute('select codi, bloc from grups'))
+        files = [a for a in carrega.assignacions(db) if a['grup'] in bloc_de]
+        parts = genera.repartiments(db, files, bloc_de)
+        for a in files:
             clau = (a['grup'], a['materia'], a['profs'], a['trimestre'])
             self.alhora[clau] = a['alhora'].casefold()
-            parts = [int(p) for p in a['repartiment'].split('+')] if a['repartiment'] else [1]
-            self.llarga[clau] = max(parts + [self.llarga.get(clau, 1)])
-            self.parts.setdefault(clau, []).extend(parts if a['repartiment'] else [1] * a['hores'])
+            self.llarga[clau] = max(parts[a['id']] + [self.llarga.get(clau, 1)])
+            self.parts.setdefault(clau, []).extend(parts[a['id']])
+            if a['repartiment']:
+                self.escrits.add(clau)
 
         self.noms = genera.noms_docents(db)
         self.noms_grups, self.noms_materies = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
@@ -384,7 +389,7 @@ class Horari:
             qui = carrega._separa(profs)
             if sum(map(len, dies.values())) < sum(parts):
                 continue  # la càrrega ha canviat després de generar: no hi ha res trencat per un retoc
-            for durada in sorted((p for p in parts if p > 1), reverse=True):
+            for durada in sorted((p for p in parts if p > 1 and clau in self.escrits), reverse=True):
                 on = min((t for t in tires if t[2] >= durada), key=lambda t: t[2], default=None)
                 if on:
                     on[2] -= durada

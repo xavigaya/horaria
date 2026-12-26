@@ -7,7 +7,7 @@ import openpyxl
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 
-from .dades import AMB_BLOC, CAMPS, Error, afegeix_bloc, blocs, desa
+from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, desa, titol as titol_de
 
 # Noms de columna que s'accepten per al codi, per ordre de preferència.
 COLUMNES_CODI = {
@@ -27,6 +27,8 @@ AJUDES = {
               'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
     'materies': {'codi': ('MAT', 'El codi de la matèria o mòdul.'), 'nom': ('Matemàtiques', 'El nom.'),
                  'departament': ('Matemàtiques', 'El departament.'),
+                 'hores_dia': ('2', 'Hores seguides que se\'n fan el mateix dia: 1, 2 o 3. Buit: 1 a ESO i Batxillerat '
+                                    'i 2 als cicles.'),
                  'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
     'aules': {'codi': ('A01', 'El codi de l\'aula.'), 'nom': ('Aula de 1r A', 'El nom o una descripció.')},
 }
@@ -126,7 +128,7 @@ def importa_files(db, taula, files, bloc=''):
         if taula == 'professorat' and camp == 'nom':
             continue
         for i, titol in enumerate(capcalera):
-            if titol == camp or (camp == 'nom' and titol.startswith('nom')):
+            if titol in (camp, _capcalera(TITOLS.get(camp, camp))) or (camp == 'nom' and titol.startswith('nom')):
                 posicions[camp] = i
                 break
     nom_docent = _columnes_nom_docent(capcalera) if taula == 'professorat' else []
@@ -198,4 +200,4 @@ def plantilla_amb_exemple(titol, columnes, instruccions=()):
 
 
 def plantilla(taula):
-    return plantilla_amb_exemple(taula, [(c.capitalize(), *AJUDES[taula][c]) for c in CAMPS[taula]])
+    return plantilla_amb_exemple(taula, [(titol_de(c), *AJUDES[taula][c]) for c in CAMPS[taula]])

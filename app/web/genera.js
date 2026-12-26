@@ -258,7 +258,8 @@ async function generaHorari(tots) {
   let problema = '';
   try {
     const r = await envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));
-    avisa(`Horari generat en ${r.segons || 'menys d\'1'} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`);
+    avisa(`Horari generat en ${r.segons || 'menys d\'1'} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`
+      + (r.repetides ? ' No hi cabia tot respectant les «Hores al dia»: mira els problemes a «Retoca».' : ''));
   } catch (error) {
     problema = error.message;
   }

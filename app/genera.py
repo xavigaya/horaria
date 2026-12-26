@@ -107,20 +107,52 @@ def desa_vetades(db, x):
 
 # --- Què s'ha de col·locar -------------------------------------------------------------------
 
-def _durades(a):
-    """Les durades de les sessions d'una assignació, de la més llarga a la més curta."""
-    parts = [int(p) for p in a['repartiment'].split('+')] if a['repartiment'] else [1] * a['hores']
-    return sorted(parts, reverse=True)
-
-
-def _activitats(files, bloc_de):
-    """Ajunta les files que van alhora. Cada activitat és (unitat, durada, files que hi participen)."""
+def _unitats(files, bloc_de):
+    """Les files que es col·loquen juntes."""
     unitats = {}
     for a in files:  # el mateix nom d'«Alhora» a dos blocs no vol dir que vagin junts
         unitats.setdefault((bloc_de[a['grup']], a['alhora'].casefold()) if a['alhora'] else a['id'], []).append(a)
+    return list(unitats.values())
+
+
+def _blocs_d_hores(hores, mida):
+    return [mida] * (hores // mida) + ([hores % mida] if hores % mida else [])
+
+
+def repartiments(db, files, bloc_de, hi_cap=lambda unitat, mida: True):
+    """{id de la fila: durades de les seves sessions}.
+
+    El «Repartiment» escrit mana. Sense, les hores s'ajunten en blocs de les «Hores al dia» de la matèria (1 a ESO
+    i Batxillerat i 2 als cicles si no s'hi diu res). `hi_cap` diu si un bloc d'aquella mida es pot col·locar.
+    """
+    de_la_materia = dict(db.execute('select codi, hores_dia from materies'))
+    parts = {}
+    for unitat in _unitats(files, bloc_de):
+        escrits = {}  # hores → repartiment: les files «Alhora» sense el seu segueixen el d'una altra
+        for a in unitat:
+            if a['repartiment']:
+                parts[a['id']] = sorted(map(int, a['repartiment'].split('+')), reverse=True)
+                escrits.setdefault(a['hores'], parts[a['id']])
+        mida = min(int(de_la_materia.get(a['materia']) or (1 if bloc_de[a['grup']] == dades.BLOC_INICIAL else 2))
+                   for a in unitat)
+        while mida > 1 and not hi_cap(unitat, mida):
+            mida -= 1
+        # Les files «Alhora» amb més hores que una altra allarguen les seves sessions, perquè continuïn coincidint.
+        fets, abans, sequencia = {}, 0, []
+        for hores in sorted({a['hores'] for a in unitat if not a['repartiment'] and a['hores'] not in escrits}):
+            sequencia = sequencia + _blocs_d_hores(hores - abans, mida)
+            fets[hores], abans = sequencia, hores
+        for a in unitat:
+            if not a['repartiment']:
+                parts[a['id']] = escrits.get(a['hores']) or fets[a['hores']]
+    return parts
+
+
+def _activitats(files, bloc_de, durades):
+    """Ajunta les files que van alhora. Cada activitat és (unitat, durada, files que hi participen)."""
     activitats = []
-    for unitat, grup in enumerate(unitats.values()):
-        parts = [_durades(a) for a in grup]
+    for unitat, grup in enumerate(_unitats(files, bloc_de)):
+        parts = [durades[a['id']] for a in grup]
         for i in range(max(map(len, parts))):
             hi_son = [(a, p[i]) for a, p in zip(grup, parts) if i < len(p)]
             if len({d for _, d in hi_son}) > 1:
@@ -281,9 +313,19 @@ def problema(db, *blocs):
     index = {f['num']: i for i, f in enumerate(franges)}
     hores_grup = {codi: [index[f['num']] for f in carrega.hores_del_grup(
         [franges[i] for i in classes], g['torn'], g['desde'], g['fins'])] for codi, g in grups.items()}
-    activitats = _activitats(files, {codi: g['bloc'] for codi, g in grups.items()})
-
     limitades = vetades(db)
+    bloc_de = {codi: g['bloc'] for codi, g in grups.items()}
+
+    def hi_cap(unitat, mida):
+        """Si hi ha alguna tira de `mida` hores, dins de les dels grups i de les de la matèria."""
+        comunes = set.intersection(*(set(hores_grup[a['grup']]) for a in unitat))
+        vet = {(dia, index[franja]) for a in unitat for dia, franja in limitades.get(a['materia'], ())}
+        travessa = travessa_esbarjo(db, bloc_de[unitat[0]['grup']])
+        return any(set(t) <= comunes and not any((dia, i) in vet for i in t)
+                   for dia in range(len(DIES)) for t in _tires(franges, mida, travessa))
+
+    activitats = _activitats(files, bloc_de, repartiments(db, files, bloc_de, hi_cap))
+
     nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
     fora = {}  # activitat → hores on no es pot fer, per les matèries que porta
     travessen = []  # sessions de més d'una hora que poden tenir l'esbarjo al mig
@@ -499,9 +541,13 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         vet = p.get('vetades', {}).get(str(ids[0]), [])
         dies = min(dies, sum(1 for d in range(len(DIES)) if any([d, i] not in vet for i in classes)))
         dies = min([dies] + [dies_possibles.get(x, len(DIES)) for i in ids for x in activitats[i - 1][2]])
-        # Dues sessions de 2 hores o més el mateix dia són massa hores d'una matèria: entre elles s'exigeix del tot.
+        # Dues sessions d'una matèria el mateix dia passarien de les seves «Hores al dia»: s'exigeix del tot. Si no
+        # caben totes en dies diferents, almenys no s'hi ajunten dues de llargues.
+        pes_tots = PES_DIES_DIFERENTS if p.get('dies_flexibles') else 100
         llargues = [] if p.get('dies_flexibles') else [i for i in ids if activitats[i - 1][1] > 1]
-        for juntes, pes in ((ids, PES_DIES_DIFERENTS), (llargues, 100)):
+        # Amb més sessions que dies se'n fan grups de tants com dies: així es reparteixen i no s'amunteguen.
+        grups_de = [ids[k:k + dies] for k in range(0, len(ids), dies)] if dies else []
+        for juntes, pes in (*((g, pes_tots) for g in grups_de), (llargues, 100)):
             if 1 < len(juntes) <= dies:
                 _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
                     ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(juntes)),
@@ -675,9 +721,9 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
                           segons_prova)
     if not llocs:
         llocs = _col_loca(p, ocupat, sense_forats, True, segons)
-        llargues = [unitat for unitat, durada, _ in p['activitats'] if durada > 1]
-        if not llocs and len(llargues) > len(set(llargues)):  # alguna matèria té més d'una sessió llarga
-            # Si no hi cap exigint que vagin en dies diferents, es deixa de fer-ho.
+        unitats = [unitat for unitat, _, _ in p['activitats']]
+        if not llocs and len(unitats) > len(set(unitats)):  # alguna matèria té més d'una sessió
+            # Si no hi cap respectant les «Hores al dia», s'afluixa i es diu.
             p = {**p, 'dies_flexibles': True}
             llocs = _col_loca(p, ocupat, sense_forats, True, min(segons, SEGONS_DIAGNOSTIC))
         if not llocs:
@@ -709,7 +755,7 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
                        [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), _empremta(problema(db, b)))
                         for b in blocs])
     return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
-            'blocs': blocs, 'incompleixen': _peticions_no_complertes(db, p.get('desiderates', {}))}
+            'blocs': blocs, 'repetides': bool(p.get('dies_flexibles')), 'incompleixen': _peticions_no_complertes(db, p.get('desiderates', {}))}
 
 
 def _peticions_no_complertes(db, docents):

@@ -7,9 +7,16 @@ BLOC_INICIAL = 'ESO i Batxillerat'
 CAMPS = {
     'professorat': ('codi', 'nom', 'departament'),
     'grups': ('codi', 'nom', 'bloc'),
-    'materies': ('codi', 'nom', 'departament', 'bloc'),
+    'materies': ('codi', 'nom', 'departament', 'hores_dia', 'bloc'),
     'aules': ('codi', 'nom'),
 }
+# Els camps que a la pantalla i a l'Excel es diuen diferent que a dins.
+TITOLS = {'hores_dia': 'Hores al dia'}
+HORES_DIA = ('', '1', '2', '3')  # quantes hores seguides d'una matèria; buit: el que toqui al bloc
+
+
+def titol(camp):
+    return TITOLS.get(camp, camp.capitalize())
 AMB_BLOC = tuple(t for t, camps in CAMPS.items() if 'bloc' in camps)
 
 # Taules de la càrrega lectiva. `profs` pot tenir més d'un codi, separats per comes.
@@ -41,6 +48,7 @@ COLUMNES_NOVES = (
     ('carrega', 'trimestre', 'integer not null default 0'),  # 0: tot el curs
     ('sessio', 'trimestre', 'integer not null default 0'),
     ('generat', 'retocat', 'integer not null default 0'),
+    ('materies', 'hores_dia', "text not null default ''"),
 )
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.
@@ -135,6 +143,10 @@ def desa(db, taula, fila, mode='fusiona'):
         valors = {c: valors[c] or actual[i] or '' for i, c in enumerate(camps)}
     if 'bloc' in camps and valors['bloc'] not in blocs(db):
         raise Error('Tria un bloc que existeixi.')
+    if valors.get('hores_dia', '').casefold() == 'per defecte':
+        valors['hores_dia'] = ''
+    if valors.get('hores_dia', '') not in HORES_DIA:
+        raise Error(f'«{valors["codi"]}»: les hores al dia han de ser 1, 2 o 3 (o buit, per defecte).')
     marques = ','.join('?' * len(camps))
     db.execute(f'insert or replace into {taula}({",".join(camps)}) values({marques})', [valors[c] for c in camps])
     return 'actualitzada' if actual else 'nova'

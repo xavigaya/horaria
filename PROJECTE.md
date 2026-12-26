@@ -14,6 +14,10 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
 - **Fase 7: en marxa.** «Retoca» (moure classes amb avisos i llista de problemes pendents) programat, pendent que el provis. També hi ha un **Registre** del que passa al programa. Falta «Exporta»: per a iEduca cal un fitxer d'exemple del format que accepta.
 
+## Hores seguides d'una matèria
+
+«Dades», «Matèries», columna **Hores al dia** (1, 2 o 3). Sense triar-ne: 1 a ESO i Batxillerat i 2 als cicles, i el generador ajunta les hores en blocs d'aquesta mida. El «Repartiment» d'una assignació, si s'omple, mana. Si no hi cap tot respectant-ho, el generador ho afluixa i ho diu.
+
 ## Fase 5: regles triades
 
 Es fa per parts, i cada part es prova abans de passar a la següent.

@@ -40,7 +40,7 @@ def _estat(assignades, previstes, disponibles=None):
 def _taules(db):
     """Per a cada llista, les capçaleres i les files."""
     llistes, feina = dades.tot(db), carrega.tot(db)
-    taules = {t: ([c.capitalize() for c in camps], [[f[c] or '' for c in camps] for f in llistes[t]])
+    taules = {t: ([dades.titol(c) for c in camps],[[f[c] or '' for c in camps] for f in llistes[t]])
               for t, camps in CAMPS.items()}
     noms = genera.noms_docents(db)
     nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')

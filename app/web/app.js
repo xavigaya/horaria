@@ -4,14 +4,15 @@ const LLISTES = {
     explicacio: 'Comú a tots els blocs. En importar, qui ja té el mateix codi s\'actualitza.'},
   grups: {titol: 'Grups', nou: 'Afegeix un grup', plural: 'grups', camps: ['codi', 'nom'],
     explicacio: 'Els grups del bloc triat.'},
-  materies: {titol: 'Matèries', nou: 'Afegeix una matèria', plural: 'matèries', camps: ['codi', 'nom', 'departament'],
-    explicacio: 'Les matèries i els mòduls del bloc triat.'},
+  materies: {titol: 'Matèries', nou: 'Afegeix una matèria', plural: 'matèries',
+    camps: ['codi', 'nom', 'departament', 'hores_dia'],
+    explicacio: 'Les matèries i els mòduls del bloc triat. «Hores al dia»: quantes se\'n fan seguides.'},
   aules: {titol: 'Aules', nou: 'Afegeix una aula', plural: 'aules', camps: ['codi', 'nom'],
     explicacio: 'Comunes a tots els blocs.'},
 };
 const AMB_BLOC = ['grups', 'materies'];
-const ETIQUETES = {codi: 'Codi', nom: 'Nom', departament: 'Departament'};
-const PER_TRIAR = ['departament'];  // columnes que es filtren triant d'una llista
+const ETIQUETES = {codi: 'Codi', nom: 'Nom', departament: 'Departament', hores_dia: 'Hores al dia'};
+const PER_TRIAR = ['departament', 'hores_dia'];  // columnes que es filtren triant d'una llista
 
 let dades;
 let horari = sessionStorage.getItem('horari') || '';  // l'institut i curs amb què es treballa
@@ -185,7 +186,7 @@ function pinta() {
     files: delBloc(pestanya).map(fila => ({
       clau: fila.codi,
       cerca: camps.map(c => fila[c] || '').join(' '),
-      caselles: camps.map(c => fila[c] || ''),
+      caselles: camps.map(c => (c === 'hores_dia' ? fila[c] || perDefecte() : fila[c] || '')),
       botons: [
         botoIcona('Edita', () => edita(fila)),
         botoIcona('Esborra', () => esborra(fila)),
@@ -202,6 +203,9 @@ const departaments = () => [...new Set(dades.professorat.map(p => p.departament)
 // Com es diu una fila als missatges: els grups i les matèries, pel nom.
 const comEsDiu = (taula, fila) => (AMB_BLOC.includes(taula) && fila.nom?.trim()) || fila.codi.trim();
 
+// El bloc inicial és ESO i Batxillerat: allà les matèries fan una hora al dia; als cicles, dues.
+const perDefecte = () => `Per defecte (${$('bloc').value === BLOC_TRIMESTRES ? 1 : 2})`;
+
 function formulariFila(titol, fila, mode) {
   const taula = pestanya;
   const bloc = $('bloc').value;
@@ -209,6 +213,7 @@ function formulariFila(titol, fila, mode) {
     titol,
     camps: LLISTES[taula].camps.map(c => ({nom: c, etiqueta: ETIQUETES[c], valor: fila[c],
       fix: c === 'codi' && mode === 'edita',
+      opcions: c === 'hores_dia' ? [['', perDefecte()], ['1', '1'], ['2', '2'], ['3', '3']] : undefined,
       suggeriments: taula === 'professorat' && c === 'departament' ? departaments().map(d => [d, '']) : undefined})),
     fes: async valors => {
       if (AMB_BLOC.includes(taula)) valors.bloc = bloc;

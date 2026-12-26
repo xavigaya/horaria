@@ -8,7 +8,7 @@ import openpyxl
 
 from test_dades import Base
 
-from app import carrecs, carrega, dades, desiderates, exporta, genera, horaris, sense_grup
+from app import carrecs, carrega, dades, desiderates, exporta, genera, horaris, retocs, sense_grup
 
 BLOC = 'ESO i Batxillerat'
 CICLES = 'CF Inventats'
@@ -319,6 +319,19 @@ class ProvesGenera(Escola):
         for bloc in (BLOC, CICLES):
             self.assertFalse(genera.estat(self.db, bloc)['generat']['canviat'])
 
+    def test_cap_materia_passa_de_les_hores_al_dia(self):
+        carrega.desa(self.db, {'grup': 'CF1', 'materia': 'LLE', 'profs': '', 'hores': '11'})  # 6 blocs, 5 dies
+        genera.genera(self.db)
+        per_dia = {}
+        for s in self.sessions():
+            per_dia.setdefault((s['grup'], s['materia'], s['dia']), []).append(s['franja'])
+        for (grup, materia, _), franges in per_dia.items():
+            if grup != 'CF1':
+                self.assertLessEqual(len(franges), 2 if materia == 'MAT' else 1, (grup, materia))
+            elif materia == 'LLE':
+                self.assertLessEqual(len(franges), 3)
+        self.assertFalse([p for p in retocs.Horari(self.db, BLOC).pendents() if "vegada" in str(p)])
+
     def test_regles_del_professorat(self):
         genera.desa_regles(self.db, {'forats': '2', 'minim': '2'})
         self.assertEqual(genera.estat(self.db, BLOC)['regles'], {'forats': 2, 'minim': 2})
@@ -426,9 +439,30 @@ class ProvesComprovacions(Escola):
         carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': '', 'hores': '30'})
         self.falla('El grup 1A necessita 39 hores')
 
+    def test_hores_al_dia_segons_el_bloc_i_la_materia(self):
+        def parts():
+            files = carrega.assignacions(self.db)
+            bloc_de = dict(self.db.execute('select codi, bloc from grups'))
+            per_id = genera.repartiments(self.db, files, bloc_de)
+            return {(a['grup'], a['materia']): per_id[a['id']] for a in files}
+
+        carrega.desa(self.db, {'grup': 'CF1', 'materia': 'LLE', 'profs': '', 'hores': '5'})
+        abans = parts()
+        self.assertEqual(abans['1A', 'LLE'], [1, 1, 1])  # ESO: una hora al dia
+        self.assertEqual(abans['CF1', 'LLE'], [2, 2, 1])  # cicles: blocs de dues
+        self.assertEqual(abans['1A', 'MAT'], [2, 1, 1])  # el repartiment escrit mana
+        for materia, hores in (('LLE', '3'), ('FRA', '2')):
+            dades.desa(self.db, 'materies', {'codi': materia, 'bloc': BLOC, 'hores_dia': hores}, 'edita')
+        ara = parts()
+        self.assertEqual((ara['1A', 'LLE'], ara['CF1', 'LLE']), ([3], [3, 2]))
+        self.assertEqual((ara['1A', 'FRA'], ara['1A', 'ALE']), ([1, 1], [1, 1]))  # «Alhora»: la més curta mana
+        with self.assertRaisesRegex(dades.Error, '1, 2 o 3'):
+            dades.desa(self.db, 'materies', {'codi': 'LLE', 'bloc': BLOC, 'hores_dia': '5'}, 'edita')
+
     def test_alhora_amb_repartiments_diferents(self):
-        carrega.desa(self.db, {'grup': '1B', 'materia': 'ALE', 'profs': '', 'hores': '2', 'repartiment': '2',
-                               'alhora': 'OPT'})
+        for grup, repartiment in (('1B', '2'), ('1B', '1+1')):
+            carrega.desa(self.db, {'grup': grup, 'materia': 'ALE' if repartiment == '2' else 'TAL', 'profs': '',
+                                   'hores': '2', 'repartiment': repartiment, 'alhora': 'OPT'})
         self.falla('OPT')
 
     def test_alhora_ningu_a_dos_llocs(self):
