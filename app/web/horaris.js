@@ -41,10 +41,10 @@ async function pintaHoraris() {
     el('td', {textContent: h.curs}),
     el('td', {textContent: `Docents: ${h.docents} · Grups: ${h.grups} · Assignacions: ${h.assignacions}`}),
     el('td', {},
-      el('button', {textContent: h.institut ? 'Canvia el nom' : 'Posa-hi nom', className: 'discret',
-        onclick: () => anomena(h)}),
-      h.institut ? el('button', {textContent: h.id === horari ? 'Obert' : 'Obre',
-        onclick: () => obreHorari(h.id)}) : '',
+      ambIcona('edita', el('button', {textContent: h.institut ? 'Canvia el nom' : 'Posa-hi nom', className: 'discret',
+        onclick: () => anomena(h)})),
+      h.institut ? ambIcona('obre', el('button', {textContent: h.id === horari ? 'Obert' : 'Obre',
+        onclick: () => obreHorari(h.id)})) : '',
     ),
   )));
   $('sense-horaris').hidden = horaris.length > 0;

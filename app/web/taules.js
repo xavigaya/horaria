@@ -46,11 +46,11 @@ function pintaTaula(clau, opcions) {
     const filtrat = cerca || vista.filtres.some(Boolean);
     recompte.replaceChildren(...filtrat ? [
       `${visibles.length} de ${files.length}`,
-      el('button', {textContent: 'Treu els filtres', className: 'discret', onclick: () => {
+      ambIcona('tanca', el('button', {textContent: 'Treu els filtres', className: 'discret', onclick: () => {
         vista.filtres = [];
         cercador.value = '';
         pintaTaula(clau, opcions);
-      }}),
+      }})),
     ] : []);
   }
 

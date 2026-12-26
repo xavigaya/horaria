@@ -26,6 +26,12 @@ function el(nom, atributs = {}, ...fills) {
   return node;
 }
 
+// Els botons amb text porten la icona amb `data-icona`, que es dibuixa des del full d'estil.
+function ambIcona(icona, node) {
+  node.dataset.icona = icona;
+  return node;
+}
+
 // Els botons d'editar i esborrar d'una fila: una icona, amb el nom en passar-hi el ratolí.
 const ICONES = {
   Edita: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
@@ -98,6 +104,8 @@ function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fe
   $('dialeg-error').textContent = '';
   $('dialeg-camps').replaceChildren(...camps.map(campDialeg));
   $('dialeg-si').textContent = boto;
+  $('dialeg-si').dataset.icona = {Desa: 'desa', Esborra: 'esborra', Crea: 'afegeix', Recupera: 'recupera',
+    'Torna a generar': 'genera', 'Mou igualment': 'mou'}[boto] || 'fet';
   $('dialeg-si').className = perill ? 'perill' : 'principal';
   $('dialeg-form').onsubmit = async e => {
     e.preventDefault();
@@ -303,7 +311,7 @@ async function pintaCopies() {
   $('copies').replaceChildren(...copies.map(c => el('tr', {},
     el('td', {textContent: c.data}),
     el('td', {textContent: c.explicacio}),
-    el('td', {}, el('button', {textContent: 'Recupera', className: 'discret', onclick: () => recupera(c)})),
+    el('td', {}, ambIcona('recupera', el('button', {textContent: 'Recupera', className: 'discret', onclick: () => recupera(c)}))),
   )));
   $('sense-copies').hidden = copies.length > 0;
 }

@@ -21,9 +21,9 @@
       <button class="pas" data-vista="exporta"><span class="num">6</span>Exporta</button>
     </nav>
     <div class="peu">
-      <a class="pas" id="descarrega-tot">Descarrega-ho tot (Excel)</a>
-      <button class="pas" data-vista="copies">Còpies de seguretat</button>
-      <button class="pas" data-vista="registre">Registre</button>
+      <a class="pas" id="descarrega-tot" data-icona="baixa">Descarrega-ho tot (Excel)</a>
+      <button class="pas" data-vista="copies" data-icona="desa">Còpies de seguretat</button>
+      <button class="pas" data-vista="registre" data-icona="llista">Registre</button>
     </div>
   </aside>
 
@@ -58,7 +58,7 @@
             </select></label>
         </div>
         <p id="error-horari" class="error" role="alert"></p>
-        <button class="principal">Crea i obre</button>
+        <button class="principal" data-icona="afegeix">Crea i obre</button>
       </form>
     </section>
 
@@ -71,8 +71,8 @@
         <div class="blocs" id="blocs">
           <label for="bloc">Bloc</label>
           <select id="bloc"></select>
-          <button id="nou-bloc">Nou bloc</button>
-          <button id="esborra-bloc" class="discret">Esborra el bloc</button>
+          <button id="nou-bloc" data-icona="afegeix">Nou bloc</button>
+          <button id="esborra-bloc" data-icona="esborra" class="discret">Esborra el bloc</button>
         </div>
       </header>
 
@@ -83,12 +83,12 @@
           <input type="search" id="cerca" placeholder="Cerca…" aria-label="Cerca a la llista">
           <span class="recompte" id="recompte" role="status"></span>
           <span class="espai"></span>
-          <button id="descarrega">Descarrega l'Excel</button>
-          <button id="afegeix">Afegeix</button>
-          <button id="importa" class="principal">Importa un fitxer</button>
+          <button id="descarrega" data-icona="baixa">Descarrega l'Excel</button>
+          <button id="afegeix" data-icona="afegeix">Afegeix</button>
+          <button id="importa" data-icona="puja" class="principal">Importa un fitxer</button>
           <input type="file" id="fitxer" accept=".xlsx,.xls,.html,.htm" hidden>
         </div>
-        <p class="nota"><span id="explicacio"></span> <a id="plantilla">Descarrega la plantilla Excel</a></p>
+        <p class="nota"><span id="explicacio"></span> <a id="plantilla" data-icona="baixa">Descarrega la plantilla Excel</a></p>
         <div class="desplaca">
           <table>
             <thead id="capcalera"></thead>
@@ -114,12 +114,12 @@
           <input type="search" id="cerca-feina" placeholder="Cerca…" aria-label="Cerca a la taula">
           <span class="recompte" id="recompte-feina" role="status"></span>
           <span class="espai"></span>
-          <button id="descarrega-feina">Descarrega l'Excel</button>
-          <button id="afegeix-feina">Afegeix</button>
-          <button id="importa-feina" class="principal">Importa un fitxer</button>
+          <button id="descarrega-feina" data-icona="baixa">Descarrega l'Excel</button>
+          <button id="afegeix-feina" data-icona="afegeix">Afegeix</button>
+          <button id="importa-feina" data-icona="puja" class="principal">Importa un fitxer</button>
           <input type="file" id="fitxer-feina" accept=".xlsx,.xls,.html,.htm" hidden>
         </div>
-        <p class="nota"><span id="explicacio-feina"></span> <a id="plantilla-feina" href="/plantilla?taula=carrega">Descarrega la plantilla Excel</a></p>
+        <p class="nota"><span id="explicacio-feina"></span> <a id="plantilla-feina" data-icona="baixa" href="/plantilla?taula=carrega">Descarrega la plantilla Excel</a></p>
         <ul id="avisos-feina" class="avisos"></ul>
         <div class="desplaca">
           <table>
@@ -144,8 +144,8 @@
           <input type="search" id="cerca-desiderates" placeholder="Cerca…" aria-label="Cerca un docent">
           <span class="recompte" id="recompte-desiderates" role="status"></span>
           <span class="espai"></span>
-          <button id="descarrega-desiderates">Descarrega l'Excel</button>
-          <button id="importa-desiderates" class="principal">Importa un fitxer</button>
+          <button id="descarrega-desiderates" data-icona="baixa">Descarrega l'Excel</button>
+          <button id="importa-desiderates" data-icona="puja" class="principal">Importa un fitxer</button>
           <input type="file" id="fitxer-desiderates" accept=".xlsx" hidden>
         </div>
         <p class="nota">Per recollir-les, descarrega l'Excel, omple'l i torna'l a importar. També es poden posar aquí,
@@ -176,8 +176,8 @@
 
       <div class="targeta">
         <div class="eines">
-          <button id="genera" class="principal">Genera l'horari</button>
-          <button id="genera-tot">Genera tots els blocs</button>
+          <button id="genera" data-icona="genera" class="principal">Genera l'horari</button>
+          <button id="genera-tot" data-icona="genera">Genera tots els blocs</button>
           <label class="marca-opcio"><input type="checkbox" id="sense-forats"> Els grups sense hores lliures entremig</label>
         </div>
         <div class="estats">
@@ -220,7 +220,7 @@
           <summary id="reunions-titol">Reunions</summary>
           <p class="nota">A les hores de reunió, qui hi va no té classe ni guàrdia. Són per a tots els blocs.</p>
           <div id="reunions-fixes"></div>
-          <button id="nova-reunio">Afegeix una reunió</button>
+          <button id="nova-reunio" data-icona="afegeix">Afegeix una reunió</button>
           <p class="subtitol">De departament</p>
           <div id="reunions"></div>
         </details>
@@ -240,10 +240,10 @@
             <nav id="vistes-horari" class="pestanyes" aria-label="Com es veu l'horari"></nav>
             <select id="codi-horari" aria-label="Tria què vols veure"></select>
             <span class="espai"></span>
-            <button id="baixa-graella">Descarrega l'Excel</button>
-            <button id="baixa-graelles">Descarrega'ls tots</button>
-            <button id="imprimeix-graella">Imprimeix</button>
-            <button id="imprimeix-graelles">Imprimeix-los tots</button>
+            <button id="baixa-graella" data-icona="baixa">Descarrega l'Excel</button>
+            <button id="baixa-graelles" data-icona="baixa">Descarrega'ls tots</button>
+            <button id="imprimeix-graella" data-icona="imprimeix">Imprimeix</button>
+            <button id="imprimeix-graelles" data-icona="imprimeix">Imprimeix-los tots</button>
           </div>
           <table class="graella">
             <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
@@ -266,7 +266,7 @@
         <div class="eines">
           <p class="nota" id="nota-pendents"></p>
           <span class="espai"></span>
-          <button id="descarrega-pendents">Descarrega en Excel</button>
+          <button id="descarrega-pendents" data-icona="baixa">Descarrega en Excel</button>
         </div>
         <ul id="llista-pendents"></ul>
       </details>
@@ -280,7 +280,7 @@
           <select id="codi-retoc" aria-label="Tria què vols veure"></select>
           <p class="nota" id="ajuda-retoc"></p>
           <span class="espai"></span>
-          <button id="desfes">Desfés l'últim canvi</button>
+          <button id="desfes" data-icona="desfes">Desfés l'últim canvi</button>
         </div>
         <table class="graella retoc">
           <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
@@ -297,7 +297,7 @@
           <p>El fitxer d'horaris per importar a iEduca.</p>
         </div>
         <div>
-          <a class="boto principal" id="descarrega-ieduca">Descarrega per a iEduca</a>
+          <a class="boto principal" id="descarrega-ieduca" data-icona="baixa">Descarrega per a iEduca</a>
         </div>
       </header>
 
@@ -338,8 +338,8 @@
           <input type="search" id="cerca-registre" placeholder="Cerca…" aria-label="Cerca al registre">
           <span class="recompte" id="recompte-registre" role="status"></span>
           <span class="espai"></span>
-          <button id="actualitza-registre">Actualitza</button>
-          <button id="descarrega-registre">Descarrega en Excel</button>
+          <button id="actualitza-registre" data-icona="actualitza">Actualitza</button>
+          <button id="descarrega-registre" data-icona="baixa">Descarrega en Excel</button>
         </div>
         <p class="nota">Es desa només en aquest ordinador. Mirar pantalles no s'hi apunta.</p>
         <div class="desplaca">
@@ -359,8 +359,8 @@
           <p>El programa en fa soles abans d'importar, modificar o esborrar.</p>
         </div>
         <div>
-          <a class="boto" id="descarrega-copia">Descarrega les dades</a>
-          <button id="fes-copia" class="principal">Fes una còpia ara</button>
+          <a class="boto" id="descarrega-copia" data-icona="baixa">Descarrega les dades</a>
+          <button id="fes-copia" data-icona="desa" class="principal">Fes una còpia ara</button>
         </div>
       </header>
       <div class="targeta">
@@ -386,7 +386,7 @@
       <div id="dialeg-camps"></div>
       <p id="dialeg-error" class="error" role="alert"></p>
       <div class="botons">
-        <button type="button" id="dialeg-no">Cancel·la</button>
+        <button type="button" id="dialeg-no" data-icona="tanca">Cancel·la</button>
         <button id="dialeg-si"></button>
       </div>
     </form>
