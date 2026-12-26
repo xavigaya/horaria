@@ -107,12 +107,18 @@ const imprimeixAmbAvis = codis => imprimeix(codis).catch(error => avisa(error.me
 $('imprimeix-graella').onclick = () => imprimeixAmbAvis([$('codi-horari').value]);
 $('imprimeix-graelles').onclick = () => imprimeixAmbAvis([...$('codi-horari').options].map(o => o.value));
 
-// Les hores buides d'abans i de després de la jornada no s'ensenyen, perquè la setmana càpiga a la pantalla.
-// `cal` diu quines s'han d'ensenyar encara que no hi hagi classe.
+// S'ensenya el matí sencer o la tarda sencera, o el dia sencer si hi ha feina a totes dues bandes.
+// `cal` diu quines hores compten encara que no hi hagi classe.
+const INICI_TARDA = '15:00';  // el mateix que a carrega.py
+
 function retallaHores(files, cal = () => false) {
   const plena = ({franja, caselles}) => franja.tipus === 'classe' && (caselles.some(c => c.length) || cal(franja));
-  const primera = files.findIndex(plena);
-  return primera < 0 ? files : files.slice(primera, files.findLastIndex(plena) + 1);
+  const tarda = ({franja}) => franja.inici >= INICI_TARDA;
+  const parts = new Set(files.filter(plena).map(tarda));
+  if (parts.size !== 1) return files;
+  const delTorn = f => f.franja.tipus === 'classe' && parts.has(tarda(f));
+  // Els esbarjos d'entremig hi van; el que separa el matí de la tarda, no.
+  return files.slice(files.findIndex(delTorn), files.findLastIndex(delTorn) + 1);
 }
 
 const desaRegles = () => desa('/api/regles', {forats: $('regla-forats').value, minim: $('regla-minim').value});
