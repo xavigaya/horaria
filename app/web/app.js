@@ -32,6 +32,18 @@ function ambIcona(icona, node) {
   return node;
 }
 
+// Els botons amb icona no ensenyen el text: es llegeix en passar-hi el ratolí. El text canvia segons el moment, per
+// això el títol es torna a posar cada vegada que canvia la pantalla.
+function posaTitols() {
+  for (const node of document.querySelectorAll('[data-icona]')) {
+    const text = node.textContent.trim();
+    if (node.title !== text) node.title = text;
+  }
+}
+new MutationObserver(posaTitols).observe(document.body,
+  {subtree: true, childList: true, characterData: true, attributeFilter: ['data-icona']});
+posaTitols();
+
 // Els botons d'editar i esborrar d'una fila: una icona, amb el nom en passar-hi el ratolí.
 const ICONES = {
   Edita: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
@@ -105,7 +117,7 @@ function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fe
   $('dialeg-camps').replaceChildren(...camps.map(campDialeg));
   $('dialeg-si').textContent = boto;
   $('dialeg-si').dataset.icona = {Desa: 'desa', Esborra: 'esborra', Crea: 'afegeix', Recupera: 'recupera',
-    'Torna a generar': 'genera', 'Mou igualment': 'mou'}[boto] || 'fet';
+    'Torna a generar': 'regenera', 'Mou igualment': 'mou'}[boto] || 'fet';
   $('dialeg-si').className = perill ? 'perill' : 'principal';
   $('dialeg-form').onsubmit = async e => {
     e.preventDefault();

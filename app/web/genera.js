@@ -23,6 +23,7 @@ async function llegeixGenera() {
   }
   $('genera').disabled = $('genera-tot').disabled = generant || !disponible;
   $('genera').textContent = generant ? 'Generant…' : generat ? 'Torna a generar' : 'Genera l\'horari';
+  $('genera').dataset.icona = generat ? 'regenera' : 'genera';
   for (const [regla, valor] of Object.entries(generacio.regles)) {
     const tria = $(`regla-${regla}`);
     if (valor !== null && ![...tria.options].some(o => o.value === String(valor))) tria.append(opcio([valor, valor]));

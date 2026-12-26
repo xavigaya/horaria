@@ -21,8 +21,8 @@
       <button class="pas" data-vista="exporta"><span class="num">6</span>Exporta</button>
     </nav>
     <div class="peu">
-      <a class="pas" id="descarrega-tot" data-icona="baixa">Descarrega-ho tot (Excel)</a>
-      <button class="pas" data-vista="copies" data-icona="desa">Còpies de seguretat</button>
+      <a class="pas" id="descarrega-tot" data-icona="baixa-tots">Descarrega-ho tot (Excel)</a>
+      <button class="pas" data-vista="copies" data-icona="copies">Còpies de seguretat</button>
       <button class="pas" data-vista="registre" data-icona="llista">Registre</button>
     </div>
   </aside>
@@ -71,8 +71,8 @@
         <div class="blocs" id="blocs">
           <label for="bloc">Bloc</label>
           <select id="bloc"></select>
-          <button id="nou-bloc" data-icona="afegeix">Nou bloc</button>
-          <button id="esborra-bloc" data-icona="esborra" class="discret">Esborra el bloc</button>
+          <button id="nou-bloc" data-icona="bloc-nou">Nou bloc</button>
+          <button id="esborra-bloc" data-icona="bloc-fora" class="discret">Esborra el bloc</button>
         </div>
       </header>
 
@@ -177,7 +177,7 @@
       <div class="targeta">
         <div class="eines">
           <button id="genera" data-icona="genera" class="principal">Genera l'horari</button>
-          <button id="genera-tot" data-icona="genera">Genera tots els blocs</button>
+          <button id="genera-tot" data-icona="genera-tots">Genera tots els blocs</button>
           <label class="marca-opcio"><input type="checkbox" id="sense-forats"> Els grups sense hores lliures entremig</label>
         </div>
         <div class="estats">
@@ -220,7 +220,7 @@
           <summary id="reunions-titol">Reunions</summary>
           <p class="nota">A les hores de reunió, qui hi va no té classe ni guàrdia. Són per a tots els blocs.</p>
           <div id="reunions-fixes"></div>
-          <button id="nova-reunio" data-icona="afegeix">Afegeix una reunió</button>
+          <button id="nova-reunio" data-icona="reunio">Afegeix una reunió</button>
           <p class="subtitol">De departament</p>
           <div id="reunions"></div>
         </details>
@@ -240,10 +240,12 @@
             <nav id="vistes-horari" class="pestanyes" aria-label="Com es veu l'horari"></nav>
             <select id="codi-horari" aria-label="Tria què vols veure"></select>
             <span class="espai"></span>
-            <button id="baixa-graella" data-icona="baixa">Descarrega l'Excel</button>
-            <button id="baixa-graelles" data-icona="baixa">Descarrega'ls tots</button>
-            <button id="imprimeix-graella" data-icona="imprimeix">Imprimeix</button>
-            <button id="imprimeix-graelles" data-icona="imprimeix">Imprimeix-los tots</button>
+            <span class="grup-icones">
+              <button id="baixa-graella" data-icona="baixa">Descarrega l'Excel</button>
+              <button id="baixa-graelles" data-icona="baixa-tots">Descarrega'ls tots</button>
+              <button id="imprimeix-graella" data-icona="imprimeix">Imprimeix</button>
+              <button id="imprimeix-graelles" data-icona="imprimeix-tots">Imprimeix-los tots</button>
+            </span>
           </div>
           <table class="graella">
             <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
@@ -297,7 +299,7 @@
           <p>El fitxer d'horaris per importar a iEduca.</p>
         </div>
         <div>
-          <a class="boto principal" id="descarrega-ieduca" data-icona="baixa">Descarrega per a iEduca</a>
+          <a class="boto principal" id="descarrega-ieduca" data-icona="ieduca">Descarrega per a iEduca</a>
         </div>
       </header>
 
@@ -359,8 +361,8 @@
           <p>El programa en fa soles abans d'importar, modificar o esborrar.</p>
         </div>
         <div>
-          <a class="boto" id="descarrega-copia" data-icona="baixa">Descarrega les dades</a>
-          <button id="fes-copia" data-icona="desa" class="principal">Fes una còpia ara</button>
+          <a class="boto" id="descarrega-copia" data-icona="dades">Descarrega les dades</a>
+          <button id="fes-copia" data-icona="copia-nova" class="principal">Fes una còpia ara</button>
         </div>
       </header>
       <div class="targeta">
