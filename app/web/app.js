@@ -25,6 +25,23 @@ function el(nom, atributs = {}, ...fills) {
   return node;
 }
 
+// Els botons d'editar i esborrar d'una fila: una icona, amb el nom en passar-hi el ratolí.
+const ICONES = {
+  Edita: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  Esborra: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+};
+function botoIcona(nom, onclick) {
+  const svg = 'http://www.w3.org/2000/svg';
+  const dibuix = document.createElementNS(svg, 'svg');
+  dibuix.setAttribute('viewBox', '0 0 24 24');
+  dibuix.setAttribute('aria-hidden', 'true');
+  const tracat = document.createElementNS(svg, 'path');
+  tracat.setAttribute('d', ICONES[nom]);
+  dibuix.append(tracat);
+  return el('button', {type: 'button', title: nom, ariaLabel: nom, onclick,
+    className: `discret icona${nom === 'Esborra' ? ' vermell' : ''}`}, dibuix);
+}
+
 function avisa(text, error = false) {
   clearTimeout(temporitzador);
   $('avis').textContent = text;
@@ -170,8 +187,8 @@ function pinta() {
       cerca: camps.map(c => fila[c] || '').join(' '),
       caselles: camps.map(c => fila[c] || ''),
       botons: [
-        el('button', {textContent: 'Edita', className: 'discret', onclick: () => edita(fila)}),
-        el('button', {textContent: 'Esborra', className: 'discret vermell', onclick: () => esborra(fila)}),
+        botoIcona('Edita', () => edita(fila)),
+        botoIcona('Esborra', () => esborra(fila)),
       ],
     })),
     senseFiles: `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`,

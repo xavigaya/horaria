@@ -78,8 +78,7 @@ const quins = profs => (profs ? profs.split(', ').map(qui).join(', ') : '');
 
 // Cada taula: columnes, files (amb el text per cercar) i botons de cada fila.
 function taulaFeina() {
-  const boto = (textContent, onclick, classe = '') =>
-    el('button', {textContent, onclick, className: `discret ${classe}`});
+  const boto = botoIcona;
   if (pestanyaFeina === 'assignacions') {
     const trimestres = $('bloc').value === BLOC_TRIMESTRES;  // l'última columna, només on n'hi ha
     return {
@@ -94,7 +93,7 @@ function taulaFeina() {
           caselles: [a.nomGrup, a.nomMateria,
             quins(a.profs) || el('span', {className: 'apagat', textContent: 'Sense assignar'}),
             a.hores, a.repartiment, a.alhora, a.aula, ...trimestres ? [TRIMESTRES[a.trimestre]] : []],
-          botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a), 'vermell')],
+          botons: [boto('Edita', () => editaAssignacio(a)), boto('Esborra', () => esborraAssignacio(a))],
         })),
       buit: 'Encara no hi ha cap assignació en aquest bloc. Importa un fitxer o fes servir «Afegeix».',
     };
@@ -106,7 +105,7 @@ function taulaFeina() {
         clau: c.id,
         cerca: `${qui(c.codi)} ${c.nom}`,
         caselles: [qui(c.codi), c.nom, c.hores, TIPUS_CARREC[c.tipus]],
-        botons: [boto('Edita', () => formulariCarrec(c)), boto('Esborra', () => esborraCarrec(c), 'vermell')],
+        botons: [boto('Edita', () => formulariCarrec(c)), boto('Esborra', () => esborraCarrec(c))],
       })),
       buit: 'Encara no hi ha cap càrrec. Importa un fitxer o fes servir «Afegeix».',
     };
@@ -145,7 +144,7 @@ function taulaFeina() {
       clau: f.num,
       cerca: `${f.num} ${f.inici} ${f.final} ${f.tipus}`,
       caselles: [f.num, f.inici, f.final, f.tipus === 'classe' ? 'Classe' : 'Esbarjo'],
-      botons: [boto('Edita', () => formulariFranja(f)), boto('Esborra', () => esborraFranja(f), 'vermell')],
+      botons: [boto('Edita', () => formulariFranja(f)), boto('Esborra', () => esborraFranja(f))],
     })),
     buit: 'No hi ha cap franja. Fes servir «Afegeix».',
   };

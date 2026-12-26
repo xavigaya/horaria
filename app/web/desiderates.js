@@ -50,9 +50,8 @@ function pintaDesiderates() {
         cerca: `${d.codi} ${d.nom} ${d.departament}`,
         caselles: [d.codi, d.nom, hores, lliure, vores, compliment(d)],
         botons: [
-          el('button', {textContent: 'Edita', className: 'discret', onclick: () => editaDesiderata(d)}),
-          ...d.desiderata ? [el('button', {textContent: 'Esborra', className: 'discret vermell',
-            onclick: () => esborraDesiderata(d)})] : [],
+          botoIcona('Edita', () => editaDesiderata(d)),
+          ...d.desiderata ? [botoIcona('Esborra', () => esborraDesiderata(d))] : [],
         ],
       };
     }),

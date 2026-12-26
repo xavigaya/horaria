@@ -130,8 +130,8 @@ function pintaReunionsFixes() {
     return el('div', {className: 'reunio'},
       el('span', {textContent: r.nom}),
       `${DIES_SETMANA[r.dia]} ${inici}${r.durada > 1 ? ` (${r.durada} h)` : ''} · ${qui}`,
-      el('button', {textContent: 'Edita', className: 'discret', onclick: () => formulariReunio(r)}),
-      el('button', {textContent: 'Esborra', className: 'discret vermell', onclick: () => esborraReunio(r)}));
+      botoIcona('Edita', () => formulariReunio(r)),
+      botoIcona('Esborra', () => esborraReunio(r)));
   }));
 }
 

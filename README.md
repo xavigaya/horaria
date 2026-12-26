@@ -40,7 +40,7 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    docents. Dues etiquetes diferents no comparteixen mai un docent a la mateixa hora, encara que siguin de
    trimestres diferents.
 3. **Desiderates:** les hores que cada docent voldria lliures. Es descarrega l'Excel (una fila per docent),
-   s'omple i s'importa, o es posen a la pantalla amb «Edita». Es pot demanar: hores concretes (com a màxim les
+   s'omple i s'importa, o es posen a la pantalla amb la icona del llapis. Es pot demanar: hores concretes (com a màxim les
    que fixi direcció, de sèrie 4), un dia o mitja jornada lliure, i no fer la primera o l'última hora.
    Direcció marca les **obligatòries**, que es compleixen sempre; les altres s'afegeixen mentre l'horari
    continuï sortint, repartides entre el professorat. La columna «Compliment» diu què no s'ha pogut complir.
