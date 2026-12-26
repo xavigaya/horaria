@@ -18,7 +18,7 @@
       <button class="pas" data-vista="desiderates"><span class="num">3</span>Desiderates</button>
       <button class="pas" data-vista="genera"><span class="num">4</span>Genera</button>
       <button class="pas" data-vista="retoca"><span class="num">5</span>Retoca</button>
-      <button class="pas" disabled><span class="num">6</span>Exporta<small>aviat</small></button>
+      <button class="pas" data-vista="exporta"><span class="num">6</span>Exporta</button>
     </nav>
     <div class="peu">
       <a class="pas" id="descarrega-tot">Descarrega-ho tot (Excel)</a>
@@ -288,6 +288,41 @@
       </div>
     </section>
 
+    <section id="vista-exporta" hidden>
+      <header>
+        <div>
+          <h1>Exporta</h1>
+          <p>El fitxer d'horaris per importar a iEduca.</p>
+        </div>
+        <div>
+          <a class="boto principal" id="descarrega-ieduca">Descarrega per a iEduca</a>
+        </div>
+      </header>
+
+      <div class="targeta">
+        <p id="resum-ieduca" role="status"></p>
+        <ul class="avisos" id="avisos-ieduca"></ul>
+      </div>
+
+      <div class="targeta" id="codis-ieduca">
+        <h2>Codis d'iEduca</h2>
+        <p class="nota">El codi que té a iEduca cada hora sense grup. Si el deixes buit, no surt al fitxer.</p>
+        <table>
+          <thead><tr><th>Què és</th><th>Tipus</th><th>Hores a la setmana</th><th>Codi a iEduca</th></tr></thead>
+          <tbody id="files-ieduca"></tbody>
+        </table>
+      </div>
+
+      <div class="targeta" id="dates-ieduca">
+        <h2>Dates dels trimestres</h2>
+        <p class="nota">Les matèries de mig curs surten al fitxer amb aquestes dates.</p>
+        <table>
+          <thead><tr><th>Trimestre</th><th>Comença</th><th>Acaba</th></tr></thead>
+          <tbody id="trimestres-ieduca"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="vista-registre" class="omple" hidden>
       <header>
         <div>
@@ -360,6 +395,7 @@
   <script src="/genera.js"></script>
   <script src="/desiderates.js"></script>
   <script src="/retoca.js"></script>
+  <script src="/exporta.js"></script>
   <script src="/horaris.js"></script>
 </body>
 </html>

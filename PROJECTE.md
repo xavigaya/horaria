@@ -12,7 +12,8 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 5: programada, pendent que la provis.**
 - **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
 - **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
-- **Fase 7: en marxa.** «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa: provats. Falta «Exporta»: per a iEduca cal un fitxer d'exemple del format que accepta.
+- **Fase 7: en marxa.** «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa: provats. **«Exporta» a iEduca: programat, pendent que el provis** (classes, guàrdies, reunions i càrrecs en l'Excel d'importació d'iEduca). El calendari no s'ha fet.
+- **Fase 8: compilació i empaquetat.** Crear instal·ladors del sistema d'horaris per a Windows i per a linux, incloent el motor de FET. L'objectiu és que en executar l'instal·lador quedi tot el sistema instal·lat i configurat per crear horaris.
 
 ## Hores seguides d'una matèria
 

@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, importa, registre, retocs,
+from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, ieduca, importa, registre, retocs,
                sense_grup)
 
 ARREL = Path(__file__).parent
@@ -24,6 +24,7 @@ FITXERS = {
     '/carrega.js': ('carrega.js', 'text/javascript'),
     '/horaris.js': ('horaris.js', 'text/javascript'),
     '/genera.js': ('genera.js', 'text/javascript'),
+    '/exporta.js': ('exporta.js', 'text/javascript'),
     '/desiderates.js': ('desiderates.js', 'text/javascript'),
     '/retoca.js': ('retoca.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
@@ -51,7 +52,8 @@ ACCIONS = {
     '/api/esborra-bloc': 'Esborra un bloc', '/api/copia': 'Fa una còpia de seguretat',
     '/api/recupera': 'Recupera una còpia', '/api/exporta': 'Descarrega una llista', '/copia': 'Descarrega les dades',
     '/exporta': 'Descarrega en Excel', '/exporta-horari': 'Descarrega l\'horari', '/plantilla': 'Descarrega una plantilla',
-    '/exporta-problemes': 'Descarrega els problemes pendents', '/api/registre/exporta': 'Descarrega el registre',
+    '/exporta-problemes': 'Descarrega els problemes pendents', '/exporta-ieduca': 'Descarrega l\'horari per a iEduca',
+    '/api/ieduca': 'Canvia l\'exportació a iEduca', '/api/registre/exporta': 'Descarrega el registre',
 }
 # El que es mira abans d'esborrar, perquè al registre no hi quedi només un número.
 ABANS_D_ESBORRAR = {
@@ -194,7 +196,7 @@ class Peticio(BaseHTTPRequestHandler):
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
-                        '/api/desiderates', '/api/retoca',
+                        '/api/desiderates', '/api/retoca', '/api/ieduca', '/exporta-ieduca',
                         '/copia', '/exporta', '/exporta-horari', '/exporta-problemes'):
             return self._json({'error': 'No existeix.'}, 404)
 
@@ -220,6 +222,10 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/exporta-horari':
                 nom = f'{horaris.nom_descarrega(cami)}_horari_{vista if vista in genera.VISTES else ""}.xlsx'
                 return self._descarrega(exporta.horari(db, bloc, vista, codi), nom, EXCEL)
+            if ruta == '/api/ieduca':
+                return self._json(ieduca.estat(db))
+            if ruta == '/exporta-ieduca':
+                return self._descarrega(ieduca.excel(db), f'{horaris.nom_descarrega(cami)}_ieduca.xlsx', EXCEL)
             if ruta == '/exporta-problemes':
                 nom = f'{horaris.nom_descarrega(cami)}_problemes.xlsx'
                 return self._descarrega(exporta.problemes(db, bloc), nom, EXCEL)
@@ -332,6 +338,7 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/reunio-fixa/desa': lambda: sense_grup.desa_fixa(db, x),
             '/api/reunio-fixa/esborra': lambda: sense_grup.esborra_fixa(db, x.get('id')),
             '/api/materia-hores': lambda: genera.desa_vetades(db, x),
+            '/api/ieduca': lambda: ieduca.desa(db, x),
             '/api/esbarjo': lambda: genera.desa_esbarjo(db, x),
             '/api/desiderates/desa': lambda: desiderates.desa(db, x),
             '/api/desiderates/esborra': lambda: desiderates.esborra(db, x.get('codi')),

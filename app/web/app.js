@@ -357,7 +357,7 @@ async function mostra(vista) {
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }
-  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'retoca', 'copies', 'registre']) {
+  for (const nom of ['horaris', 'dades', 'carrega', 'desiderates', 'genera', 'retoca', 'exporta', 'copies', 'registre']) {
     $(`vista-${nom}`).hidden = vista !== nom;
   }
   // El selector de bloc és un de sol i acompanya les pantalles que el necessiten.
@@ -369,6 +369,8 @@ async function mostra(vista) {
       await pintaHoraris();
     } else if (vista === 'copies') {
       await pintaCopies();
+    } else if (vista === 'exporta') {
+      await llegeixExporta();
     } else if (vista === 'registre') {
       await pintaRegistre();
     } else {
