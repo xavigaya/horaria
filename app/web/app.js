@@ -331,6 +331,7 @@ const llegeixRegistre = () => pintaRegistre().catch(error => avisa(error.message
 $('actualitza-registre').onclick = $('cerca-registre').oninput = llegeixRegistre;
 
 async function mostra(vista) {
+  document.querySelector('main').scrollTop = 0;
   for (const boto of document.querySelectorAll('[data-vista]')) {
     boto.classList.toggle('actiu', boto.dataset.vista === vista);
   }

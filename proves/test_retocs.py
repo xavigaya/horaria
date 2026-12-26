@@ -37,6 +37,16 @@ class ProvesRetocs(Escola):
         r = retocs.opcions(self.db, BLOC, self.ids('1A', 2, 'MAT'))
         self.assertEqual((r['durada'], len(r['ids'])), (2, 2))
 
+    def test_es_mou_una_sessio_llarga_amb_les_hores_que_torna_la_tria(self):
+        # La pantalla envia a «mou» el que li ha tornat «opcions»: totes les hores de la sessió, no només una.
+        r = retocs.opcions(self.db, BLOC, self.ids('1A', 2, 'MAT'))
+        retocs.mou(self.db, BLOC, r['ids'], DIMARTS, 1)
+        self.assertEqual([x for x in self.on() if x[:2] == ('1A', 'MAT')],
+                         [('1A', 'MAT', DIMARTS, 1), ('1A', 'MAT', DIMARTS, 2)])
+        for dolentes in (r['ids'] + self.ids('1A', 3, 'LLE'), []):  # hores de dies diferents, o cap
+            with self.assertRaisesRegex(dades.Error, 'ja no és on era'):
+                retocs.mou(self.db, BLOC, dolentes, DIMARTS, 3)
+
     def test_intercanviar_dues_classes_del_grup(self):
         lle = self.ids('1A', 3, 'LLE')
         d = self.desti(lle, DILLUNS, 4)

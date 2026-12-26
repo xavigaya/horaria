@@ -38,7 +38,11 @@ function pintaRetoc() {
       + 'Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.';
   $('detall-retoc').replaceChildren();
   pintaPendents();
-  $('graella-retoc').replaceChildren(...retoc.files.map(({franja, caselles}) => {
+  // En triar una classe apareixen les hores buides on es pot portar; les que tenen un problema, sempre.
+  const problemes = problemesDeLaGraella();
+  const cal = ({num}) => triada?.destins.some(d => d.franja === num && d.estat !== 'no')
+    || problemes.some(p => p.caselles.some(([, f]) => f === num));
+  $('graella-retoc').replaceChildren(...retallaHores(retoc.files, cal).map(({franja, caselles}) => {
     const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
     if (franja.tipus !== 'classe') {
       return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: 'Esbarjo'}));
@@ -49,11 +53,13 @@ function pintaRetoc() {
 
 function casellaRetoc(entrades, dia, franja) {
   const desti = triada?.destins.find(d => d.dia === dia && d.franja === franja);
+  const marques = problemesDeLaGraella().filter(p => p.caselles.some(([d, f]) => d === dia && f === franja));
   const td = el('td', {}, ...entrades.map(e => {
     const mogui = e.ids.length > 0;
     const marcada = triada && e.ids.some(i => triada.ids.includes(i));
-    const caixa = el(mogui ? 'button' : 'div', {className: `classe${marcada ? ' triada' : ''}${mogui ? '' : ' fixa'}`},
-      e.text, el('small', {textContent: e.detall}));
+    const caixa = el(mogui ? 'button' : 'div', {className: `classe${marcada ? ' triada' : ''}${mogui ? '' : ' fixa'}`,
+      title: [...marques.map(p => p.text), e.text, e.detall].join('\n')},
+      el('span', {textContent: e.text}), el('small', {textContent: e.detall}));
     if (mogui) {
       caixa.onclick = event => {
         // Amb una classe triada, clicar-ne una altra d'una hora diferent és triar aquella hora.
@@ -64,7 +70,6 @@ function casellaRetoc(entrades, dia, franja) {
     }
     return caixa;
   }));
-  const marques = problemesDeLaGraella().filter(p => p.caselles.some(([d, f]) => d === dia && f === franja));
   if (marques.length) {
     td.className = 'problema';
     td.title = marques.map(p => p.text).join('\n');
@@ -96,11 +101,14 @@ function pintaPendents() {
     el('button', {type: 'button', className: 'discret', textContent: p.text, onclick: () => vesAlProblema(p)}))));
 }
 
-async function vesAlProblema({vista, codi}) {
+async function vesAlProblema({vista, codi, text}) {
   $('vista-retoc').value = vista;
   try {
     await llegeixRetoca(codi);
-    $('vista-retoc').scrollIntoView({behavior: 'smooth'});
+    // La llista es plega perquè la graella quedi a la vista, i el problema triat s'ensenya a sota.
+    $('pendents').open = false;
+    $('detall-retoc').replaceChildren(el('ul', {className: 'avisos'}, el('li', {textContent: text})));
+    document.querySelector('main').scrollTop = 0;
   } catch (error) {
     avisa(error.message, true);
   }

@@ -12,6 +12,12 @@ const textCasella = c => c instanceof Node ? c.textContent : String(c ?? '');
 function pintaTaula(clau, opcions) {
   const {capcalera, cos, buit, recompte, cercador, baixa, columnes, files, senseFiles} = opcions;
   const vista = vistes[clau] ||= {columna: null, sentit: 1, filtres: []};
+  // En canviar de llista es comença per dalt; si és la mateixa (s'ha desat una fila), es queda on era.
+  const desplaca = cos.closest('.desplaca');
+  if (desplaca && cos.dataset.llista !== clau) {
+    cos.dataset.llista = clau;
+    desplaca.scrollTop = 0;
+  }
 
   const compleix = (fila, filtre, i) => {
     if (!filtre) return true;

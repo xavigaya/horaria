@@ -64,14 +64,25 @@ async function pintaGraella() {
     return;
   }
   const {files} = await demana(adreca('/api/graella', {bloc: $('bloc').value, vista: vistaHorari, codi: triat}));
-  $('graella').replaceChildren(...files.map(({franja, caselles}) => {
+  // A les guàrdies hi ha llistes de noms que s'han de veure senceres.
+  $('graella').closest('table').classList.toggle('retalla', vistaHorari !== 'guardia');
+  $('graella').replaceChildren(...retallaHores(files).map(({franja, caselles}) => {
     const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
     if (franja.tipus !== 'classe') {
       return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: 'Esbarjo'}));
     }
     return el('tr', {}, hora, ...caselles.map(casella => el('td', {}, ...casella.map(([que, on]) =>
-      el('div', {className: 'classe'}, que, el('small', {textContent: on}))))));
+      el('div', {className: 'classe', title: `${que}\n${on}`},
+        el('span', {textContent: que}), el('small', {textContent: on}))))));
   }));
+}
+
+// Les hores buides d'abans i de després de la jornada no s'ensenyen, perquè la setmana càpiga a la pantalla.
+// `cal` diu quines s'han d'ensenyar encara que no hi hagi classe.
+function retallaHores(files, cal = () => false) {
+  const plena = ({franja, caselles}) => franja.tipus === 'classe' && (caselles.some(c => c.length) || cal(franja));
+  const primera = files.findIndex(plena);
+  return primera < 0 ? files : files.slice(primera, files.findLastIndex(plena) + 1);
 }
 
 const desaRegles = () => desa('/api/regles', {forats: $('regla-forats').value, minim: $('regla-minim').value});

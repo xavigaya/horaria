@@ -62,7 +62,7 @@
       </form>
     </section>
 
-    <section id="vista-dades" hidden>
+    <section id="vista-dades" class="omple" hidden>
       <header>
         <div>
           <h1>Dades</h1>
@@ -89,15 +89,17 @@
           <input type="file" id="fitxer" accept=".xlsx,.xls,.html,.htm" hidden>
         </div>
         <p class="nota"><span id="explicacio"></span> <a id="plantilla">Descarrega la plantilla Excel</a></p>
-        <table>
-          <thead id="capcalera"></thead>
-          <tbody id="files"></tbody>
-        </table>
-        <p id="buit" class="buit"></p>
+        <div class="desplaca">
+          <table>
+            <thead id="capcalera"></thead>
+            <tbody id="files"></tbody>
+          </table>
+          <p id="buit" class="buit"></p>
+        </div>
       </div>
     </section>
 
-    <section id="vista-carrega" hidden>
+    <section id="vista-carrega" class="omple" hidden>
       <header>
         <div>
           <h1>Càrrega</h1>
@@ -119,15 +121,17 @@
         </div>
         <p class="nota"><span id="explicacio-feina"></span> <a id="plantilla-feina" href="/plantilla?taula=carrega">Descarrega la plantilla Excel</a></p>
         <ul id="avisos-feina" class="avisos"></ul>
-        <table>
-          <thead id="capcalera-feina"></thead>
-          <tbody id="files-feina"></tbody>
-        </table>
-        <p id="buit-feina" class="buit"></p>
+        <div class="desplaca">
+          <table>
+            <thead id="capcalera-feina"></thead>
+            <tbody id="files-feina"></tbody>
+          </table>
+          <p id="buit-feina" class="buit"></p>
+        </div>
       </div>
     </section>
 
-    <section id="vista-desiderates" hidden>
+    <section id="vista-desiderates" class="omple" hidden>
       <header>
         <div>
           <h1>Desiderates</h1>
@@ -146,14 +150,19 @@
         </div>
         <p class="nota">Per recollir-les, descarrega l'Excel, omple'l i torna'l a importar. També es poden posar aquí,
           amb «Edita».</p>
-        <label class="marca-opcio limit">Hores lliures que pot demanar cada docent, com a màxim
-          <input type="number" id="limit-desiderates" min="0" max="40"></label>
-        <p class="nota" id="recompte-docents"></p>
-        <table>
-          <thead id="capcalera-desiderates"></thead>
-          <tbody id="files-desiderates"></tbody>
-        </table>
-        <p id="buit-desiderates" class="buit"></p>
+        <div class="eines">
+          <label class="marca-opcio limit">Hores lliures que pot demanar cada docent, com a màxim
+            <input type="number" id="limit-desiderates" min="0" max="40"></label>
+          <span class="espai"></span>
+          <p class="nota" id="recompte-docents"></p>
+        </div>
+        <div class="desplaca">
+          <table>
+            <thead id="capcalera-desiderates"></thead>
+            <tbody id="files-desiderates"></tbody>
+          </table>
+          <p id="buit-desiderates" class="buit"></p>
+        </div>
       </div>
     </section>
 
@@ -171,28 +180,42 @@
           <button id="genera-tot">Genera tots els blocs</button>
           <label class="marca-opcio"><input type="checkbox" id="sense-forats"> Els grups sense hores lliures entremig</label>
         </div>
-        <label class="marca-opcio"><input type="checkbox" id="travessa"> Les sessions de més d'una hora poden tenir
-          l'esbarjo al mig (en aquest bloc)</label>
-        <fieldset class="regles">
-          <legend>Regles del professorat (per a tots els blocs)</legend>
-          <label>Hores lliures entre classes, com a màxim per setmana
-            <select id="regla-forats">
-              <option value="">Sense límit</option><option>0</option><option>1</option><option>2</option>
-              <option>3</option><option>4</option><option>5</option><option>6</option>
-            </select></label>
-          <label>El dia que té classe, en té almenys
-            <select id="regla-minim">
-              <option value="">Sense mínim</option><option value="2">2 hores</option><option value="3">3 hores</option>
-            </select></label>
-        </fieldset>
-        <fieldset class="regles">
-          <legend>Guàrdies</legend>
-          <label>Docents de guàrdia a cada hora, en aquest bloc
-            <input type="number" id="guardia-docents" min="0" max="20"></label>
-          <label>Guàrdies per docent a la setmana, com a màxim
-            <input type="number" id="guardia-maxim" min="0" max="30"></label>
-        </fieldset>
-        <p class="nota" id="estat-guardies"></p>
+        <div class="estats">
+          <p class="nota" id="estat-genera" role="status"></p>
+          <p class="nota" id="estat-guardies"></p>
+        </div>
+        <ul id="avisos-genera" class="avisos"></ul>
+        <p class="error" id="error-genera" role="alert"></p>
+        <div class="plegables">
+        <details class="reunions">
+          <summary>Regles i guàrdies</summary>
+          <label class="marca-opcio"><input type="checkbox" id="travessa"> Les sessions de més d'una hora poden tenir
+            l'esbarjo al mig (en aquest bloc)</label>
+          <fieldset class="regles">
+            <legend>Regles del professorat (per a tots els blocs)</legend>
+            <label>Hores lliures entre classes, com a màxim per setmana
+              <select id="regla-forats">
+                <option value="">Sense límit</option><option>0</option><option>1</option><option>2</option>
+                <option>3</option><option>4</option><option>5</option><option>6</option>
+              </select></label>
+            <label>El dia que té classe, en té almenys
+              <select id="regla-minim">
+                <option value="">Sense mínim</option><option value="2">2 hores</option><option value="3">3 hores</option>
+              </select></label>
+          </fieldset>
+          <fieldset class="regles">
+            <legend>Guàrdies</legend>
+            <label>Docents de guàrdia a cada hora, en aquest bloc
+              <input type="number" id="guardia-docents" min="0" max="20"></label>
+            <label>Guàrdies per docent a la setmana, com a màxim
+              <input type="number" id="guardia-maxim" min="0" max="30"></label>
+          </fieldset>
+          <p class="nota">Es respecten els torns i les hores de cada grup (es trien a «Càrrega», «Hores per grup»),
+            els esbarjos, el repartiment i les files «Alhora», i cap docent, grup ni aula té dues classes a la
+            vegada. Qui té menys hores que el mínim en total queda fora d'aquesta regla. «Genera tots els blocs»
+            els calcula junts, i és com millor es compleixen les regles. Les desiderates obligatòries (pas 3) es
+            compleixen sempre; les altres, si l'horari surt.</p>
+        </details>
         <details class="reunions">
           <summary id="reunions-titol">Reunions</summary>
           <p class="nota">A les hores de reunió, qui hi va no té classe ni guàrdia. Són per a tots els blocs.</p>
@@ -208,19 +231,13 @@
           <select id="materia-tria" aria-label="Matèria"></select>
           <table class="quadricula" id="materia-graella"></table>
         </details>
-        <p class="nota" id="estat-genera" role="status"></p>
-        <ul id="avisos-genera" class="avisos"></ul>
-        <p class="error" id="error-genera" role="alert"></p>
-        <p class="nota">Es respecten els torns i les hores de cada grup (es trien a «Càrrega», «Hores per grup»), els esbarjos, el repartiment i les files «Alhora», i cap docent, grup ni aula
-          té dues classes a la vegada. Qui té menys hores que el mínim en total queda fora d'aquesta regla.
-          «Genera tots els blocs» els calcula junts, i és com millor es compleixen les regles.
-          Les desiderates obligatòries (pas 3) es compleixen sempre; les altres, si l'horari surt.</p>
+        </div>
       </div>
 
       <div id="resultat">
-        <nav id="vistes-horari" class="pestanyes" aria-label="Com es veu l'horari"></nav>
         <div class="targeta">
           <div class="eines">
+            <nav id="vistes-horari" class="pestanyes" aria-label="Com es veu l'horari"></nav>
             <select id="codi-horari" aria-label="Tria què vols veure"></select>
             <span class="espai"></span>
             <button id="baixa-graella">Descarrega l'Excel</button>
@@ -242,6 +259,16 @@
         </div>
       </header>
 
+      <details class="targeta" id="pendents">
+        <summary>Problemes pendents <span class="compte" id="compte-pendents"></span></summary>
+        <div class="eines">
+          <p class="nota" id="nota-pendents"></p>
+          <span class="espai"></span>
+          <button id="descarrega-pendents">Descarrega en Excel</button>
+        </div>
+        <ul id="llista-pendents"></ul>
+      </details>
+
       <div class="targeta">
         <div class="eines">
           <select id="vista-retoc" aria-label="Com es veu l'horari">
@@ -249,29 +276,19 @@
             <option value="docent">Per docent</option>
           </select>
           <select id="codi-retoc" aria-label="Tria què vols veure"></select>
+          <p class="nota" id="ajuda-retoc"></p>
           <span class="espai"></span>
           <button id="desfes">Desfés l'últim canvi</button>
         </div>
-        <p class="nota" id="ajuda-retoc"></p>
         <table class="graella retoc">
           <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
           <tbody id="graella-retoc"></tbody>
         </table>
         <div id="detall-retoc" role="status"></div>
       </div>
-
-      <div class="targeta" id="pendents">
-        <div class="eines">
-          <h2>Problemes pendents <span class="compte" id="compte-pendents"></span></h2>
-          <span class="espai"></span>
-          <button id="descarrega-pendents">Descarrega en Excel</button>
-        </div>
-        <p class="nota" id="nota-pendents"></p>
-        <ul id="llista-pendents"></ul>
-      </div>
     </section>
 
-    <section id="vista-registre" hidden>
+    <section id="vista-registre" class="omple" hidden>
       <header>
         <div>
           <h1>Registre</h1>
@@ -288,15 +305,17 @@
           <button id="descarrega-registre">Descarrega en Excel</button>
         </div>
         <p class="nota">Es desa només en aquest ordinador. Mirar pantalles no s'hi apunta.</p>
-        <table id="taula-registre">
-          <thead id="capcalera-registre"></thead>
-          <tbody id="files-registre"></tbody>
-        </table>
-        <p id="buit-registre" class="buit"></p>
+        <div class="desplaca">
+          <table id="taula-registre">
+            <thead id="capcalera-registre"></thead>
+            <tbody id="files-registre"></tbody>
+          </table>
+          <p id="buit-registre" class="buit"></p>
+        </div>
       </div>
     </section>
 
-    <section id="vista-copies" hidden>
+    <section id="vista-copies" class="omple" hidden>
       <header>
         <div>
           <h1>Còpies de seguretat</h1>
@@ -309,11 +328,13 @@
       </header>
       <div class="targeta">
         <p class="nota">Les còpies es desen en aquest ordinador. Per si s'espatlla, descarrega les dades de tant en tant i desa-les en un altre lloc.</p>
-        <table>
-          <thead><tr><th>Quan</th><th>Motiu</th><th></th></tr></thead>
-          <tbody id="copies"></tbody>
-        </table>
-        <p id="sense-copies" class="buit">Encara no hi ha cap còpia.</p>
+        <div class="desplaca">
+          <table>
+            <thead><tr><th>Quan</th><th>Motiu</th><th></th></tr></thead>
+            <tbody id="copies"></tbody>
+          </table>
+          <p id="sense-copies" class="buit">Encara no hi ha cap còpia.</p>
+        </div>
       </div>
     </section>
   </main>

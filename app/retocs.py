@@ -120,10 +120,15 @@ class Horari:
 
     def tria(self, ids):
         """La sessió sencera a què pertanyen les sessions clicades."""
+        # Poden ser les d'una sola hora (la casella clicada) o les de totes les hores de la sessió.
         triades = [s for s in self.del_bloc if s['id'] in ids]
-        if not triades or len({(s['dia'], s['pos']) for s in triades}) != 1:
-            raise Error('Aquesta classe ja no és on era. Torna-la a triar.')
-        return self.sencera(triades[0]['dia'], triades[0]['pos'], triades)
+        if triades and len({s['dia'] for s in triades}) == 1:
+            primera = min(s['pos'] for s in triades)
+            inici, durada, files = self.sencera(triades[0]['dia'], primera,
+                                                [s for s in triades if s['pos'] == primera])
+            if all(s in files for s in triades):
+                return inici, durada, files
+        raise Error('Aquesta classe ja no és on era. Torna-la a triar.')
 
     # --- Moure ----------------------------------------------------------------------------------
 

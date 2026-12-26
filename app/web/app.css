@@ -44,23 +44,35 @@ form.targeta { margin-top: 1rem; }
 .camps label { font-size: .9rem; color: var(--suau); }
 .camps input, .camps select { display: block; width: 100%; margin-top: .25rem; color: var(--text); }
 
-/* Contingut */
-main { flex: 1; min-width: 0; padding: 1.75rem 2rem; max-width: 76rem; }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.25rem; }
-h1 { margin: 0; font-size: 1.6rem; }
-header p { margin: 0; color: var(--suau); }
+/* Contingut. La finestra no es desplaça: ho fa aquest espai, i a les llistes només les files. */
+main { flex: 1; min-width: 0; height: 100vh; overflow: auto; display: flex; flex-direction: column;
+  padding: .9rem 1.5rem; max-width: 100rem; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem;
+  margin-bottom: .6rem; }
+header > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .75rem; }
+h1 { margin: 0; font-size: 1.35rem; }
+header p { margin: 0; color: var(--suau); font-size: .85rem; }
 .blocs { display: flex; align-items: center; gap: .5rem; }
 .blocs label { color: var(--suau); }
-.targeta { background: var(--blanc); border: 1px solid var(--vora); border-radius: .75rem; padding: 1rem 1.25rem; }
-.eines { display: flex; gap: .5rem; align-items: center; }
-.eines input[type=search] { width: 18rem; }
+.targeta { background: var(--blanc); border: 1px solid var(--vora); border-radius: .75rem; padding: .7rem 1rem; }
+.eines { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.eines input[type=search] { width: 16rem; }
+.eines .nota { margin: 0; }
 .espai { flex: 1; }
-.nota { color: var(--suau); font-size: .9rem; }
+.nota { color: var(--suau); font-size: .85rem; margin: .35rem 0; }
+.nota:empty { display: none; }
 a { color: var(--accent); }
+
+/* Les llistes ocupen l'alçada de la finestra: botons, filtres i capçaleres sempre a la vista. */
+section.omple { flex: 1; display: flex; flex-direction: column; min-height: 26rem; }
+section.omple > header, section.omple > .pestanyes { flex: none; }
+section.omple > .targeta { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.desplaca { flex: 1; min-height: 0; overflow: auto; }
+.desplaca thead { position: sticky; top: 0; z-index: 1; background: var(--blanc); box-shadow: 0 1px 0 var(--vora); }
 
 /* Botons i camps */
 button, input, select, .boto {
-  font: inherit; color: inherit; padding: .45rem .8rem;
+  font: inherit; color: inherit; padding: .3rem .7rem;
   background: var(--blanc); border: 1px solid var(--vora); border-radius: .5rem;
 }
 button, .boto { cursor: pointer; text-decoration: none; display: inline-block; }
@@ -75,25 +87,28 @@ button:disabled { cursor: default; color: #a3a8b3; background: transparent; }
 .vermell:hover, #esborra-bloc:hover { color: var(--vermell); }
 
 /* Pestanyes */
-.pestanyes { display: flex; gap: .25rem; margin-bottom: .75rem; }
+.pestanyes { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .5rem; }
 .pestanyes button { border-color: transparent; background: transparent; color: var(--suau); }
 .pestanyes button.activa { background: var(--blanc); border-color: var(--vora); color: var(--text); font-weight: 600; }
+.eines .pestanyes { margin: 0 .75rem 0 0; }
+.eines .pestanyes button.activa { background: var(--accent-suau); border-color: transparent; color: var(--accent); }
 .estat { padding: .1rem .55rem; border-radius: 1rem; font-size: .8rem; }
 .estat.be { background: #e6f4ea; color: #1e6b34; }
 .estat.falta { background: #fdf1dc; color: #8a5300; }
 .estat.sobra { background: #fbe9e7; color: var(--vermell); }
 .apagat { color: var(--suau); font-style: italic; }
-.avisos { margin: 0 0 .75rem; padding: 0; list-style: none; color: #8a5300; font-size: .9rem; }
+.avisos { margin: .35rem 0; padding: 0; list-style: none; color: #8a5300; font-size: .85rem; flex: none;
+  max-height: 5.5rem; overflow-y: auto; }
 .avisos:empty { display: none; }
 .compte { margin-left: .5rem; padding: 0 .45rem; border-radius: 1rem; background: var(--accent-suau); color: var(--accent); font-size: .8rem; }
 
 /* Taules */
-table { width: 100%; border-collapse: collapse; }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; line-height: 1.35; }
 th { font-size: .8rem; font-weight: 600; color: var(--suau); text-align: left; }
-th, td { padding: .45rem .6rem; border-bottom: 1px solid var(--vora); }
+th, td { padding: .25rem .5rem; border-bottom: 1px solid var(--vora); }
 tbody tr:hover { background: var(--fons); }
 td:last-child { text-align: right; white-space: nowrap; width: 1%; }
-td button { padding: .2rem .5rem; font-size: .9rem; }
+td button { padding: 0 .4rem; font-size: .8rem; }
 th .ordena { border: 0; background: transparent; padding: 0; font-weight: inherit; color: inherit; text-align: left; }
 th .ordena::after { content: '↕'; margin-left: .35rem; opacity: .35; }
 th[aria-sort] { color: var(--accent); }
@@ -101,7 +116,7 @@ th[aria-sort=ascending] .ordena::after { content: '▲'; opacity: 1; }
 th[aria-sort=descending] .ordena::after { content: '▼'; opacity: 1; }
 thead tr:has(+ tr.filtres) th { border-bottom: 0; }
 tr.filtres th { padding-top: 0; font-weight: 400; }
-tr.filtres input, tr.filtres select { width: 100%; min-width: 4.5rem; padding: .2rem .4rem; color: var(--text); }
+tr.filtres input, tr.filtres select { width: 100%; min-width: 4rem; padding: .1rem .25rem; color: var(--text); }
 thead tr:hover { background: none; }
 .recompte { font-size: .85rem; color: var(--suau); white-space: nowrap; }
 .buit { text-align: center; color: var(--suau); padding: 1.5rem 0; margin: 0; }
@@ -134,18 +149,27 @@ p.error { color: var(--vermell); }
 /* Horari */
 .marca-opcio { display: flex; align-items: center; gap: .4rem; margin-left: .5rem; }
 .targeta > .marca-opcio { margin: .6rem 0 0; }
-#resultat { margin-top: 1rem; }
-.graella { table-layout: fixed; margin-top: .75rem; }
-.graella th:first-child { width: 6.5rem; }
+#resultat { margin-top: .6rem; }
+.graella { table-layout: fixed; margin-top: .4rem; }
+.graella th:first-child { width: 6rem; }
+.graella th, .graella td { padding: .15rem .25rem; }
 .graella td { vertical-align: top; border-left: 1px solid var(--vora); }
-.graella td:first-child { border-left: 0; white-space: nowrap; color: var(--suau); font-size: .85rem; }
+.graella td:first-child { border-left: 0; white-space: nowrap; color: var(--suau); font-size: .8rem; }
 .graella td:last-child { text-align: left; white-space: normal; width: auto; }
-.classe { background: var(--accent-suau); border-radius: .4rem; padding: .2rem .45rem; font-size: .85rem;
-  overflow-wrap: break-word; }
-.classe + .classe { margin-top: .25rem; }
+.classe { background: var(--accent-suau); border-radius: .35rem; padding: .1rem .35rem; font-size: .8rem;
+  line-height: 1.25; overflow-wrap: break-word; }
+.classe + .classe { margin-top: .15rem; }
 .classe small { display: block; color: var(--suau); }
-.graella tr.esbarjo td { padding-top: .1rem; padding-bottom: .1rem; font-size: .75rem; color: var(--suau); }
-.regles { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 1rem 0 .75rem; padding: 0; border: 0; font-size: .9rem; }
+/* Els textos llargs es retallen a dues línies; sencers, en passar-hi el ratolí. */
+.retalla .classe span, .retalla .classe small { display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.graella tr.esbarjo td { padding-top: 0; padding-bottom: 0; font-size: .7rem; color: var(--suau); }
+.plegables { display: flex; flex-wrap: wrap; align-items: start; gap: .35rem 1.75rem; margin-top: .35rem; }
+.plegables details { margin: 0; }
+.plegables details[open] { flex-basis: 100%; }
+.estats { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+#codi-horari { max-width: 13rem; }
+.regles { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .75rem 0 .5rem; padding: 0; border: 0; font-size: .9rem; }
 .regles legend { padding: 0; margin-bottom: .35rem; font-weight: 600; }
 .regles label { display: flex; align-items: center; gap: .5rem; }
 .regles select { width: auto; }
@@ -162,7 +186,7 @@ p.error { color: var(--vermell); }
 .quadricula th button { padding: .1rem .4rem; font-size: .85rem; white-space: nowrap; }
 
 /* Desiderates */
-.limit { margin: .5rem 0; font-size: .9rem; }
+.limit { margin: .35rem 0; font-size: .85rem; }
 .limit input { width: 5rem; }
 dialog:has(.desiderata) { width: 52rem; }
 .desiderata { display: flex; gap: 1.5rem; align-items: flex-start; }
@@ -182,7 +206,7 @@ dialog:has(.desiderata) { width: 52rem; }
 
 /* Retocs */
 .retoc button.classe { display: block; width: 100%; text-align: left; border: 2px solid transparent; font: inherit;
-  font-size: .85rem; color: var(--text); cursor: pointer; }
+  font-size: .8rem; padding: 0 .25rem; color: var(--text); cursor: pointer; }
 .retoc button.classe:hover { border-color: var(--accent); }
 .retoc .classe.triada { border-color: var(--accent); background: #fff; }
 .retoc .classe.fixa { background: var(--fons); }
@@ -196,13 +220,14 @@ dialog:has(.desiderata) { width: 52rem; }
 #detall-retoc:not(:empty) { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--vora);
   padding: .25rem 0 .75rem; max-height: 9rem; overflow-y: auto; }
 
-#pendents h2 { margin: 0; font-size: 1.05rem; }
-#llista-pendents { margin: 0; padding: 0; list-style: none; }
+#pendents { margin-bottom: .6rem; padding-top: .4rem; padding-bottom: .4rem; }
+#pendents summary { cursor: pointer; font-weight: 600; }
+#llista-pendents { margin: 0; padding: 0; list-style: none; max-height: 14rem; overflow-y: auto; }
+#ajuda-retoc { flex: 1 1 14rem; }
 #llista-pendents li { border-bottom: 1px solid var(--vora); }
 #llista-pendents button { width: 100%; text-align: left; color: var(--vermell); font-size: .9rem; }
 
 /* Registre */
 #files-registre td:first-child { white-space: nowrap; }
 #files-registre td:nth-child(4) { overflow-wrap: anywhere; white-space: pre-line; }
-#error-genera { white-space: pre-line; }
-#pendents { margin-top: 1rem; }
+#error-genera { white-space: pre-line; margin: .35rem 0; }

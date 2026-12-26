@@ -73,7 +73,7 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    pot anar. Si el grup ja hi té classe, s'intercanvien. Les files «Alhora» i les sessions de més d'una hora es
    mouen senceres. «Desfés l'últim canvi» torna enrere. Tornar a generar el bloc esborra els retocs (abans avisa).
 
-   Sota l'horari hi ha els **problemes pendents** del bloc: tot el que ara no es compleix, vingui d'un retoc o no.
+   A dalt de l'horari, plegats, hi ha els **problemes pendents** del bloc: tot el que ara no es compleix, vingui d'un retoc o no.
    Clicant-ne un s'obre l'horari afectat, amb les hores en vermell. Cada problema desapareix quan es resol, i la
    llista es pot descarregar en Excel.
 
