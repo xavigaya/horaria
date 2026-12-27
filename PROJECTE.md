@@ -8,7 +8,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 2: saltada.**
 - **Fase 3: donada per bona.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent.
 - **Millores abans de la fase 4: fetes.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de les llistes en Excel, plantilles amb exemple i ordre i filtres per columna.
-- **Fase 4: programada, pendent que la provis.** Es genera un bloc amb el FET i es veu per grup, docent i aula. Només s'ha provat amb dades inventades (20 grups de 30 hores: menys d'un segon).
+- **Fase 4: donada per bona** (27/12/2026). Es genera un bloc amb el FET i es veu per grup, docent i aula. Provada amb les dades reals d'Informàtica: 461 hores en uns 2 segons, sense cap xoc.
 - **Fase 5: programada, pendent que la provis.**
 - **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
 - **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
@@ -23,7 +23,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 
 ## Desdoblaments
 
-«Càrrega», «Hores per grup», columna **Desdoblament de**: de quin grup (o grups) surten els alumnes. Sortint de la prova de la fase 4: el programa els tractava com a alumnes diferents i solapava classes. **Programat, pendent que el provis.**
+«Càrrega», «Hores per grup», columna **Desdoblament de**: de quin grup (o grups) surten els alumnes. Sortint de la prova de la fase 4: el programa els tractava com a alumnes diferents i solapava classes. **Donat per bo a Informàtica.** A ESO i Batxillerat, ajornat: encara no s'ha dit quins grups són desdoblaments, i el programa no pot avisar si coincideixen amb el grup sencer.
 
 ## Fase 5: regles triades
 
