@@ -109,7 +109,7 @@ class ProvesGenera(Escola):
         entrades = [e for f in genera.graella(self.db, BLOC, 'docent', 'P2')['files']
                     for casella in f['caselles'] for e in casella]
         self.assertEqual(len([e for e in entrades if e[0] != 'Guàrdia']), 8)
-        self.assertIn(['1A, 1B · FRA', 'A1'], entrades)
+        self.assertIn(['1A\n1B\nFRA', 'A1'], entrades)
         llibre = openpyxl.load_workbook(io.BytesIO(exporta.horari(self.db, BLOC, 'grup')))
         self.assertEqual(llibre.sheetnames, ['1A', '1B'])
         self.assertEqual(llibre['1A'].max_row, 1 + len(carrega.franges(self.db)))

@@ -467,8 +467,9 @@ def graella(db, bloc, vista, codi):
         if trimestre:
             materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
         qui = '\n'.join(genera._qui(p, h.noms) for p in profs.split(', ')) if profs else ''  # un a sota l'altre
-        grups = ', '.join(sorted({h.g(s['grup']) for s in files}))
-        text, detall = (materia, (qui, aula)) if vista == 'grup' else (f'{grups} · {materia}', (aula,))
+        llista = sorted({h.g(s['grup']) for s in files})  # un a sota l'altre, i la matèria a part
+        que = ('\n' if len(llista) > 1 else ' · ').join(['\n'.join(llista), materia])
+        text, detall = (materia, (qui, aula)) if vista == 'grup' else (que, (aula,))
         # Les d'altres blocs es veuen, però es mouen triant el seu bloc.
         return {'text': text, 'detall': ('\n' if '\n' in qui else ' · ').join(x for x in detall if x),
                 'ids': [s['id'] for s in files] if del_bloc == bloc else []}

@@ -859,7 +859,8 @@ def graella(db, bloc, vista, codi):
         if trimestre:
             materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
         profs = '\n'.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''  # un a sota l'altre
-        que = f'{", ".join(sorted(nom_grup.get(g, g) for g in grups))} · {materia}'
+        llista = sorted(nom_grup.get(g, g) for g in grups)  # un a sota l'altre, i la matèria a part
+        que = ('\n' if len(llista) > 1 else ' · ').join(['\n'.join(llista), materia])
         primera, segona = {'grup': (materia, (profs, aula)), 'docent': (que, (aula,)), 'aula': (que, (profs,))}[vista]
         return [primera, ('\n' if '\n' in profs else ' · ').join(x for x in segona if x)]
 
