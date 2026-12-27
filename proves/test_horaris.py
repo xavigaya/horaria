@@ -29,6 +29,9 @@ class AmbHorari(Base):
         carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': 'P001', 'hores': '3', 'repartiment': '2+1'})
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'hores': '30', 'torn': 'tot',
                                         'desde': '2', 'fins': '9', 'primera': '0'})
+        with self.db:
+            dades.desa(self.db, 'grups', {'codi': '1AA', 'bloc': BLOC}, 'nova')
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1AA', 'torn': 'mati', 'origens': '1A'})
         carrega.desa_previsio(self.db, {'tipus': 'docent', 'codi': 'P001', 'hores': '12'})
         carrega.esborra_franja(self.db, 12)
         carrecs.desa(self.db, {'codi': 'P001', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'lectiva'})

@@ -53,10 +53,12 @@ def _taules(db):
     taules['carrecs'] = ([*carrecs.TITOLS, 'Nom del professorat'], [
         [c['codi'], c['nom'], c['hores'], carrecs.TIPUS[c['tipus']], genera.noms_de(c['codi'], noms)]
         for c in feina['carrecs']])
-    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'], [
+    taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat',
+                               'Desdoblament de'], [
         [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], f'{g["inici"]}–{g["final"]}',
          'Sí' if g['primera'] else 'No', g['aula'], g['assignades'], g['previstes'],
-         g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles'])]
+         g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles']),
+         ', '.join(g['origens'])]
         for g in feina['quadre']['grups']])
     taules['hores-docents'] = (['Docent', 'Nom', 'Departament', 'Classe', 'Càrrecs lectius', 'Previstes', 'Estat',
                                 'Reunions', 'Altres de permanència', 'Guàrdies', 'Permanència', 'Màxim'], [
@@ -242,7 +244,8 @@ def importa_tot(db, contingut):
         carrega.desa_previsio(db, {'tipus': 'grup', 'codi': f['Grup'], 'hores': f['Previstes'],
                                    'torn': torns.get(f['Torn']), 'aula': f.get('Aula', ''),
                                    'desde': inicis.get(inici, ''), 'fins': finals.get(final, ''),
-                                   'primera': {'Sí': '1', 'No': '0'}.get(f.get('Comença a primera'), '')})
+                                   'primera': {'Sí': '1', 'No': '0'}.get(f.get('Comença a primera'), ''),
+                                   'origens': f.get('Desdoblament de', '')})
     for f in files('hores-docents'):
         carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})
     if FULLS['desiderates'] in fulls:

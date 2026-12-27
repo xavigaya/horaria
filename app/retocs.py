@@ -66,6 +66,9 @@ class Horari:
         grups = [g for g in carrega.quadre(db)['grups'] if g['bloc'] == bloc]
         self.hores_grup = {g['codi']: {pos[f['num']] for f in carrega.hores_del_grup(
             classes, g['torn'], g['desde'], g['fins'])} for g in grups}
+        # Els grups que comparteixen alumnes: el grup sencer i cada un dels seus desdoblaments.
+        self.parelles = carrega.parelles({g['codi']: g['origens'] for g in grups if g['origens']},
+                                         {s['grup'] for s in self.del_bloc} & set(self.hores_grup))
         self.primera = {g['codi'] for g in grups if g['primera']}
         self.travessa = genera.travessa_esbarjo(db, bloc)
         self.regles = genera.regles(db)
@@ -73,6 +76,18 @@ class Horari:
     def g(self, grup):
         """Com s'ensenya un grup."""
         return self.noms_grups.get(grup, grup)
+
+    def _comparteixen(self, a, b):
+        return (a, b) in self.parelles or (b, a) in self.parelles
+
+    def _alumnes(self, grups):
+        """Els conjunts d'alumnes d'aquests grups que fan el mateix horari: cada un, amb els grups on va."""
+        lligats = {g for parella in self.parelles for g in parella}
+        return ([(g,) for g in sorted(grups) if g not in lligats]
+                + [parella for parella in self.parelles if set(parella) & set(grups)])
+
+    def _qui_son(self, conjunt):
+        return self.g(conjunt[0]) if len(conjunt) == 1 else f'{self.g(conjunt[0])} amb {self.g(conjunt[1])}'
 
     def m(self, materia):
         return self.noms_materies.get(materia, materia)
@@ -202,6 +217,8 @@ class Horari:
                 problemes += [f'L\'aula {s["aula"]} ja l\'ocupa {self.g(o["grup"])}.' for o in altres if o['aula'] == s['aula']]
             problemes += [f'{self.g(s["grup"])} ja té {self.m(o["materia"])} a aquesta hora.' for o in altres
                           if o['grup'] == s['grup']]
+            problemes += [f'{self.g(s["grup"])} comparteix alumnes amb {self.g(o["grup"])}, que té {self.m(o["materia"])} '
+                          'a aquesta hora.' for o in altres if self._comparteixen(s['grup'], o['grup'])]
             if (dia, num) in self.vetades.get(s['materia'], ()):
                 problemes.append(f'{self.m(s["materia"])} no es pot fer a aquesta hora.')
         problemes += self._sessions_partides(mogudes, canvis)
@@ -228,19 +245,23 @@ class Horari:
 
     def _dels_grups(self, mogudes, noves):
         problemes = []
-        for grup in sorted({s['grup'] for s in mogudes}):
+        moguts = sorted({s['grup'] for s in mogudes})
+        for conjunt in self._alumnes(moguts):  # les hores lliures i la primera hora, per alumne
+            qui = self._qui_son(conjunt)
+            for dia in range(len(DIES)):
+                antes, ara = ({s['pos'] for s in files if s['grup'] in conjunt and s['dia'] == dia}
+                              for files in (self.totes, noves))
+                nom = DIES[dia].lower()
+                if self.sense_forats and _forats(ara) > _forats(antes):
+                    problemes.append(f'{qui} quedaria amb hores lliures entremig el {nom}.')
+                primera = self._primera_hora(conjunt)
+                if primera is not None and ara and primera not in ara and (primera in antes or not antes):
+                    problemes.append(f'{qui} no començaria a primera hora el {nom}.')
+        for grup in moguts:
             for dia in range(len(DIES)):
                 abans, despres = ([s for s in files if s['grup'] == grup and s['dia'] == dia]
                                   for files in (self.totes, noves))
-                antes, ara = {s['pos'] for s in abans}, {s['pos'] for s in despres}
                 nom = DIES[dia].lower()
-                if self.sense_forats and _forats(ara) > _forats(antes):
-                    problemes.append(f'{self.g(grup)} quedaria amb hores lliures entremig el {nom}.')
-                disponibles = self.hores_grup.get(grup)
-                if grup in self.primera and disponibles and ara:
-                    primera = min(disponibles)
-                    if primera not in ara and (primera in antes or not antes):
-                        problemes.append(f'{self.g(grup)} no començaria a primera hora el {nom}.')
                 for materia in sorted({s['materia'] for s in mogudes if s['grup'] == grup}):
                     quantes = [len({s['pos'] for s in files if s['materia'] == materia}) for files in (abans, despres)]
                     maxim = max((self.llarga.get(self._clau(s), 1) for s in despres if s['materia'] == materia),
@@ -248,6 +269,11 @@ class Horari:
                     if quantes[1] > max(quantes[0], maxim):
                         problemes.append(f'{self.g(grup)} tindria {self.m(materia)} més d\'una vegada el {nom}.')
         return problemes
+
+    def _primera_hora(self, conjunt):
+        """L'hora a què han de començar cada dia aquests alumnes, o None si no cal."""
+        hores = set().union(*(self.hores_grup.get(g, ()) for g in conjunt))
+        return min(hores) if hores and any(g in self.primera for g in conjunt) else None
 
     def _dels_docents(self, mogudes, noves):
         maxim, minim = self.regles['forats'], self.regles['minim']
@@ -338,6 +364,9 @@ class Horari:
                         apunta(f'{self.g(a["grup"])} té dues classes alhora, {quan}: '
                                f'{self.m(a["materia"])} i {self.m(b["materia"])}.',
                                [hora], grups, profs)
+                    if self._comparteixen(a['grup'], b['grup']):
+                        apunta(f'{self.g(a["grup"])} i {self.g(b["grup"])} comparteixen alumnes i tenen classe alhora, '
+                               f'{quan}: {self.m(a["materia"])} i {self.m(b["materia"])}.', [hora], grups, profs)
 
     def _hores_prohibides(self, apunta):
         """Classes durant una reunió, en una hora vetada a la matèria o fora de les hores del grup."""
@@ -405,18 +434,18 @@ class Horari:
                                [(dia, p) for p in posicions], [grup], qui)
 
     def _setmana_dels_grups(self, apunta):
-        for grup in sorted({s['grup'] for s in self.del_bloc}):
-            disponibles = self.hores_grup.get(grup)
+        for conjunt in self._alumnes({s['grup'] for s in self.del_bloc}):
+            qui, primera = self._qui_son(conjunt), self._primera_hora(conjunt)
             for dia in range(len(DIES)):
-                te = {s['pos'] for s in self.del_bloc if s['grup'] == grup and s['dia'] == dia}
+                te = {s['pos'] for s in self.del_bloc if s['grup'] in conjunt and s['dia'] == dia}
                 if not te:
                     continue
                 nom = DIES[dia].lower()
                 if self.sense_forats and _forats(te):
-                    apunta(f'{self.g(grup)} té hores lliures entremig el {nom}.',
-                           [(dia, p) for p in range(min(te), max(te)) if p not in te], [grup])
-                if grup in self.primera and disponibles and min(disponibles) not in te:
-                    apunta(f'{self.g(grup)} no comença a primera hora el {nom}.', [(dia, min(disponibles))], [grup])
+                    apunta(f'{qui} té hores lliures entremig el {nom}.',
+                           [(dia, p) for p in range(min(te), max(te)) if p not in te], list(conjunt))
+                if primera is not None and primera not in te:
+                    apunta(f'{qui} no comença a primera hora el {nom}.', [(dia, primera)], list(conjunt))
 
     def _setmana_dels_docents(self, apunta):
         maxim, minim = self.regles['forats'], self.regles['minim']

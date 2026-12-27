@@ -49,6 +49,8 @@ COLUMNES_NOVES = (
     ('sessio', 'trimestre', 'integer not null default 0'),
     ('generat', 'retocat', 'integer not null default 0'),
     ('materies', 'hores_dia', "text not null default ''"),
+    # Els grups d'on surten els alumnes d'un desdoblament (codis separats per comes).
+    ('grup_config', 'origens', "text not null default ''"),
 )
 
 # Les franges de partida: número (el d'iEduca), inici, final i tipus. Es poden canviar des del programa.
@@ -143,6 +145,11 @@ def desa(db, taula, fila, mode='fusiona'):
         valors = {c: valors[c] or actual[i] or '' for i, c in enumerate(camps)}
     if 'bloc' in camps and valors['bloc'] not in blocs(db):
         raise Error('Tria un bloc que existeixi.')
+    if taula == 'grups' and actual and actual[camps.index('bloc')] != valors['bloc']:
+        for fill, origens in desdoblaments(db).items():
+            if valors['codi'] == fill or valors['codi'] in origens:
+                raise Error(f'«{valors["codi"]}» no pot canviar de bloc: hi ha un desdoblament (es treu a «Càrrega», '
+                            '«Hores per grup»).')
     if valors.get('hores_dia', '').casefold() == 'per defecte':
         valors['hores_dia'] = ''
     if valors.get('hores_dia', '') not in HORES_DIA:
@@ -150,6 +157,12 @@ def desa(db, taula, fila, mode='fusiona'):
     marques = ','.join('?' * len(camps))
     db.execute(f'insert or replace into {taula}({",".join(camps)}) values({marques})', [valors[c] for c in camps])
     return 'actualitzada' if actual else 'nova'
+
+
+def desdoblaments(db):
+    """{desdoblament: [grups d'on surten els seus alumnes]}."""
+    return {codi: origens.split(', ') for codi, origens in
+            db.execute("select codi, origens from grup_config where origens<>'' order by codi")}
 
 
 def _te_carrega(db, taula, codi):
@@ -176,6 +189,10 @@ def esborra(db, taula, codi):
             db.execute('delete from carrec where codi=?', (codi,))
         elif taula == 'grups':
             db.execute('delete from grup_config where codi=?', (codi,))
+            for fill, origens in desdoblaments(db).items():
+                if codi in origens:
+                    db.execute('update grup_config set origens=? where codi=?',
+                               (', '.join(o for o in origens if o != codi), fill))
 
 
 def tot(db):

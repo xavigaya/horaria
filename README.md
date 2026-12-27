@@ -28,6 +28,10 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    «Hores per grup» també s'importa: el més fàcil és descarregar-ne l'Excel, omplir-lo i tornar-lo a importar.
    Una cel·la buida no canvia res.
    L'aula es posa a cada assignació, o a «Hores per grup» com a aula del grup.
+   **Desdoblaments:** si un grup és una part d'un altre, a «Hores per grup» es diu de quin («Desdoblament de»). Si té
+   alumnes de dos grups, es posen tots dos. El programa no posa mai classe alhora al grup sencer i al desdoblament,
+   i les hores lliures i la primera hora les mira per alumne. Els desdoblaments entre ells sí que poden coincidir.
+   Avisa si les hores d'un alumne no caben a la setmana. A l'Excel, «Cap» treu el desdoblament.
    **Càrrecs** (tutoria, cap de departament, coordinacions, biblioteca, guàrdia TIC…): docent, hores setmanals i
    d'on surten: **Lectiva** (resta de les 18 hores de classe), **Permanència** (dins les 6 hores de permanència
    al centre) o **A part** (no resta d'enlloc, com les de direcció). Es posen a mà o s'importen d'un Excel. No

@@ -3,7 +3,7 @@ import unittest
 
 from test_genera import BLOC, Escola
 
-from app import dades, genera, retocs, sense_grup
+from app import carrega, dades, genera, retocs, sense_grup
 
 DILLUNS, DIMARTS = 0, 1
 
@@ -74,6 +74,17 @@ class ProvesRetocs(Escola):
         d = self.desti(self.ids('1A', 1, 'MAT'), DILLUNS, 2)
         self.assertIn('La sessió de MAT de 1A quedaria partida per l\'esbarjo.', d['problemes'])
         self.assertIn('P1 ja té 1B (MAT) a aquesta hora.', d['problemes'])
+
+    def test_avisa_si_un_desdoblament_xoca_amb_el_grup_sencer(self):
+        self.assertFalse(any('comparteixen' in t for t in self.pendents()))
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1B', 'torn': 'mati', 'primera': '1', 'origens': '1A'})
+        self.assertEqual(sum('1A i 1B comparteixen alumnes i tenen classe alhora' in t for t in self.pendents()), 2)
+        # Entre tots dos grups, els alumnes no tenen cap hora lliure: abans sí que constava.
+        self.assertFalse(any('hores lliures' in t for t in self.pendents()))
+        d = self.desti(self.ids('1B', 1, 'LLE'), DILLUNS, 4)
+        self.assertIn('1B comparteix alumnes amb 1A, que té FRA a aquesta hora.', d['problemes'])
+        d = self.desti(self.ids('1B', 1, 'LLE'), DILLUNS, 5)
+        self.assertEqual((d['estat'], d['problemes']), ('be', []))
 
     def test_no_es_parteix_una_sessio_llarga(self):
         lle = self.ids('1A', 3, 'LLE')

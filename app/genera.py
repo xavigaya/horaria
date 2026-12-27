@@ -313,6 +313,13 @@ def problema(db, *blocs):
     index = {f['num']: i for i, f in enumerate(franges)}
     hores_grup = {codi: [index[f['num']] for f in carrega.hores_del_grup(
         [franges[i] for i in classes], g['torn'], g['desde'], g['fins'])] for codi, g in grups.items()}
+    # Els desdoblaments comparteixen alumnes amb el grup sencer: no poden tenir classe a la mateixa hora.
+    origens = {codi: g['origens'] for codi, g in grups.items() if g['origens']}
+    amb_feina = {a['grup'] for a in files}
+    comparteixen = carrega.parelles(origens, amb_feina)
+    sobren = carrega.no_hi_caben(grups.values(), [franges[i] for i in classes], origens)
+    if sobren:
+        raise Error('\n'.join(sobren) + '\nRevisa «Càrrega»: les hores assignades o fins a quina hora fan classe.')
     limitades = vetades(db)
     bloc_de = {codi: g['bloc'] for codi, g in grups.items()}
 
@@ -358,12 +365,22 @@ def problema(db, *blocs):
             quin = _qui(codi, noms_docents(db)) if tipus == 'El docent' else codi
             raise Error(f'{tipus} {quin} necessita {hores} hores i només n\'hi caben {caben}.')
 
+    for _, _, hi_son in activitats:
+        van = {a['grup'] for a in hi_son}
+        for un, altre in comparteixen:
+            if un in van and altre in van:
+                raise Error(f'Alhora «{hi_son[0]["alhora"]}»: {nom_grup.get(altre, altre)} és un desdoblament de '
+                            f'{nom_grup.get(un, un)} i no poden tenir classe a la mateixa hora.')
     avisos = _comprova_alhora(activitats, nom_materia)
     primera = sorted(codi for codi, g in grups.items() if g['primera'])
-    _comprova_primera_hora(activitats, primera, hores_grup, noms_docents(db), nom_grup)
+    # Qui fa un desdoblament pot començar el dia amb el grup sencer, i al revés: aquests no s'hi compten.
+    lligats = {codi for parella in comparteixen for codi in parella}
+    _comprova_primera_hora(activitats, [g for g in primera if g not in lligats], hores_grup, noms_docents(db), nom_grup)
     p = {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
          'primera': primera}
     r = {clau: valor for clau, valor in regles(db).items() if valor is not None}
+    if comparteixen:
+        p['comparteixen'] = [list(x) for x in comparteixen]
     if r:  # només quan n'hi ha, perquè els horaris fets sense regles no constin com a canviats
         p['regles'] = r
     docents = {x for a in files for x in carrega._separa(a['profs'])}
@@ -474,12 +491,20 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         if x in hores_docent:
             hores_docent[x] += 1
 
+    # Els alumnes que un grup sencer i un desdoblament tenen en comú són un subgrup de tots dos: així el FET no
+    # els posa dues classes a la mateixa hora, i les hores lliures i la primera hora les mira per alumne.
+    comuns = {}
+    for n, parella in enumerate(p.get('comparteixen', [])):
+        for codi in parella:
+            comuns.setdefault(noms['G', codi], []).append(f'C{n}')
+
     _omple(arrel, [
         ('Subjects_List', [('Subject', [('Name', f'M{u}')]) for u in sorted({u for u, *_ in activitats})]
                           + ([('Subject', [('Name', 'FIXA')])] if fixes else [])),
         ('Activity_Tags_List', None),
         ('Teachers_List', [('Teacher', [('Name', x)]) for (tipus, _), x in noms.items() if tipus != 'G']),
-        ('Students_List', [('Year', [('Name', x), ('Number_of_Students', 0)])
+        ('Students_List', [('Year', [('Name', x), ('Number_of_Students', 0),
+                                     *[('Group', [('Name', c), ('Number_of_Students', 0)]) for c in comuns.get(x, ())]])
                            for (tipus, _), x in noms.items() if tipus == 'G']),
         ('Activities_List', [('Activity', [
             *[('Teacher', x) for x in profs], ('Subject', materia), *[('Students', g) for g in grups],
@@ -493,7 +518,22 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
 
     temps = _node(arrel, 'Time_Constraints_List')
     _restriccio(temps, 'ConstraintBasicCompulsoryTime')
-    for codi, lliures in p['hores_grup'].items():
+    # Un alumne pot venir a les hores del grup sencer i a les del desdoblament, que poden ser diferents: al FET, el
+    # grup té lliures les de tots dos, i són les seves classes les que no poden sortir de les seves hores.
+    alumnes = {codi: set(lliures) for codi, lliures in p['hores_grup'].items()}
+    for un, altre in p.get('comparteixen', []):
+        alumnes[un] |= set(p['hores_grup'][altre])
+        alumnes[altre] |= set(p['hores_grup'][un])
+    for ident, (_, _, hi_son) in enumerate(p['activitats'], 1):
+        seus = {a['grup'] for a in hi_son}
+        if any(alumnes[g] != set(p['hores_grup'][g]) for g in seus):
+            bones = [(d, i) for d in range(len(DIES)) for i in classes
+                     if all(i in p['hores_grup'][g] for g in seus)]
+            _restriccio(temps, 'ConstraintActivityPreferredTimeSlots', [
+                ('Activity_Id', ident), ('Number_of_Preferred_Time_Slots', len(bones)),
+                *[('Preferred_Time_Slot', [('Preferred_Day', DIES[d]), ('Preferred_Hour', hora_fet[i])])
+                  for d, i in bones]])
+    for codi, lliures in alumnes.items():
         fora = [(d, i) for i in classes if i not in lliures for d in range(len(DIES))]
         if ('G', codi) in noms and fora:
             _restriccio(temps, 'ConstraintStudentsSetNotAvailableTimes', [
@@ -623,6 +663,9 @@ def _per_que_no(p, ocupat, sense_forats, segons):
         return 'Si treus o mous alguna reunió, sí que n\'hi ha.'
     if p.get('vetades') and _col_loca({**p, 'vetades': {}}, ocupat, sense_forats, True, segons):
         return 'Si permets més hores a «Matèries a certes hores», sí que n\'hi ha.'
+    if p.get('comparteixen') and _col_loca({**p, 'comparteixen': []}, ocupat, sense_forats, True, segons):
+        return ('El que ho impedeix són els desdoblaments: els alumnes que comparteixen no poden anar a tot. Revisa a '
+                '«Càrrega», «Hores per grup», les seves hores i fins a quina hora fan classe.')
     if sense_forats and _col_loca(p, ocupat, False, False, segons):
         return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
     return 'Revisa les hores del professorat, les aules i les hores de cada grup.'

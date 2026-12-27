@@ -22,6 +22,8 @@ Es treballa per fases, sense terminis. Hi ha un intent anterior a `../creador-ho
   Hi ha grups que no fan servir les primeres ni les últimes hores.
 - Professorat i aules són comuns a tots els blocs. Grups i matèries pertanyen a un bloc.
 - Els blocs es poden generar tots alhora o d'un en un.
+- Hi ha grups que són un desdoblament d'un altre, o de dos: comparteixen alumnes i no poden tenir classe a la
+  mateixa hora que el grup sencer.
 - Regles del professorat, per a tot el centre i opcionals: màxim d'hores lliures setmanals i mínim d'hores al dia.
 - Reunions de departament amb dia i hora fixos.
 - Hi ha matèries que només es poden fer a certes hores.

@@ -9,7 +9,7 @@ const PESTANYES_FEINA = {
 // Columnes que es filtren triant d'una llista; a la resta s'hi escriu.
 const PER_TRIAR_FEINA = {
   assignacions: ['Grup', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula', 'Trimestre'],
-  grups: ['Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+  grups: ['Desdoblament de', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
   carrecs: ['Docent', 'Càrrec', 'Hores', 'Compta com'],
   docents: ['Departament', 'Previstes', 'Estat'],
   franges: ['Tipus'],
@@ -112,12 +112,12 @@ function taulaFeina() {
   }
   if (pestanyaFeina === 'grups') {
     return {
-      columnes: ['Grup', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
+      columnes: ['Grup', 'Desdoblament de', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat'],
       files: feina.quadre.grups.filter(g => g.bloc === $('bloc').value)
         .sort((x, y) => compara(x.nom || x.codi, y.nom || y.codi)).map(g => ({
         clau: g.codi,
-        cerca: `${g.codi} ${g.nom}`,
-        caselles: [g.nom || g.codi, Object.fromEntries(TORNS)[g.torn], `${g.inici}–${g.final}`, g.primera ? 'Sí' : 'No',
+        cerca: `${g.codi} ${g.nom} ${g.origens.map(o => nomDe('grups', o)).join(' ')}`,
+        caselles: [g.nom || g.codi, g.origens.map(o => nomDe('grups', o)).join(', '), Object.fromEntries(TORNS)[g.torn], `${g.inici}–${g.final}`, g.primera ? 'Sí' : 'No',
           g.aula, g.assignades, g.previstes ?? '', g.disponibles,
           estat(g.assignades, g.previstes, g.disponibles)],
         botons: [boto('Edita', () => editaGrup(g))],
@@ -271,6 +271,10 @@ function esborraCarrec(c) {
 // --- Previsions i franges -------------------------------------------------------------------
 
 function editaGrup(g) {
+  // D'on surten els alumnes: dues llistes per triar, o més si ja en té més.
+  const origens = Array.from({length: Math.max(2, g.origens.length)}, (_, i) => `origen${i}`);
+  const possibles = perNom('grups', delBlocTriat().map(x => x.codi)
+    .filter(c => c !== g.codi && !feina.quadre.grups.find(x => x.codi === c)?.origens.length));
   const classes = feina.franges.filter(f => f.tipus === 'classe');
   dialeg({
     titol: `Grup «${g.nom || g.codi}»`,
@@ -285,8 +289,12 @@ function editaGrup(g) {
       {nom: 'hores', etiqueta: 'Hores setmanals previstes (opcional)', valor: g.previstes},
       {nom: 'aula', etiqueta: 'Aula del grup (opcional)', valor: g.aula, opcions: opcionsAula('Cap'),
         ajuda: 'On fa les classes si no se\'n diu una altra.'},
+      ...origens.map((nom, i) => ({nom, etiqueta: i ? 'i també de (opcional)' : 'Desdoblament de (opcional)',
+        valor: g.origens[i], opcions: [['', 'Cap'], ...possibles],
+        ajuda: i ? 'Si té alumnes de més d\'un grup.' : 'El grup sencer d\'on surten els alumnes. Mai tindran classe a la mateixa hora.'})),
     ],
-    fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'grup', codi: g.codi}, 'S\'ha desat.'),
+    fes: valors => canviaFeina('/api/previsio', {...valors, tipus: 'grup', codi: g.codi,
+      origens: origens.map(nom => valors[nom]).filter(Boolean).join(', ')}, 'S\'ha desat.'),
   });
 }
 

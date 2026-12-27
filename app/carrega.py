@@ -1,7 +1,7 @@
 """Franges horàries i càrrega lectiva: qui fa què, amb quin grup i quantes hores."""
 import re
 
-from .dades import BLOC_INICIAL, Error
+from .dades import BLOC_INICIAL, Error, desdoblaments
 from .importa import _capcalera, _cella, _text, llegeix, plantilla_amb_exemple
 
 HORES_DOCENT = 18  # hores lectives setmanals d'una jornada completa
@@ -275,6 +275,7 @@ def desa_previsio(db, x):
     fila = _revisa_grup(db, x)
     with db:
         _escriu_grup(db, fila)
+        _comprova_nivells(db)
 
 
 def _revisa_grup(db, x):
@@ -313,12 +314,63 @@ def _revisa_grup(db, x):
         fins = None
     if primera == _primera_per_defecte(grup[0]):
         primera = None
-    return codi, hores, torn, aula, desde, fins, primera
+    return codi, hores, torn, aula, desde, fins, primera, _revisa_origens(db, x, codi, grup[0])
+
+
+def _revisa_origens(db, x, codi, bloc):
+    """Els grups d'on surt un desdoblament, com es desen. Si no se'n diu res, es queden els que hi havia."""
+    if x.get('origens') is None:
+        return ', '.join(desdoblaments(db).get(codi, ()))
+    codis, triats = _codis(db), []
+    for escrit in _separa(_text(x['origens'])):
+        origen = codis['grups'].get(_codi_o_nom_de_grup(escrit, codis).casefold())
+        if not origen:
+            raise Error(f'Desdoblament de: no existeix el grup «{escrit}».')
+        if origen == codi:
+            raise Error(f'«{codi}» no pot ser un desdoblament d\'ell mateix.')
+        if db.execute('select bloc from grups where codi=?', (origen,)).fetchone()[0] != bloc:
+            raise Error(f'«{origen}» és d\'un altre bloc: un desdoblament ha de ser del mateix.')
+        if origen not in triats:
+            triats.append(origen)
+    return ', '.join(sorted(triats))
+
+
+def _comprova_nivells(db):
+    """Un desdoblament surt de grups sencers, no d'un altre desdoblament."""
+    de = desdoblaments(db)
+    for fill, origens in de.items():
+        for origen in origens:
+            if origen in de:
+                raise Error(f'«{fill}» no pot sortir de «{origen}», que ja és un desdoblament: posa-hi el grup sencer.')
+
+
+# --- Desdoblaments: grups que comparteixen alumnes ----------------------------------------------
+
+def parelles(origens, grups):
+    """Les parelles (grup sencer, desdoblament) que tenen alumnes en comú, entre els `grups` que hi ha."""
+    return [(origen, fill) for fill, seus in sorted(origens.items()) for origen in seus
+            if fill in grups and origen in grups]
+
+
+def no_hi_caben(grups, classes, origens):
+    """Un avís per a cada parella amb més hores de les que els seus alumnes poden fer."""
+    per_codi = {g['codi']: g for g in grups}
+    lliures = {c: [f['num'] for f in hores_del_grup(classes, g['torn'], g['desde'], g['fins'])]
+               for c, g in per_codi.items()}
+    nom = lambda c: per_codi[c]['nom'] or c
+    avisos = []
+    for origen, fill in parelles(origens, per_codi):
+        a, b = per_codi[origen]['assignades'], per_codi[fill]['assignades']
+        caben = DIES * len(set(lliures[origen]) | set(lliures[fill]))
+        if a and b and a + b > caben:
+            avisos.append(f'Els alumnes de {nom(origen)} que fan {nom(fill)} tenen {a + b} hores ({a} + {b}) '
+                          f'i només n\'hi caben {caben}.')
+    return avisos
 
 
 def _escriu_grup(db, fila):
-    db.execute('insert or replace into grup_config(codi, hores, torn, aula, desde, fins, a_primera) '
-               'values(?,?,?,?,?,?,?)', fila)
+    db.execute('insert or replace into grup_config(codi, hores, torn, aula, desde, fins, a_primera, origens) '
+               'values(?,?,?,?,?,?,?,?)', fila)
 
 
 # --- Importar les hores per grup --------------------------------------------------------------
@@ -331,6 +383,8 @@ PLANTILLA_GRUPS = [
     ('Comença a primera', 'Sí', 'Sí o No: si comença cada dia a la primera hora.'),
     ('Aula', 'A01', 'El codi de l\'aula del grup.'),
     ('Previstes', '30', 'Hores setmanals previstes.'),
+    ('Desdoblament de', '', 'Si el grup és una part d\'un altre, el codi o el nom del grup sencer. Si té alumnes de més '
+                            'd\'un, separa\'ls amb comes. Per treure-ho, escriu-hi «Cap».'),
 ]
 INSTRUCCIONS_GRUPS = [
     'Una fila per grup. Només cal la columna «Grup» i les que vulguis canviar.',
@@ -339,6 +393,7 @@ INSTRUCCIONS_GRUPS = [
 COLUMNES_GRUPS = {
     'codi': ('grup', 'codi grup'), 'hores': ('previstes', 'hores previstes', 'hores setmanals', 'hores'),
     'torn': ('torn',), 'horari': ('horari',), 'primera': ('comenca a primera',), 'aula': ('aula', 'codi aula'),
+    'origens': ('desdoblament de',),
 }
 
 
@@ -372,8 +427,12 @@ def _fila_de_grup(x, actual, codis, classes):
             desde, fins = inicis[hores[0]], finals[hores[1]]
 
     aula = x.get('aula') or actual['aula']
+    origens = x.get('origens') or None  # buit: no canvia res
+    if origens and _capcalera(origens) == 'cap':
+        origens = ''
     return {'codi': actual['codi'], 'hores': x.get('hores') or actual['previstes'], 'torn': torn,
-            'aula': codis['aules'].get(aula.casefold(), aula), 'desde': desde, 'fins': fins, 'primera': primera}
+            'aula': codis['aules'].get(aula.casefold(), aula), 'desde': desde, 'fins': fins, 'primera': primera,
+            'origens': origens}
 
 
 def importa_grups(db, contingut):
@@ -387,7 +446,7 @@ def importa_grups(db, contingut):
             break
     else:
         raise Error('No trobo la columna «Grup» i cap de les altres: «Torn», «Horari», «Comença a primera», '
-                    '«Aula» o «Previstes».')
+                    '«Aula», «Previstes» o «Desdoblament de».')
     if 'materia' in capcalera:
         raise Error('Aquest fitxer porta matèries: importa\'l a la pestanya «Assignacions».')
 
@@ -421,6 +480,7 @@ def importa_grups(db, contingut):
     with db:
         for bona in bones:
             _escriu_grup(db, bona)
+        _comprova_nivells(db)
     return {'importades': len(bones), 'saltada': saltades}
 
 
@@ -439,13 +499,13 @@ def quadre(db):
 
     config = {f[0]: f[1:] for f in db.execute(
         'select codi, hores, torn, aula, desde, fins, a_primera from grup_config')}
-    grups = []
+    grups, origens = [], desdoblaments(db)
     for codi, nom, bloc in db.execute('select codi, nom, bloc from grups order by codi'):
         hores, torn, aula, desde, fins, primera = config.get(
             codi, (None, 'mati' if bloc == BLOC_INICIAL else 'tot', '', None, None, None))
         lliures = hores_del_grup(classes, torn, desde, fins)
         grups.append({'codi': codi, 'nom': nom, 'bloc': bloc, 'torn': torn, 'aula': aula, 'previstes': hores,
-                      'desde': desde, 'fins': fins,
+                      'desde': desde, 'fins': fins, 'origens': origens.get(codi, []),
                       'primera': _primera_per_defecte(bloc) if primera is None else bool(primera),
                       'inici': lliures[0]['inici'] if lliures else '', 'final': lliures[-1]['final'] if lliures else '',
                       'disponibles': DIES * len(lliures),
@@ -458,7 +518,8 @@ def quadre(db):
     avisos = [f'Alhora «{nom}»: les files no tenen les mateixes hores.'
               for nom, hores in hores_alhora.values() if len(hores) > 1]
     return {'docents': docents, 'grups': grups,
-            'avisos': avisos + _avisos_de_trimestres(totes, noms(db, 'grups'), noms(db, 'materies'))}
+            'avisos': avisos + no_hi_caben(grups, classes, origens)
+            + _avisos_de_trimestres(totes, noms(db, 'grups'), noms(db, 'materies'))}
 
 
 def _avisos_de_trimestres(totes, nom_grup, nom_materia):

@@ -332,6 +332,76 @@ class ProvesGenera(Escola):
                 self.assertLessEqual(len(franges), 3)
         self.assertFalse([p for p in retocs.Horari(self.db, BLOC).pendents() if "vegada" in str(p)])
 
+    def desdobla(self, hores_sencer=2, hores_part=3, fins='5'):
+        """SA i SB es parteixen: SAA és de SA, SBB és de SB i SAB té alumnes de tots dos."""
+        bloc = 'CF Desdoblats'
+        dades.afegeix_bloc(self.db, bloc)
+        with self.db:
+            for n, codi in enumerate(('SA', 'SB', 'SAA', 'SBB', 'SAB')):
+                dades.desa(self.db, 'grups', {'codi': codi, 'bloc': bloc}, 'nova')
+                dades.desa(self.db, 'professorat', {'codi': f'D{n}'}, 'nova')
+        for n, (codi, origens) in enumerate((('SA', ''), ('SB', ''), ('SAA', 'SA'), ('SBB', 'SB'), ('SAB', 'SA, SB'))):
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': codi, 'torn': 'mati', 'fins': fins,
+                                            'primera': '1', 'origens': origens})
+            for materia in ('TAL', 'MAT'):
+                carrega.desa(self.db, {'grup': codi, 'materia': materia, 'profs': f'D{n}',
+                                       'hores': str(hores_part if origens else hores_sencer)})
+        return bloc
+
+    def test_els_desdoblaments_no_se_solapen_amb_el_grup_sencer(self):
+        # 10 + 15 hores en 25: cada alumne té la setmana plena, i SA i SB han de coincidir sempre.
+        bloc = self.desdobla(hores_sencer=5, hores_part=7)
+        carrega.desa(self.db, {'grup': 'SAB', 'materia': 'LLE', 'profs': 'D4', 'hores': '1'})
+        genera.genera(self.db, bloc)
+        te = lambda g: {(s['dia'], s['franja']) for s in self.sessions() if s['grup'] == g}
+        for sencer, part in (('SA', 'SAA'), ('SA', 'SAB'), ('SB', 'SBB'), ('SB', 'SAB')):
+            self.assertFalse(te(sencer) & te(part), (sencer, part))
+        self.assertEqual(te('SA'), te('SB'))
+        self.assertEqual([p for p in retocs.Horari(self.db, bloc).pendents() if 'comparteixen' in p['text']], [])
+        self.assertFalse(genera.estat(self.db, bloc)['generat']['canviat'])
+        # Treure un desdoblament canvia l'horari que caldria: ha de constar.
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'SAA', 'torn': 'mati', 'fins': '5', 'primera': '1',
+                                        'origens': ''})
+        self.assertTrue(genera.estat(self.db, bloc)['generat']['canviat'])
+
+    def test_les_hores_lliures_i_la_primera_hora_son_per_alumne(self):
+        bloc = self.desdobla()
+        genera.genera(self.db, bloc)
+        for conjunt in (('SA', 'SAA'), ('SA', 'SAB'), ('SB', 'SBB'), ('SB', 'SAB')):
+            for dia in range(5):
+                hores = sorted(s['franja'] for s in self.sessions() if s['grup'] in conjunt and s['dia'] == dia)
+                self.assertEqual(hores, list(range(1, len(hores) + 1)), (conjunt, dia))
+
+    def test_diu_quan_les_hores_d_un_desdoblament_no_hi_caben(self):
+        bloc = self.desdobla(hores_sencer=5, hores_part=8)
+        with self.assertRaisesRegex(dades.Error, r'alumnes de SA que fan SAA tenen 26 hores \(10 \+ 16\).*caben 25'):
+            genera.genera(self.db, bloc)
+        self.assertEqual(sum('només n\'hi caben 25' in a for a in carrega.quadre(self.db)['avisos']), 4)
+
+    def test_un_desdoblament_pot_tenir_un_altre_horari_que_el_grup_sencer(self):
+        # SA acaba a la 3a hora i SAA pot arribar a la 5a: entre tots dos, 12 + 8 hores. Cadascú, dins les seves.
+        bloc = self.desdobla(hores_sencer=4, hores_part=6)
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'SA', 'torn': 'mati', 'fins': '3', 'primera': '1'})
+        genera.genera(self.db, bloc)
+        te = lambda g: {(s['dia'], s['franja']) for s in self.sessions() if s['grup'] == g}
+        self.assertFalse(te('SA') & te('SAA'))
+        self.assertLessEqual({f for _, f in te('SA')}, {1, 2, 3})
+        self.assertGreater(max(f for _, f in te('SAA')), 3)
+        # I un de matí i l'altre de tarda.
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'SAA', 'torn': 'tarda', 'primera': '0'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'SA', 'torn': 'mati', 'primera': '0'})
+        self.assertEqual(carrega.quadre(self.db)['avisos'], [])
+        genera.genera(self.db, bloc, sense_forats=False)
+        self.assertLessEqual({f for _, f in te('SA')}, {1, 2, 3, 4, 5, 6})
+        self.assertGreater(min(f for _, f in te('SAA')), 6)
+
+    def test_un_desdoblament_no_pot_anar_alhora_amb_el_grup_sencer(self):
+        bloc = self.desdobla()
+        for grup, docent in (('SA', 'D0'), ('SAA', 'D2')):
+            carrega.desa(self.db, {'grup': grup, 'materia': 'LLE', 'profs': docent, 'hores': '1', 'alhora': 'X'})
+        with self.assertRaisesRegex(dades.Error, 'SAA és un desdoblament de SA'):
+            genera.genera(self.db, bloc)
+
     def test_regles_del_professorat(self):
         genera.desa_regles(self.db, {'forats': '2', 'minim': '2'})
         self.assertEqual(genera.estat(self.db, BLOC)['regles'], {'forats': 2, 'minim': 2})

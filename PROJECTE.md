@@ -21,6 +21,10 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 
 «Dades», «Matèries», columna **Hores al dia** (1, 2 o 3). Sense triar-ne: 1 a ESO i Batxillerat i 2 als cicles, i el generador ajunta les hores en blocs d'aquesta mida. El «Repartiment» d'una assignació, si s'omple, mana. Si no hi cap tot respectant-ho, el generador ho afluixa i ho diu.
 
+## Desdoblaments
+
+«Càrrega», «Hores per grup», columna **Desdoblament de**: de quin grup (o grups) surten els alumnes. Sortint de la prova de la fase 4: el programa els tractava com a alumnes diferents i solapava classes. **Programat, pendent que el provis.**
+
 ## Fase 5: regles triades
 
 Es fa per parts, i cada part es prova abans de passar a la següent.

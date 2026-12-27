@@ -184,3 +184,43 @@ class ProvesServidorCarrega(AmbLlistes):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def test_desdoblament_de_un_o_mes_grups(self):
+        with self.db:
+            for codi in ('1AA', '1AB', '1Z'):
+                dades.desa(self.db, 'grups', {'codi': codi, 'nom': f'Grup {codi}', 'bloc': 'ESO i Batxillerat'}, 'nova')
+        columnes = ('Grup', 'Desdoblament de')
+        carrega.importa_grups(self.db, excel(columnes, ('1AA', '1a'), ('1AB', 'Grup 1Z; 1A')))
+        self.assertEqual((self.grup('1AA')['origens'], self.grup('1AB')['origens']), (['1A'], ['1A', '1Z']))
+        # Una cel·la buida, o desar una altra cosa, no ho treu; «Cap», sí.
+        carrega.importa_grups(self.db, excel(columnes + ('Previstes',), ('1AA', None, 5), ('1AB', 'Cap', None)))
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1AA', 'torn': 'mati'})
+        self.assertEqual((self.grup('1AA')['origens'], self.grup('1AB')['origens']), (['1A'], []))
+        abans = carrega.quadre(self.db)['grups']
+        carrega.importa_grups(self.db, exporta.excel(self.db, 'hores-grups'))
+        self.assertEqual(carrega.quadre(self.db)['grups'], abans)
+
+    def test_desdoblaments_que_no_poden_ser(self):
+        dades.afegeix_bloc(self.db, 'CF Inventats')
+        with self.db:
+            for codi, bloc in (('1AA', 'ESO i Batxillerat'), ('1AAA', 'ESO i Batxillerat'), ('CF1', 'CF Inventats')):
+                dades.desa(self.db, 'grups', {'codi': codi, 'bloc': bloc}, 'nova')
+        posa = lambda codi, origens: carrega.desa_previsio(
+            self.db, {'tipus': 'grup', 'codi': codi, 'torn': 'mati', 'origens': origens})
+        posa('1AA', '1A')
+        for codi, origens, motiu in (('1AA', '1AA', 'ell mateix'), ('1AA', '9Z', 'no existeix'),
+                                     ('1AA', 'CF1', 'altre bloc'), ('1AAA', '1AA', 'ja és un desdoblament'),
+                                     ('1A', '1AAA', 'ja és un desdoblament')):
+            with self.assertRaisesRegex(dades.Error, motiu):
+                posa(codi, origens)
+        self.assertEqual([g['codi'] for g in carrega.quadre(self.db)['grups'] if g['origens']], ['1AA'])
+        with self.assertRaisesRegex(dades.Error, 'canviar de bloc'), self.db:
+            dades.desa(self.db, 'grups', {'codi': '1A', 'bloc': 'CF Inventats'}, 'edita')
+
+    def test_esborrar_el_grup_sencer_treu_el_desdoblament(self):
+        with self.db:
+            for codi in ('1Y', '1Z', '1YZ'):
+                dades.desa(self.db, 'grups', {'codi': codi, 'bloc': 'ESO i Batxillerat'}, 'nova')
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1YZ', 'torn': 'mati', 'origens': '1Y, 1Z'})
+        dades.esborra(self.db, 'grups', '1Y')
+        self.assertEqual(self.grup('1YZ')['origens'], ['1Z'])
