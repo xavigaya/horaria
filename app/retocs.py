@@ -99,11 +99,12 @@ class Horari:
         return s['grup'], s['materia'], s['profs'], s['trimestre']
 
     def _van_juntes(self, a, b):
+        """Només el que té la mateixa etiqueta «Alhora», com en generar.
+
+        Coincidir en docent, matèria i aula no n'hi ha prou: pot ser un xoc fet amb un retoc, i s'ha de poder separar.
+        """
         etiqueta = self.alhora.get(self._clau(a))
-        if etiqueta and etiqueta == self.alhora.get(self._clau(b)):
-            return True
-        return bool(set(carrega._separa(a['profs'])) & set(carrega._separa(b['profs']))
-                    and (a['materia'], a['aula']) == (b['materia'], b['aula']) and carrega.coincideixen(a, b))
+        return bool(etiqueta) and etiqueta == self.alhora.get(self._clau(b))
 
     def _lligades(self, dia, pos, llavors):
         """Les sessions d'una hora que s'han de moure amb les de `llavors`."""
@@ -485,13 +486,15 @@ def graella(db, bloc, vista, codi):
         raise Error('Per retocar, tria la vista per grup o per docent.')
     seves = [s for s in h.totes if (s['grup'] == codi and s['bloc'] == bloc if vista == 'grup'
                                     else codi in carrega._separa(s['profs']))]
-    caselles = {}  # (dia, pos) → {(bloc, trimestre, matèria, docents, aula): sessions}
+    caselles = {}  # (dia, pos) → {(bloc, trimestre, matèria, docents, aula, què va junt): sessions}
     for s in seves:
-        clau = (s['bloc'], s['trimestre'], s['materia'], s['profs'], s['aula'])
+        etiqueta = h.alhora.get(h._clau(s))  # sense etiqueta, cada grup és una classe a part
+        clau = (s['bloc'], s['trimestre'], s['materia'], s['profs'], s['aula'],
+                ('alhora', etiqueta) if etiqueta else ('grup', s['grup']))
         caselles.setdefault((s['dia'], s['pos']), {}).setdefault(clau, []).append(s)
 
     def entrada(clau, files):
-        del_bloc, trimestre, materia, profs, aula = clau
+        del_bloc, trimestre, materia, profs, aula, _ = clau
         materia = h.m(materia)
         if trimestre:
             materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'

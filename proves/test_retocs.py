@@ -133,6 +133,26 @@ class ProvesRetocs(Escola):
         self.db.execute('update carrega set alhora=? where materia in (?,?)', ('OPT', 'FRA', 'ALE'))
         self.assertNotIn('dues classes alhora', ' '.join(self.pendents()))
 
+    def test_dues_classes_iguals_que_xoquen_es_poden_tornar_a_separar(self):
+        # P1 fa MAT a tots dos grups i a la mateixa aula: en portar 1B a l'hora de 1A, xoquen però no s'ajunten.
+        self.db.execute("update sessio set aula='A1' where materia='MAT'")
+        abans, seva = self.on(), self.ids('1B', 3, 'MAT')
+        retocs.mou(self.db, BLOC, seva, DILLUNS, 2)
+        self.assertTrue(any('P1 té dues classes alhora' in t for t in self.pendents()))
+        casella = retocs.graella(self.db, BLOC, 'docent', 'P1')['files'][1]['caselles'][DILLUNS]
+        self.assertEqual(sorted(x['text'] for x in casella), ['1A · MAT', '1B · MAT'])
+        self.assertEqual(retocs.opcions(self.db, BLOC, seva)['ids'], seva)
+        retocs.mou(self.db, BLOC, seva, DILLUNS, 3)
+        self.assertEqual(self.on(), abans)
+
+    def test_els_grups_amb_la_mateixa_etiqueta_continuen_junts(self):
+        self.db.execute('insert into sessio(bloc, dia, franja, grup, materia, profs, aula) values(?,?,?,?,?,?,?)',
+                        (BLOC, DILLUNS, 4, '1B', 'FRA', 'P2', 'A1'))
+        casella = retocs.graella(self.db, BLOC, 'docent', 'P2')['files']
+        fra = [x for f in casella if f['caselles'] for x in f['caselles'][DILLUNS] if 'FRA' in x['text']]
+        self.assertEqual([len(x['ids']) for x in fra], [2])
+        self.assertEqual(len(retocs.opcions(self.db, BLOC, self.ids('1B', 4, 'FRA'))['ids']), 3)
+
     def test_pendents_de_reunions_i_de_sessions_partides(self):
         sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': str(DILLUNS), 'franja': '1', 'tots': True})
         # La càrrega, com l'horari: les Mates de 1A són només aquesta sessió de 2 hores.
