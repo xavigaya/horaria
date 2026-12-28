@@ -2,6 +2,7 @@
 import re
 
 from .dades import Error, desdoblaments, es_eso
+from .idiomes import marca, t
 from .importa import _capcalera, _cella, _text, llegeix, plantilla_amb_exemple
 
 HORES_DOCENT = 18  # hores lectives setmanals d'una jornada completa
@@ -21,7 +22,7 @@ COLUMNES = {
     'trimestre': ('trimestre',),
 }
 TRIMESTRES = {'': 0, '0': 0, '1': 1, '1r': 1, '2': 2, '2n': 2, '3': 3, '3r': 3}
-NOM_TRIMESTRE = {1: '1r', 2: '2n', 3: '3r'}
+NOM_TRIMESTRE = marca({1: '1r', 2: '2n', 3: '3r'})
 # Columnes de la plantilla: títol, exemple i explicació.
 PLANTILLA = [
     ('Grup', '1ESOA', 'El codi o el nom del grup, tal com és al programa.'),
@@ -45,7 +46,7 @@ INSTRUCCIONS = [
 def _enter(valor, nom, minim, maxim):
     text = _text(valor)
     if not text.isdecimal() or not minim <= int(text) <= maxim:
-        raise Error(f'{nom}: cal un número entre {minim} i {maxim}.')
+        raise Error(t('{0}: cal un número entre {1} i {2}.', nom, minim, maxim))
     return int(text)
 
 
@@ -64,22 +65,22 @@ def franges(db):
 def _hora(valor, nom):
     trobat = re.fullmatch(r'(\d{1,2})[:.h](\d\d)', _text(valor))
     if not trobat or int(trobat[1]) > 23 or int(trobat[2]) > 59:
-        raise Error(f'{nom} ha de ser una hora, com ara 08:40.')
+        raise Error(t('{0} ha de ser una hora, com ara 08:40.', nom))
     return f'{int(trobat[1]):02}:{trobat[2]}'
 
 
 def desa_franja(db, x, mode):
-    num = _enter(x.get('num'), 'Número', 1, 99)
-    inici, final = _hora(x.get('inici'), 'L\'inici'), _hora(x.get('final'), 'El final')
+    num = _enter(x.get('num'), t('Número'), 1, 99)
+    inici, final = _hora(x.get('inici'), t('L\'inici')), _hora(x.get('final'), t('El final'))
     tipus = 'esbarjo' if x.get('tipus') == 'esbarjo' else 'classe'
     if inici >= final:
-        raise Error('El final ha de ser més tard que l\'inici.')
+        raise Error(t('El final ha de ser més tard que l\'inici.'))
     actuals = franges(db)
     if mode == 'nova' and any(f['num'] == num for f in actuals):
-        raise Error(f'Ja hi ha una franja amb el número {num}.')
+        raise Error(t('Ja hi ha una franja amb el número {0}.', num))
     for f in actuals:
         if f['num'] != num and inici < f['final'] and f['inici'] < final:
-            raise Error(f'Es trepitja amb la franja {f["num"]} ({f["inici"]}–{f["final"]}).')
+            raise Error(t('Es trepitja amb la franja {0} ({1}–{2}).', f["num"], f["inici"], f["final"]))
     with db:
         db.execute('insert or replace into franja values(?,?,?,?)', (num, inici, final, tipus))
 
@@ -136,7 +137,7 @@ def _codi_o_nom_de_grup(grup, codis):
         return grup
     trobats = codis['noms_de_grup'].get(_capcalera(grup), [])
     if len(trobats) > 1:
-        raise Error(f'«{grup}» és el nom de més d\'un grup ({", ".join(trobats)}): posa-hi el codi.')
+        raise Error(t('«{0}» és el nom de més d\'un grup ({1}): posa-hi el codi.', grup, ", ".join(trobats)))
     return trobats[0] if trobats else grup
 
 
@@ -144,30 +145,30 @@ def _revisa(x, codis):
     """Comprova una assignació i la retorna neta."""
     def codi(taula, valor, nom):
         if not valor:
-            raise Error(f'Falta {nom}.')
+            raise Error(t('Falta {0}.', nom))
         if valor.casefold() not in codis[taula]:
-            raise Error(f'No existeix {nom} «{valor}».')
+            raise Error(t('No existeix {0} «{1}».', nom, valor))
         return codis[taula][valor.casefold()]
 
-    grup = codi('grups', _codi_o_nom_de_grup(_text(x.get('grup')), codis), 'el grup')
-    materia = codi('materies', _text(x.get('materia')), 'la matèria')
+    grup = codi('grups', _codi_o_nom_de_grup(_text(x.get('grup')), codis), t('el grup'))
+    materia = codi('materies', _text(x.get('materia')), t('la matèria'))
     profs = []
     for p in _separa(_text(x.get('profs'))):
-        p = codi('professorat', p, 'el docent')
+        p = codi('professorat', p, t('el docent'))
         if p not in profs:
             profs.append(p)
-    hores = _enter(x.get('hores'), 'Hores', 1, 40)
+    hores = _enter(x.get('hores'), t('Hores'), 1, 40)
     repartiment = _text(x.get('repartiment')).replace(' ', '')
     if repartiment:
         if not re.fullmatch(r'\d+(\+\d+)*', repartiment):
-            raise Error('El repartiment s\'escriu així: 2+1.')
+            raise Error(t('El repartiment s\'escriu així: 2+1.'))
         parts = [int(p) for p in repartiment.split('+')]
         if 0 in parts or sum(parts) != hores:
-            raise Error(f'El repartiment {repartiment} no suma {hores} hores.')
+            raise Error(t('El repartiment {0} no suma {1} hores.', repartiment, hores))
     aula = _text(x.get('aula'))
     trimestre = TRIMESTRES.get(_text(x.get('trimestre')).lower())
     if trimestre is None:
-        raise Error('El trimestre ha de ser 1, 2 o 3, o quedar buit si és tot el curs.')
+        raise Error(t('El trimestre ha de ser 1, 2 o 3, o quedar buit si és tot el curs.'))
     return {'grup': grup, 'materia': materia, 'profs': ', '.join(profs), 'hores': hores, 'trimestre': trimestre,
             'repartiment': repartiment, 'alhora': _text(x.get('alhora')),
             'aula': codi('aules', aula, 'l\'aula') if aula else ''}
@@ -185,14 +186,15 @@ def desa(db, x):
     repetida = db.execute('select id from carrega where grup=:grup and materia=:materia and profs=:profs '
                           'and trimestre=:trimestre', a).fetchone()
     if repetida and a['profs'] and repetida[0] != ident:
-        raise Error('Aquest docent ja té aquesta matèria amb aquest grup. Edita l\'assignació que hi ha.')
+        raise Error(t('Aquest docent ja té aquesta matèria amb aquest grup. Edita l\'assignació que hi '
+                      'ha.'))
     with db:
         if not ident:
             _insereix(db, a)
         elif not db.execute('update carrega set grup=:grup, materia=:materia, profs=:profs, hores=:hores, '
                             'repartiment=:repartiment, alhora=:alhora, aula=:aula, trimestre=:trimestre where id=:id',
                             {**a, 'id': ident}).rowcount:
-            raise Error('Aquesta assignació ja no existeix.')
+            raise Error(t('Aquesta assignació ja no existeix.'))
 
 
 def esborra(db, ident):
@@ -213,7 +215,7 @@ def importa_files(db, files):
         if {'grup', 'materia', 'hores'} <= posicions.keys():
             break
     else:
-        raise Error('No trobo les columnes «Grup», «Matèria» i «Hores».')
+        raise Error(t('No trobo les columnes «Grup», «Matèria» i «Hores».'))
 
     codis = _codis(db)
     bones, errors, vistes, saltades = [], [], {}, 0
@@ -225,16 +227,16 @@ def importa_files(db, files):
         try:
             a = _revisa(x, codis)
         except Error as e:
-            errors.append(f'Fila {numero}: {e}')
+            errors.append(t('Fila {0}: {1}', numero, e))
             continue
         clau = (a['grup'], a['materia'], a['profs'], a['trimestre'])
         if a['profs'] and clau in vistes:
-            errors.append(f'Fila {numero}: repeteix la fila {vistes[clau]}.')
+            errors.append(t('Fila {0}: repeteix la fila {1}.', numero, vistes[clau]))
         vistes[clau] = numero
         bones.append(a)
     if errors:
-        mes = f'\n… i {len(errors) - 8} errors més.' if len(errors) > 8 else ''
-        raise Error('No s\'ha importat res. Corregeix el fitxer:\n' + '\n'.join(errors[:8]) + mes)
+        mes = t('\n… i {0} errors més.', len(errors) - 8) if len(errors) > 8 else ''
+        raise Error(t('No s\'ha importat res. Corregeix el fitxer:\n') + '\n'.join(errors[:8]) + mes)
 
     substituides = 0
     with db:
@@ -268,9 +270,9 @@ def desa_previsio(db, x):
     codi = _text(x.get('codi'))
     if x.get('tipus') == 'docent':
         if not db.execute('select 1 from professorat where codi=?', (codi,)).fetchone():
-            raise Error(f'El codi «{codi}» no existeix.')
+            raise Error(t('El codi «{0}» no existeix.', codi))
         with db:
-            db.execute('insert or replace into prof_hores values(?,?)', (codi, _enter(x.get('hores'), 'Hores', 0, 40)))
+            db.execute('insert or replace into prof_hores values(?,?)', (codi, _enter(x.get('hores'), t('Hores'), 0, 40)))
         return
     fila = _revisa_grup(db, x)
     with db:
@@ -283,14 +285,14 @@ def _revisa_grup(db, x):
     codi = _text(x.get('codi'))
     grup = db.execute('select bloc from grups where codi=?', (codi,)).fetchone()
     if not grup:
-        raise Error(f'El codi «{codi}» no existeix.')
-    hores = _enter(x.get('hores'), 'Hores', 1, 60) if _text(x.get('hores')) else None
+        raise Error(t('El codi «{0}» no existeix.', codi))
+    hores = _enter(x.get('hores'), t('Hores'), 1, 60) if _text(x.get('hores')) else None
     torn = x.get('torn')
     if torn not in TORNS:
-        raise Error('Tria el torn.')
+        raise Error(t('Tria el torn.'))
     aula = _text(x.get('aula'))
     if aula and not db.execute('select 1 from aules where codi=?', (aula,)).fetchone():
-        raise Error(f'No existeix l\'aula «{aula}».')
+        raise Error(t('No existeix l\'aula «{0}».', aula))
 
     classes = [f for f in franges(db) if f['tipus'] == 'classe']
 
@@ -299,12 +301,12 @@ def _revisa_grup(db, x):
             return None
         num = _enter(valor, nom, 1, 99)
         if num not in [f['num'] for f in classes]:
-            raise Error(f'{nom}: no hi ha cap franja de classe amb el número {num}.')
+            raise Error(t('{0}: no hi ha cap franja de classe amb el número {1}.', nom, num))
         return num
 
-    desde, fins = franja(x.get('desde'), 'Començament'), franja(x.get('fins'), 'Final')
+    desde, fins = franja(x.get('desde'), t('Començament')), franja(x.get('fins'), t('Final'))
     if classes and not hores_del_grup(classes, torn, desde, fins):
-        raise Error('Amb aquest torn i aquestes hores, el grup no té cap hora de classe.')
+        raise Error(t('Amb aquest torn i aquestes hores, el grup no té cap hora de classe.'))
     primera = None if _text(x.get('primera')) == '' else int(_text(x.get('primera')) == '1')
     # El que coincideix amb el que ja es faria no es desa: així segueix el torn i les franges si canvien.
     del_torn = hores_del_grup(classes, torn)
@@ -325,11 +327,11 @@ def _revisa_origens(db, x, codi, bloc):
     for escrit in _separa(_text(x['origens'])):
         origen = codis['grups'].get(_codi_o_nom_de_grup(escrit, codis).casefold())
         if not origen:
-            raise Error(f'Desdoblament de: no existeix el grup «{escrit}».')
+            raise Error(t('Desdoblament de: no existeix el grup «{0}».', escrit))
         if origen == codi:
-            raise Error(f'«{codi}» no pot ser un desdoblament d\'ell mateix.')
+            raise Error(t('«{0}» no pot ser un desdoblament d\'ell mateix.', codi))
         if db.execute('select bloc from grups where codi=?', (origen,)).fetchone()[0] != bloc:
-            raise Error(f'«{origen}» és d\'un altre bloc: un desdoblament ha de ser del mateix.')
+            raise Error(t('«{0}» és d\'un altre bloc: un desdoblament ha de ser del mateix.', origen))
         if origen not in triats:
             triats.append(origen)
     return ', '.join(sorted(triats))
@@ -341,7 +343,8 @@ def _comprova_nivells(db):
     for fill, origens in de.items():
         for origen in origens:
             if origen in de:
-                raise Error(f'«{fill}» no pot sortir de «{origen}», que ja és un desdoblament: posa-hi el grup sencer.')
+                raise Error(t('«{0}» no pot sortir de «{1}», que ja és un desdoblament: posa-hi el grup '
+                              'sencer.', fill, origen))
 
 
 # --- Desdoblaments: grups que comparteixen alumnes ----------------------------------------------
@@ -363,8 +366,8 @@ def no_hi_caben(grups, classes, origens):
         a, b = per_codi[origen]['assignades'], per_codi[fill]['assignades']
         caben = DIES * len(set(lliures[origen]) | set(lliures[fill]))
         if a and b and a + b > caben:
-            avisos.append(f'Els alumnes de {nom(origen)} que fan {nom(fill)} tenen {a + b} hores ({a} + {b}) '
-                          f'i només n\'hi caben {caben}.')
+            avisos.append(t('Els alumnes de {0} que fan {1} tenen {2} hores ({3} + {4}) i només n\'hi '
+                            'caben {5}.', nom(origen), nom(fill), a + b, a, b, caben))
     return avisos
 
 
@@ -406,10 +409,10 @@ def _fila_de_grup(x, actual, codis, classes):
     torns = {'mati': 'mati', 'tarda': 'tarda', 'tot': 'tot', 'tot el dia': 'tot'}
     torn = torns.get(_capcalera(x['torn'])) if x.get('torn') else actual['torn']
     if not torn:
-        raise Error('A «Torn» hi ha d\'anar Matí, Tarda o Tot el dia.')
+        raise Error(t('A «Torn» hi ha d\'anar Matí, Tarda o Tot el dia.'))
     primera = {'si': '1', 'no': '0', '': '1' if actual['primera'] else '0'}.get(_capcalera(x.get('primera', '')))
     if primera is None:
-        raise Error('A «Comença a primera» hi ha d\'anar Sí o No.')
+        raise Error(t('A «Comença a primera» hi ha d\'anar Sí o No.'))
 
     # L'horari escrit només compta si és diferent del que ja es fa: en canviar de torn, l'antic no serveix.
     desde, fins = actual['desde'], actual['fins']
@@ -422,8 +425,8 @@ def _fila_de_grup(x, actual, codis, classes):
             inicis = {f['inici']: f['num'] for f in classes}
             finals = {f['final']: f['num'] for f in classes}
             if len(hores) != 2 or hores[0] not in inicis or hores[1] not in finals:
-                raise Error(f'Horari «{x["horari"]}»: escriu l\'inici i el final de dues hores de classe, '
-                            'com ara 08:40–14:50.')
+                raise Error(t('Horari «{0}»: escriu l\'inici i el final de dues hores de classe, com ara '
+                              '08:40–14:50.', x["horari"]))
             desde, fins = inicis[hores[0]], finals[hores[1]]
 
     aula = x.get('aula') or actual['aula']
@@ -445,10 +448,10 @@ def importa_grups(db, contingut):
         if 'codi' in posicions and len(posicions) > 1:
             break
     else:
-        raise Error('No trobo la columna «Grup» i cap de les altres: «Torn», «Horari», «Comença a primera», '
-                    '«Aula», «Previstes» o «Desdoblament de».')
+        raise Error(t('No trobo la columna «Grup» i cap de les altres: «Torn», «Horari», «Comença a '
+                      'primera», «Aula», «Previstes» o «Desdoblament de».'))
     if 'materia' in capcalera:
-        raise Error('Aquest fitxer porta matèries: importa\'l a la pestanya «Assignacions».')
+        raise Error(t('Aquest fitxer porta matèries: importa\'l a la pestanya «Assignacions».'))
 
     codis = _codis(db)
     classes = [f for f in franges(db) if f['tipus'] == 'classe']
@@ -464,18 +467,18 @@ def importa_grups(db, contingut):
         try:
             codi = codis['grups'].get(_codi_o_nom_de_grup(x['codi'], codis).casefold())
             if not codi:
-                raise Error(f'No existeix el grup «{x["codi"]}».')
+                raise Error(t('No existeix el grup «{0}».', x["codi"]))
             if codi in vistes:
-                raise Error(f'repeteix el grup de la fila {vistes[codi]}.')
+                raise Error(t('repeteix el grup de la fila {0}.', vistes[codi]))
             vistes[codi] = numero
             desde, fins = escrites.get(codi, (None, None))
             actual = {**actuals[codi], 'desde': desde, 'fins': fins}
             bones.append(_revisa_grup(db, _fila_de_grup(x, actual, codis, classes)))
         except Error as e:
-            errors.append(f'Fila {numero}: {e}')
+            errors.append(t('Fila {0}: {1}', numero, e))
     if errors:
-        mes = f'\n… i {len(errors) - 8} errors més.' if len(errors) > 8 else ''
-        raise Error('No s\'ha importat res. Corregeix el fitxer:\n' + '\n'.join(errors[:8]) + mes)
+        mes = t('\n… i {0} errors més.', len(errors) - 8) if len(errors) > 8 else ''
+        raise Error(t('No s\'ha importat res. Corregeix el fitxer:\n') + '\n'.join(errors[:8]) + mes)
 
     with db:
         for bona in bones:
@@ -515,7 +518,7 @@ def quadre(db):
     for a in totes:
         if a['alhora']:
             hores_alhora.setdefault(a['alhora'].casefold(), (a['alhora'], set()))[1].add(a['hores'])
-    avisos = [f'Alhora «{nom}»: les files no tenen les mateixes hores.'
+    avisos = [t('Alhora «{0}»: les files no tenen les mateixes hores.', nom)
               for nom, hores in hores_alhora.values() if len(hores) > 1]
     return {'docents': docents, 'grups': grups,
             'avisos': avisos + no_hi_caben(grups, classes, origens)
@@ -529,12 +532,14 @@ def _avisos_de_trimestres(totes, nom_grup, nom_materia):
         if a['alhora']:
             relleus.setdefault((a['grup'], a['alhora'].casefold()), (a['alhora'], set()))[1].add(a['trimestre'])
         elif a['trimestre']:
-            avisos.append(f'{nom_grup.get(a["grup"], a["grup"])} · {nom_materia.get(a["materia"], a["materia"])} és d\'un trimestre i no té «Alhora»: '
-                          'aquella hora queda lliure la resta del curs.')
+            avisos.append(t('{0} · {1} és d\'un trimestre i no té «Alhora»: aquella hora queda lliure la '
+                            'resta del curs.',
+                            nom_grup.get(a["grup"], a["grup"]), nom_materia.get(a["materia"], a["materia"])))
     for (grup, _), (nom, trimestres) in relleus.items():
         if 0 not in trimestres and len(trimestres) < 3:
-            falten = ' i '.join(n for t, n in NOM_TRIMESTRE.items() if t not in trimestres)
-            avisos.append(f'Alhora «{nom}»: el grup {nom_grup.get(grup, grup)} no hi té res al {falten} trimestre.')
+            falten = t(' i ').join(t(nom_t) for num, nom_t in NOM_TRIMESTRE.items() if num not in trimestres)
+            avisos.append(t('Alhora «{0}»: el grup {1} no hi té res al {2} trimestre.',
+                            nom, nom_grup.get(grup, grup), falten))
     return avisos
 
 

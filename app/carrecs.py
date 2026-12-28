@@ -7,10 +7,11 @@ from collections import Counter
 
 from . import carrega, importa
 from .dades import Error
+from .idiomes import marca, t
 
 PERMANENCIA = 6  # hores de permanència al centre d'una jornada completa
 # D'on surten les hores d'un càrrec.
-TIPUS = {'lectiva': 'Lectiva', 'permanencia': 'Permanència', 'apart': 'A part'}
+TIPUS = marca({'lectiva': 'Lectiva', 'permanencia': 'Permanència', 'apart': 'A part'})
 PLANTILLA = [
     ('Docent', 'P001', 'El codi del docent.'),
     ('Càrrec', 'Tutoria', 'Tutoria, cap de departament, biblioteca, guàrdia TIC…'),
@@ -48,15 +49,15 @@ def _revisa(x, codis):
     """La fila neta: (codi, nom, hores, tipus). `codis` és {codi en minúscules: codi}."""
     codi = carrega._text(x.get('codi'))
     if codi.casefold() not in codis:
-        raise Error(f'El docent «{codi}» no existeix.' if codi else 'Tria el docent.')
+        raise Error(t('El docent «{0}» no existeix.', codi) if codi else t('Tria el docent.'))
     nom = ' '.join(carrega._text(x.get('nom')).split())
     if not nom:
-        raise Error('Posa el nom del càrrec.')
+        raise Error(t('Posa el nom del càrrec.'))
     escrit = importa._capcalera(x.get('tipus'))
     tipus = next((t for t, etiqueta in TIPUS.items() if escrit in (t, importa._capcalera(etiqueta))), None)
     if not tipus:
-        raise Error('A «Compta com» hi ha d\'anar Lectiva, Permanència o A part.')
-    return codis[codi.casefold()], nom, carrega._enter(x.get('hores'), 'Hores', 1, 30), tipus
+        raise Error(t('A «Compta com» hi ha d\'anar Lectiva, Permanència o A part.'))
+    return codis[codi.casefold()], nom, carrega._enter(x.get('hores'), t('Hores'), 1, 30), tipus
 
 
 def _codis(db):
@@ -78,14 +79,14 @@ def desa(db, x):
     fila = _revisa(x, _codis(db))
     ident = x.get('id')
     if any(altre != ident for altre in _del_mateix_nom(db, fila[0], fila[1])):
-        raise Error(f'Aquest docent ja té el càrrec «{fila[1]}».')
+        raise Error(t('Aquest docent ja té el càrrec «{0}».', fila[1]))
     with db:
         if not ident:
             db.execute('insert into carrec(codi, nom, hores, tipus) values(?,?,?,?)', fila)
             return
         abans = db.execute('select codi, nom from carrec where id=?', (ident,)).fetchone()
         if not db.execute('update carrec set codi=?, nom=?, hores=?, tipus=? where id=?', (*fila, ident)).rowcount:
-            raise Error('Aquest càrrec ja no existeix.')
+            raise Error(t('Aquest càrrec ja no existeix.'))
         if abans[0] == fila[0]:  # amb un altre nom, les hores mogudes a mà es queden on eren
             db.execute('update carrec_fix set nom=? where codi=? and nom=?', (fila[1], *abans))
         _neteja_fixats(db)
@@ -112,7 +113,7 @@ def importa_files(db, files):
         if len(posicions) == len(columnes):
             break
     else:
-        raise Error('No trobo les columnes «Docent», «Càrrec», «Hores» i «Compta com».')
+        raise Error(t('No trobo les columnes «Docent», «Càrrec», «Hores» i «Compta com».'))
 
     codis = _codis(db)
     bones, errors, vistes = [], [], {}
@@ -123,16 +124,16 @@ def importa_files(db, files):
         try:
             bona = _revisa(x, codis)
         except Error as e:
-            errors.append(f'Fila {numero}: {e}')
+            errors.append(t('Fila {0}: {1}', numero, e))
             continue
         clau = (bona[0], bona[1].casefold())
         if clau in vistes:
-            errors.append(f'Fila {numero}: repeteix la fila {vistes[clau]}.')
+            errors.append(t('Fila {0}: repeteix la fila {1}.', numero, vistes[clau]))
         vistes[clau] = numero
         bones.append(bona)
     if errors:
-        mes = f'\n… i {len(errors) - 8} errors més.' if len(errors) > 8 else ''
-        raise Error('No s\'ha importat res. Corregeix el fitxer:\n' + '\n'.join(errors[:8]) + mes)
+        mes = t('\n… i {0} errors més.', len(errors) - 8) if len(errors) > 8 else ''
+        raise Error(t('No s\'ha importat res. Corregeix el fitxer:\n') + '\n'.join(errors[:8]) + mes)
 
     substituits = 0
     with db:

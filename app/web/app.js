@@ -382,7 +382,7 @@ async function pintaRegistre() {
     columnes: columnes.map(titol => ({titol, tria: [t`Horari`, t`Acció`, t`Resultat`].includes(titol)})),
     files: files.map(([clau, ...caselles]) => ({
       clau, cerca: caselles.join(' '), botons: [],
-      caselles: caselles.map((c, i) => (i === 4 && c !== 'Fet' ? el('span', {className: 'estat sobra', textContent: c})
+      caselles: caselles.map((c, i) => (i === 4 && c !== t`Fet` ? el('span', {className: 'estat sobra', textContent: c})
         : i === 3 ? detallRegistre(c) : c)),
     })),
     senseFiles: t`Encara no hi ha res apuntat.`,

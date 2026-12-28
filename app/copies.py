@@ -5,18 +5,19 @@ import sqlite3
 from contextlib import closing
 
 from .dades import Error
+from .idiomes import marca, t
 
 MAXIM_AUTOMATIQUES = 30
 MINUTS_ENTRE_CANVIS = 10
 
-MOTIUS = {
+MOTIUS = marca({
     'manual': 'Feta a mà',
     'inici': 'En obrir el programa',
     'importar': 'Abans d\'importar un fitxer',
     'canviar': 'Abans de modificar o esborrar',
     'recuperar': 'Abans de recuperar una còpia',
     'generar': 'Abans de generar un horari',
-}
+})
 _NOM = re.compile(r'^(\d{8}-\d{6}-\d{6})-(' + '|'.join(MOTIUS) + r')\.db$')
 _FORMAT = '%Y%m%d-%H%M%S-%f'
 
@@ -33,7 +34,7 @@ def llista(cami):
         if trobat:
             quan = datetime.datetime.strptime(trobat[1], _FORMAT)
             copies.append({'nom': fitxer.name, 'data': quan.strftime('%d/%m/%Y %H:%M:%S'),
-                           'motiu': trobat[2], 'explicacio': MOTIUS[trobat[2]]})
+                           'motiu': trobat[2], 'explicacio': t(MOTIUS[trobat[2]])})
     return copies
 
 
@@ -75,7 +76,7 @@ def fes(cami, motiu):
 def recupera(cami, nom):
     """Torna les dades a com eren en una còpia. Abans desa com estan ara."""
     if nom not in (c['nom'] for c in llista(cami)):
-        raise Error('Aquesta còpia no existeix.')
+        raise Error(t('Aquesta còpia no existeix.'))
     with closing(sqlite3.connect(':memory:')) as memoria:
         # Es llegeix abans de fer la còpia nova, que podria retirar la més antiga.
         try:
@@ -83,7 +84,7 @@ def recupera(cami, nom):
                 origen.backup(memoria)
             memoria.execute('select 1 from bloc').fetchall()
         except sqlite3.Error as e:
-            raise Error('Aquesta còpia està malmesa i no es pot recuperar.') from e
+            raise Error(t('Aquesta còpia està malmesa i no es pot recuperar.')) from e
         fes(cami, 'recuperar')
         with closing(sqlite3.connect(cami)) as desti:
             # L'institut i el curs es mantenen: les còpies antigues potser no els tenen.

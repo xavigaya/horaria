@@ -1,4 +1,5 @@
 """Proves dels idiomes: que no hi falti ni hi sobri cap text, i que es puguin triar."""
+import ast
 import re
 import tempfile
 import unittest
@@ -8,7 +9,8 @@ from pathlib import Path
 from app import idiomes
 from app.dades import Error
 
-WEB = Path(idiomes.__file__).parent / 'web'
+APP = Path(idiomes.__file__).parent
+WEB = APP / 'web'
 
 
 def _plantilla(codi, i):
@@ -93,10 +95,25 @@ def textos_de_la_pantalla():
     return trobats | {x for x in (' '.join(x.split()) for x in pagina.textos) if not x.isdigit() and x != 'Horaria'}
 
 
+def textos_del_motor():
+    """El que passa per `t('…')` i el que s'assenyala amb `marca(…)`."""
+    trobats = set()
+    for fitxer in APP.glob('*.py'):
+        for node in ast.walk(ast.parse(fitxer.read_text(encoding='utf-8'))):
+            nom = node.func.id if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) else ''
+            if nom == 't' and isinstance(node.args[0], ast.Constant):
+                trobats.add(node.args[0].value)
+            elif nom == 'marca':
+                que = node.args[0]
+                valors = que.values if isinstance(que, ast.Dict) else getattr(que, 'elts', [que])
+                trobats |= {v.value for v in valors}
+    return trobats
+
+
 class ProvesIdiomes(unittest.TestCase):
     def test_cada_idioma_te_tots_els_textos(self):
-        textos = textos_de_la_pantalla()
-        self.assertGreater(len(textos), 300)
+        textos = textos_de_la_pantalla() | textos_del_motor()
+        self.assertGreater(len(textos), 600)
         for codi in idiomes.IDIOMES:
             if codi == 'ca':
                 continue
@@ -104,6 +121,13 @@ class ProvesIdiomes(unittest.TestCase):
             with self.subTest(idioma=codi):
                 self.assertEqual(sorted(textos - traduits.keys()), [], 'falten per traduir')
                 self.assertEqual(sorted(traduits.keys() - textos), [], 'ja no es fan servir')
+
+    def test_al_motor_no_hi_ha_cap_missatge_sense_marcar(self):
+        for fitxer in APP.glob('*.py'):
+            for node in ast.walk(ast.parse(fitxer.read_text(encoding='utf-8'))):
+                if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', '')) == 'Error':
+                    directes = [a for a in node.args if isinstance(a, (ast.Constant, ast.JoinedStr))]
+                    self.assertEqual(directes, [], f'{fitxer.name}:{node.lineno}')
 
     def test_les_traduccions_conserven_valors_etiquetes_i_espais(self):
         peces = lambda text: sorted(re.findall(r'\{\d+\}|</?\w+[^>]*>', text))
@@ -116,6 +140,7 @@ class ProvesIdiomes(unittest.TestCase):
                     self.assertEqual(vores(text), vores(catala))
 
     def test_es_recorda_l_idioma_triat(self):
+        self.addCleanup(idiomes.posa, 'ca')
         with tempfile.TemporaryDirectory() as carpeta:
             self.assertEqual(idiomes.triat(carpeta), 'ca')
             idiomes.tria(carpeta, 'fr')

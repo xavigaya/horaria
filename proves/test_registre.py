@@ -11,7 +11,7 @@ import openpyxl
 
 from test_horaris import AmbHorari
 
-from app import carrega, dades, genera, registre, servidor
+from app import carrega, dades, genera, idiomes, registre, servidor
 
 
 class ProvesRegistre(AmbHorari):
@@ -50,6 +50,20 @@ class ProvesRegistre(AmbHorari):
         nom = 'Institut Inventat · 2026-2027'
         self.assertEqual(self.linies(), [['Descarrega en Excel', 'llista: tot', nom, 'Fet'],
                                          ['Crea un bloc', 'nom: CF Nous', nom, 'Fet']])
+
+    def test_surt_en_l_idioma_triat_tambe_el_que_ja_hi_havia(self):
+        self.addCleanup(idiomes.posa, 'ca')
+        self.envia('/api/bloc', nom='CF Nous')
+        self.envia('/api/idioma', idioma='en')
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            self.envia('/api/bloc', nom='')
+        self.assertEqual(json.load(error.exception)['error'], 'Enter the block\'s name.')
+        self.assertEqual([(accio, resultat) for accio, _, _, resultat in self.linies()],
+                         [('Creates a block', 'Error'), ('Changes the language', 'Done'), ('Creates a block', 'Done')])
+        # Al fitxer, sempre en català: així es pot llegir en qualsevol idioma.
+        self.assertIn('"Crea un bloc"', (self.arrel / registre.FITXER).read_text(encoding='utf-8'))
+        idiomes.posa('ca')
+        self.assertEqual(self.linies()[0][0], 'Crea un bloc')
 
     def test_els_errors_hi_queden_amb_el_motiu(self):
         with self.assertRaises(urllib.error.HTTPError):
@@ -93,8 +107,9 @@ class ProvesRegistre(AmbHorari):
         self.assertEqual(self.linies()[0][:2], ['Esborra una assignació', '1A · MAT · P001 · 3'])
 
     def test_d_una_desiderata_nomes_s_apunta_de_qui_es(self):
-        self.envia('/api/desiderates/desa', codi='P001', hores=[[0, 1]], lliure_dia=None, obliga_hores=True)
-        self.assertEqual(self.linies()[0][:2], ['Desa una desiderata', 'codi: P001'])
+        for obligatories in ({'obliga_hores': True}, {}):  # la pantalla no envia les caselles sense marcar
+            self.envia('/api/desiderates/desa', codi='P001', hores=[[0, 1]], lliure_dia='4', **obligatories)
+            self.assertEqual(self.linies()[0][:2], ['Desa una desiderata', 'codi: P001'])
 
     def test_una_peticio_de_fora_queda_apuntada(self):
         with self.assertRaises(urllib.error.HTTPError):

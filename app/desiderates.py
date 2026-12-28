@@ -8,10 +8,11 @@ import re
 
 from . import carrega, importa
 from .dades import Error
+from .idiomes import marca, t
 
-DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
-PARTS = {'mati': 'Matí', 'tarda': 'Tarda', 'dia': 'Tot el dia'}
-VORES = {'mati': 'Matí', 'tarda': 'Tarda'}
+DIES = marca(('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'))
+PARTS = marca({'mati': 'Matí', 'tarda': 'Tarda', 'dia': 'Tot el dia'})
+VORES = marca({'mati': 'Matí', 'tarda': 'Tarda'})
 LIMIT_PER_DEFECTE = 4  # hores soltes que pot demanar cada docent
 
 CAMPS = ('hores', 'lliure_dia', 'lliure_part', 'sense_primera', 'sense_ultima',
@@ -38,7 +39,7 @@ def limit(db):
 
 
 def desa_limit(db, x):
-    valor = carrega._enter(x.get('limit'), 'Hores per docent', 0, 40)
+    valor = carrega._enter(x.get('limit'), t('Hores per docent'), 0, 40)
     with db:
         db.execute('insert or replace into regla values(?,?)', ('desiderates_hores', valor))
 
@@ -64,21 +65,21 @@ def _revisa(db, x, maxim=None):
     maxim = limit(db) if maxim is None else maxim
     codi = str(x.get('codi') or '').strip()
     if not db.execute('select 1 from professorat where codi=?', (codi,)).fetchone():
-        raise Error(f'No existeix el docent «{codi}».')
+        raise Error(t('No existeix el docent «{0}».', codi))
     nums = {f['num'] for f in _classes(db)}
     hores = x.get('hores') or []
     if not isinstance(hores, list) or not all(
             isinstance(h, list) and len(h) == 2 and h[0] in range(len(DIES)) and h[1] in nums for h in hores):
-        raise Error('Aquestes hores no són vàlides.')
+        raise Error(t('Aquestes hores no són vàlides.'))
     hores = sorted([list(h) for h in {tuple(h) for h in hores}])
     if len(hores) > maxim:
-        raise Error(f'{codi} demana {len(hores)} hores lliures i el màxim és {maxim}.')
+        raise Error(t('{0} demana {1} hores lliures i el màxim és {2}.', codi, len(hores), maxim))
     dia = x.get('lliure_dia')
-    dia = None if dia in (None, '') else carrega._enter(dia, 'Dia lliure', 0, len(DIES) - 1)
+    dia = None if dia in (None, '') else carrega._enter(dia, t('Dia lliure'), 0, len(DIES) - 1)
     part = (x.get('lliure_part') or 'dia') if dia is not None else ''
     primera, ultima = x.get('sense_primera') or '', x.get('sense_ultima') or ''
     if (part and part not in PARTS) or any(v and v not in VORES for v in (primera, ultima)):
-        raise Error('Aquesta desiderata no és vàlida.')
+        raise Error(t('Aquesta desiderata no és vàlida.'))
     return codi, {'hores': hores, 'lliure_dia': dia, 'lliure_part': part,
                   'sense_primera': primera, 'sense_ultima': ultima,
                   **{c: bool(x.get(c)) for c in ('obliga_hores', 'obliga_lliure', 'obliga_vores')}}
@@ -122,14 +123,16 @@ def peticions(d, classes):
     if d['lliure_dia'] is not None:
         part = d['lliure_part']
         franges = classes if part == 'dia' else _del_torn(classes, part)
-        text = f'{DIES[d["lliure_dia"]]} lliure' + ('' if part == 'dia' else f' ({PARTS[part].lower()})')
+        text = t('{0} lliure', t(DIES[d["lliure_dia"]])) + ('' if part == 'dia' else f' ({t(PARTS[part]).lower()})')
         resultat.append(('lliure', text, {(d['lliure_dia'], f['num']) for f in franges}, d['obliga_lliure']))
-    for camp, posicio, nom in (('sense_primera', 0, 'primera'), ('sense_ultima', -1, 'última')):
+    for camp, posicio in (('sense_primera', 0), ('sense_ultima', -1)):
         franges = _del_torn(classes, d[camp]) if d[camp] else []
         if franges:
-            resultat.append(('vora', f'Sense {nom} hora ({VORES[d[camp]].lower()})',
+            torn = t(VORES[d[camp]]).lower()
+            resultat.append(('vora', (t('Sense primera hora ({0})', torn) if posicio == 0
+                                      else t('Sense última hora ({0})', torn)),
                              {(dia, franges[posicio]['num']) for dia in range(len(DIES))}, d['obliga_vores']))
-    resultat += [('hora', f'{DIES[dia]} {inicis[num]}', {(dia, num)}, d['obliga_hores'])
+    resultat += [('hora', f'{t(DIES[dia])} {inicis[num]}', {(dia, num)}, d['obliga_hores'])
                  for dia, num in d['hores'] if num in inicis]  # una franja esborrada ja no compta
     return [r for r in resultat if r[2]]
 
@@ -220,7 +223,7 @@ def importa_files(db, full, maxim=None):
         if 'codi' in capcalera and dies:
             break
     else:
-        raise Error('No trobo les columnes «Codi» i els dies de la setmana.')
+        raise Error(t('No trobo les columnes «Codi» i els dies de la setmana.'))
 
     def columna(titol):
         nom = importa._capcalera(titol)
@@ -251,16 +254,16 @@ def importa_files(db, full, maxim=None):
         codi = cella(capcalera.index('codi'))
         try:
             if codi.casefold() not in codis:
-                raise Error(f'No existeix el docent «{codi}».')
+                raise Error(t('No existeix el docent «{0}».', codi))
             codi = codis[codi.casefold()]
             if codi in vistes:
-                raise Error(f'El docent {codi} surt més d\'una vegada.')
+                raise Error(t('El docent {0} surt més d\'una vegada.', codi))
             vistes.add(codi)
 
             def tria(camp, valors, nom):
                 valor = importa._capcalera(text[camp])
                 if valor not in valors:
-                    raise Error(f'{nom}: no entenc «{text[camp]}».')
+                    raise Error(t('{0}: no entenc «{1}».', nom, text[camp]))
                 return valors[valor]
 
             hores = []
@@ -269,24 +272,24 @@ def importa_files(db, full, maxim=None):
                     troba = re.match(r'\s*(\d{1,2})[:.h](\d{2})', tros)
                     hora = f'{int(troba[1]):02}:{troba[2]}' if troba else None
                     if hora not in num_de:
-                        raise Error(f'{DIES[dia]}: cap hora de classe comença a les «{tros.strip()}».')
+                        raise Error(t('{0}: cap hora de classe comença a les «{1}».', t(DIES[dia]), tros.strip()))
                     hores.append([dia, num_de[hora]])
             x = {'codi': codi, 'hores': hores,
-                 'lliure_dia': tria('lliure_dia', dia_de, 'Dia lliure'),
-                 'lliure_part': tria('lliure_part', part_de, 'Part lliure'),
-                 'sense_primera': tria('sense_primera', vora_de, 'Sense primera hora'),
-                 'sense_ultima': tria('sense_ultima', vora_de, 'Sense última hora')}
-            for camp, nom in (('obliga_hores', 'Hores obligatòries'), ('obliga_lliure', 'Lliure obligatori'),
-                              ('obliga_vores', 'Primera i última obligatòries')):
+                 'lliure_dia': tria('lliure_dia', dia_de, t('Dia lliure')),
+                 'lliure_part': tria('lliure_part', part_de, t('Part lliure')),
+                 'sense_primera': tria('sense_primera', vora_de, t('Sense primera hora')),
+                 'sense_ultima': tria('sense_ultima', vora_de, t('Sense última hora'))}
+            for camp, nom in (('obliga_hores', t('Hores obligatòries')), ('obliga_lliure', t('Lliure obligatori')),
+                              ('obliga_vores', t('Primera i última obligatòries'))):
                 # Sense la columna, es manté el que la direcció ja havia marcat.
                 x[camp] = (tria(camp, si_no, nom) if columnes[camp] is not None
                            else abans.get(codi, {}).get(camp, False))
             bones.append(_revisa(db, x, maxim))
         except Error as e:
-            errors.append(f'Fila {numero}: {e}')
+            errors.append(t('Fila {0}: {1}', numero, e))
     if errors:
-        mes = f'\n… i {len(errors) - 8} errors més.' if len(errors) > 8 else ''
-        raise Error('No s\'ha importat res. Corregeix el fitxer:\n' + '\n'.join(errors[:8]) + mes)
+        mes = t('\n… i {0} errors més.', len(errors) - 8) if len(errors) > 8 else ''
+        raise Error(t('No s\'ha importat res. Corregeix el fitxer:\n') + '\n'.join(errors[:8]) + mes)
     with db:
         for codi, d in bones:
             _escriu(db, codi, d)

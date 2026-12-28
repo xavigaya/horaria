@@ -24,8 +24,8 @@ async function llegeixExporta() {
   $('descarrega-ieduca').href = adreca('/exporta-ieduca');
   $('codis-ieduca').hidden = !e.codis.length;
   $('files-ieduca').replaceChildren(...e.codis.map(c => el('tr', {},
-    el('td', {textContent: c.que}), el('td', {textContent: c.classe}), el('td', {textContent: c.hores}),
-    campIeduca('text', c.codi, t`Codi a iEduca de ${c.que}`, {que: c.que}))));
+    el('td', {textContent: c.nom}), el('td', {textContent: c.classe}), el('td', {textContent: c.hores}),
+    campIeduca('text', c.codi, t`Codi a iEduca de ${c.nom}`, {que: c.que}))));
   $('dates-ieduca').hidden = !e.trimestres.length;
   $('trimestres-ieduca').replaceChildren(...e.trimestres.map(x => el('tr', {},
     el('td', {textContent: t`${TRIMESTRES[x.num]} trimestre`}),

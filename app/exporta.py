@@ -6,6 +6,7 @@ from openpyxl.styles import Alignment
 
 from . import carrecs, carrega, dades, desiderates, genera, importa, retocs, sense_grup
 from .dades import CAMPS, Error
+from .idiomes import t
 
 # Clau de cada llista → nom del full.
 FULLS = {
@@ -106,7 +107,7 @@ def _restaura_regles(db, files):
 
     def quan(f):
         if f['Dia'] not in genera.DIES or f['Inici'] not in num_de:
-            raise Error(f'Full «Regles»: «{f["Dia"]} {f["Inici"]}» no és cap hora de la setmana.')
+            raise Error(t('Full «Regles»: «{0} {1}» no és cap hora de la setmana.', f["Dia"], f["Inici"]))
         return genera.DIES.index(f['Dia']), num_de[f['Inici']]
 
     valors = {f['Regla']: f['Valor'] for f in files}  # les que en tenen un de sol
@@ -138,7 +139,7 @@ def _restaura_regles(db, files):
 def _tria(db, llista, taula, claus):
     """Només les files demanades (les que es veuen a la pantalla) i en el mateix ordre."""
     if not isinstance(claus, list):
-        raise Error('No sé quines files s\'han de descarregar.')
+        raise Error(t('No sé quines files s\'han de descarregar.'))
     titols, files = taula
     # Cada fila es reconeix pel codi (o número) de la primera columna; les assignacions i els càrrecs, per l'identificador.
     amb_id = {'assignacions': carrega.assignacions, 'carrecs': carrecs.tots}.get(llista)
@@ -150,7 +151,7 @@ def _tria(db, llista, taula, claus):
 def excel(db, llista, claus=None):
     """Un Excel amb una llista, o amb totes si `llista` és 'tot'. Amb `claus`, només aquestes files."""
     if llista != 'tot' and llista not in FULLS:
-        raise Error('Aquesta llista no existeix.')
+        raise Error(t('Aquesta llista no existeix.'))
     taules = _taules(db)
     if claus is not None and llista != 'tot':
         taules[llista] = _tria(db, llista, taules[llista], claus)
@@ -178,10 +179,10 @@ def problemes(db, bloc):
 def horari(db, bloc, vista, codi=''):
     """Les graelles de l'horari: la d'un codi, o un full per a cadascun si no se'n diu cap."""
     if vista not in genera.VISTES:
-        raise Error('Aquesta vista no existeix.')
+        raise Error(t('Aquesta vista no existeix.'))
     triats = [codi] if codi else genera.codis(db, bloc)[vista]
     if not triats:
-        raise Error('Encara no hi ha cap horari generat d\'aquest bloc.')
+        raise Error(t('Encara no hi ha cap horari generat d\'aquest bloc.'))
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
     noms = genera.noms_docents(db) if vista == 'docent' else {}
@@ -211,7 +212,7 @@ def importa_tot(db, contingut):
     llibre = importa.obre_excel(contingut)
     fulls = {f.title: [list(x) for x in f.iter_rows(values_only=True)] for f in llibre.worksheets}
     if not all(FULLS[t] in fulls for t in CAMPS):
-        raise Error('Aquest Excel no és una descàrrega completa d\'Horaria («Descarrega-ho tot»).')
+        raise Error(t('Aquest Excel no és una descàrrega completa d\'Horaria («Descarrega-ho tot»).'))
 
     def files(clau):
         """Les files d'un full, com a diccionaris segons la capçalera."""

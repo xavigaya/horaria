@@ -9,11 +9,12 @@ import openpyxl
 
 from . import carrega, genera, sense_grup
 from .dades import Error
+from .idiomes import marca, t
 from .importa import desa_llibre, escriu_full
 
 TITOLS = ['Dia', 'Hora', 'Codi Mat', 'Codi aula', 'Grup', 'Codi Prof', 'Data Inici', 'Data Fi']
 TRIMESTRES = (1, 2, 3)
-GUARDIA, DEPARTAMENT = 'Guàrdia', 'Reunió de departament'
+GUARDIA, DEPARTAMENT = marca(('Guàrdia', 'Reunió de departament'))
 # Els codis de partida: els que fa servir iEduca. Els càrrecs comparteixen «CAR».
 CODIS = {GUARDIA: 'GUA', DEPARTAMENT: 'RD'}
 
@@ -58,7 +59,7 @@ def _files(db, sense_grup_):
 
 def excel(db):
     if not db.execute('select 1 from sessio').fetchone():
-        raise Error('Encara no hi ha cap horari generat.')
+        raise Error(t('Encara no hi ha cap horari generat.'))
     ajustos = _ajustos(db)
     files = []
     for dia, franja, materia, aula, grup, prof, trimestre in _files(db, _sense_grup(db)):
@@ -66,7 +67,7 @@ def excel(db):
         if trimestre:
             text = [ajustos.get(f'{quina}:{trimestre}') for quina in ('inici', 'fi')]
             if not all(text):
-                raise Error(f'Hi ha matèries trimestrals: posa les dates del trimestre {trimestre}.')
+                raise Error(t('Hi ha matèries trimestrals: posa les dates del trimestre {0}.', trimestre))
             dates = [_data(t) for t in text]
         files.append([dia, franja, materia, aula or None, grup or None, prof or None, *dates])
     llibre = openpyxl.Workbook()
@@ -83,15 +84,16 @@ def estat(db):
     hores = {}
     for _, _, _, que, classe in altres:
         hores[classe, que] = hores.get((classe, que), 0) + 1
-    ordre = {'guàrdia': 0, 'reunió': 1, 'càrrec': 2}
-    codis = [{'que': que, 'classe': classe, 'codi': _codi(que, classe, ajustos), 'hores': n}
+    ordre = {classe: i for i, classe in enumerate(marca(('guàrdia', 'reunió', 'càrrec')))}
+    # `que` és la clau amb què es desa el codi; `nom`, com es diu a la pantalla.
+    codis = [{'que': que, 'nom': t(que) if que in CODIS else que, 'classe': t(classe), 'codi': _codi(que, classe, ajustos), 'hores': n}
              for (classe, que), n in sorted(hores.items(), key=lambda x: (ordre[x[0][0]], x[0][1]))]
     blocs = db.execute('select distinct g.bloc from carrega c join grups g on g.codi=c.grup').fetchall()
-    avisos = [f'El bloc «{b}» encara no té horari: no sortirà al fitxer.' for b, in blocs if b not in generats]
+    avisos = [t('El bloc «{0}» encara no té horari: no sortirà al fitxer.', b) for b, in blocs if b not in generats]
     for bloc in generats:
         if genera.estat(db, bloc)['generat']['canviat']:
-            avisos.append(f'Les dades del bloc «{bloc}» han canviat després de generar l\'horari.')
-    avisos += [f'«{c["que"]}» no té codi: les seves {c["hores"]} hores no sortiran al fitxer.'
+            avisos.append(t('Les dades del bloc «{0}» han canviat després de generar l\'horari.', bloc))
+    avisos += [t('«{0}» no té codi: les seves {1} hores no sortiran al fitxer.', c["nom"], c["hores"])
                for c in codis if not c['codi']]
     trimestres = [t for t, in db.execute('select distinct trimestre from sessio where trimestre>0 order by 1')]
     files = _files(db, altres)
@@ -110,12 +112,12 @@ def desa(db, x):
         clau = f'codi:{x["que"]}'
     else:
         if x.get('data') not in ('inici', 'fi') or x.get('trimestre') not in TRIMESTRES:
-            raise Error('Acció desconeguda.')
+            raise Error(t('Acció desconeguda.'))
         clau = f'{x["data"]}:{x["trimestre"]}'
         if valor:
             try:
                 _data(valor)
             except ValueError:
-                raise Error('La data no és vàlida.') from None
+                raise Error(t('La data no és vàlida.')) from None
     with db:
         db.execute('insert or replace into info values(?,?)', (f'ieduca:{clau}', valor))

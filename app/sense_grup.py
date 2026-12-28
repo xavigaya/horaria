@@ -8,8 +8,10 @@ from collections import Counter
 
 from . import carrecs, carrega, dades, desiderates
 from .dades import Error, es_eso
+from .idiomes import marca, t
 
 DIES = 5
+DEPARTAMENT = marca('Reunió de departament')
 MAXIM_PER_DEFECTE = 5  # guàrdies d'un docent a la setmana
 
 
@@ -34,7 +36,7 @@ def desa_reunio(db, x):
     """Posa dia i hora a la reunió d'un departament. Sense dia, el departament es queda sense reunió."""
     departament = str(x.get('departament') or '').strip()
     if departament not in departaments(db):
-        raise Error(f'No hi ha professorat del departament «{departament}».')
+        raise Error(t('No hi ha professorat del departament «{0}».', departament))
     dia, franja = (str(x.get(c) if x.get(c) is not None else '') for c in ('dia', 'franja'))
     with db:
         if not dia:
@@ -42,7 +44,7 @@ def desa_reunio(db, x):
             return
         if not (dia.isdecimal() and int(dia) < DIES and franja.isdecimal()
                 and int(franja) in [f['num'] for f in _classes(db)]):
-            raise Error('Tria un dia i una hora de classe.')
+            raise Error(t('Tria un dia i una hora de classe.'))
         db.execute('insert or replace into reunio values(?,?,?)', (departament, int(dia), int(franja)))
 
 
@@ -66,32 +68,37 @@ def desa_fixa(db, x):
     """Crea una reunió fixa o, si porta `id`, la canvia."""
     nom = str(x.get('nom') or '').strip()
     if not nom:
-        raise Error('Posa un nom a la reunió.')
+        raise Error(t('Posa un nom a la reunió.'))
     nums = [f['num'] for f in _classes(db)]
-    dia = carrega._enter(x.get('dia'), 'Dia', 0, DIES - 1)
-    franja = carrega._enter(x.get('franja'), 'Hora', 1, 99)
-    durada = carrega._enter(x.get('durada') or 1, 'Hores que dura', 1, 6)
+    dia = carrega._enter(x.get('dia'), t('Dia'), 0, DIES - 1)
+    franja = carrega._enter(x.get('franja'), t('Hora'), 1, 99)
+    durada = carrega._enter(x.get('durada') or 1, t('Hores que dura'), 1, 6)
     if franja not in nums or nums.index(franja) + durada > len(nums):
-        raise Error('A partir d\'aquesta hora no hi ha prou hores de classe.')
+        raise Error(t('A partir d\'aquesta hora no hi ha prou hores de classe.'))
     tots = bool(x.get('tots'))
     docents = [] if tots else x.get('docents') or []
     existeixen = {c for c, in db.execute('select codi from professorat')}
     if not isinstance(docents, list) or not all(c in existeixen for c in docents):
-        raise Error('Hi ha algun docent que no existeix.')
+        raise Error(t('Hi ha algun docent que no existeix.'))
     if not (tots or docents):
-        raise Error('Tria qui hi va, o marca «Tot el professorat».')
+        raise Error(t('Tria qui hi va, o marca «Tot el professorat».'))
     valors = (nom, dia, franja, durada, int(tots), ', '.join(docents))
     with db:
         if not x.get('id'):
             db.execute('insert into reunio_fixa(nom, dia, franja, durada, tots, docents) values(?,?,?,?,?,?)', valors)
         elif not db.execute('update reunio_fixa set nom=?, dia=?, franja=?, durada=?, tots=?, docents=? where id=?',
                             (*valors, x['id'])).rowcount:
-            raise Error('Aquesta reunió ja no existeix.')
+            raise Error(t('Aquesta reunió ja no existeix.'))
 
 
 def esborra_fixa(db, ident):
     with db:
         db.execute('delete from reunio_fixa where id=?', (ident,))
+
+
+def nom_reunio(titol):
+    """Com s'ensenya una reunió: la de departament la diu el programa; les altres, el centre."""
+    return t(titol) if titol == DEPARTAMENT else titol
 
 
 def dels_docents(db):
@@ -104,11 +111,11 @@ def dels_docents(db):
     del_departament = {r['departament']: r for r in reunions(db)}
     for codi, d in db.execute('select codi, departament from professorat'):
         if d in del_departament:
-            afegeix(codi, del_departament[d]['dia'], del_departament[d]['franja'], 'Reunió de departament', d)
+            afegeix(codi, del_departament[d]['dia'], del_departament[d]['franja'], DEPARTAMENT, d)
     for r in fixes(db):
         for codi in r['docents']:
             for franja in r['franges']:
-                afegeix(codi, r['dia'], franja, r['nom'], 'Reunió')
+                afegeix(codi, r['dia'], franja, r['nom'], t('Reunió'))
     return resultat
 
 
@@ -131,9 +138,9 @@ def maxim(db):
 def desa_guardies(db, x):
     bloc = x.get('bloc')
     if bloc not in dades.blocs(db):
-        raise Error('Aquest bloc no existeix.')
-    docents = carrega._enter(x.get('docents'), 'Docents de guàrdia', 0, 20)
-    limit = carrega._enter(x.get('maxim'), 'Guàrdies per docent', 0, 30)
+        raise Error(t('Aquest bloc no existeix.'))
+    docents = carrega._enter(x.get('docents'), t('Docents de guàrdia'), 0, 20)
+    limit = carrega._enter(x.get('maxim'), t('Guàrdies per docent'), 0, 30)
     with db:
         db.execute('insert or replace into regla values(?,?)', (f'guardia:{bloc}', docents))
         db.execute('insert or replace into regla values(?,?)', ('guardies_maxim', limit))

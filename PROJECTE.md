@@ -46,11 +46,13 @@ L'idioma es tria a «Institut i curs», a dalt a la dreta, i es recorda en aques
 | Part | Què | Estat |
 |---|---|---|
 | 9.1 | Totes les pantalles, botons, finestres i ajudes | Programada, pendent de provar |
-| 9.2 | Missatges d'error i avisos del programa, i el Registre | Per fer |
+| 9.2 | Missatges d'error i avisos del programa, i el Registre | Programada, pendent de provar |
 | 9.3 | Excel: plantilles i descàrregues en l'idioma triat. Els fitxers d'un altre idioma s'han de poder importar igual | Per fer |
 | 9.4 | Guia i instal·ladors | Per fer |
 
 El que escriu el centre (noms de grups, matèries, docents, blocs) no es tradueix.
+
+Al Registre, l'acció i el resultat surten sempre en l'idioma triat; el detall queda en l'idioma del dia que es va apuntar.
 
 ## Com ha de ser la interfície
 

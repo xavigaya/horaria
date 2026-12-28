@@ -8,12 +8,13 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from . import carrega, genera
+from .idiomes import marca, t
 
+SENSE_AULES = marca('Sense mirar les aules')
 ULTIMES = 40  # les sessions on el motor donava voltes quan s'ha aturat
 MAXIM_AULES = 12  # les aules que es proven d'una en una
 QUASI_PLE = 0.85  # a partir d'aquí, un docent o una aula surten a la llista
 MAXIM_PLENS = 20
-AULES = 'El que ho impedeix són les aules'
 
 
 # --- El que escriu el FET ---------------------------------------------------------------------
@@ -28,7 +29,7 @@ def llegeix_fet(logs):
 
     posades = [int(n) for n in re.findall(r'reached (\d+) activities placed', text('max_placed_activities.txt'))]
     encallada, _, voltes = text('difficult_activities.txt').partition('----------')
-    ids = lambda t: [int(i) for i in re.findall(r'Id: (\d+)', t)]
+    ids = lambda x: [int(i) for i in re.findall(r'Id: (\d+)', x)]
     errors = [' '.join(e.split()) for e in re.findall(r'^Message: (.*?)^Button 0', text('errors.txt'), re.M | re.S)]
     return {'posades': max(posades, default=0), 'encallada': ids(encallada)[:1], 'voltes': ids(voltes),
             'errors': errors}
@@ -43,13 +44,13 @@ class _Noms:
             genera.noms_docents(db), carrega.noms(db, 'grups'), carrega.noms(db, 'materies'))
         self.del_fet = {nom: self.recurs(*clau) for clau, nom in del_fet.items()}
         self.del_fet |= {f'M{unitat}': self.classe(hi_son) for unitat, _, hi_son in p['activitats']}
-        self.del_fet |= {f'C{n}': ' i '.join(self.recurs('G', g) for g in parella)
+        self.del_fet |= {f'C{n}': t(' i ').join(self.recurs('G', g) for g in parella)
                          for n, parella in enumerate(p.get('comparteixen', []))}
 
     def recurs(self, tipus, codi):
         if tipus == 'P':
             return genera._qui(codi, self.docents)
-        return f'Aula {codi}' if tipus == 'A' else self.grups.get(codi, codi)
+        return t('Aula {0}', codi) if tipus == 'A' else self.grups.get(codi, codi)
 
     def classe(self, hi_son):
         return ' + '.join(dict.fromkeys(f'{self.recurs("G", a["grup"])} · {self.materies.get(a["materia"], a["materia"])}'
@@ -57,7 +58,7 @@ class _Noms:
 
     def sessio(self, ident):
         if ident > len(self.p['activitats']):
-            return 'una classe ja posada d\'un altre bloc'
+            return t('una classe ja posada d\'un altre bloc')
         _, durada, hi_son = self.p['activitats'][ident - 1]
         qui = _recursos(hi_son)
         return ', '.join([f'{self.classe(hi_son)} ({durada} h)',
@@ -69,8 +70,9 @@ class _Noms:
                           r'have only (\d+) free slots', error)
         if trobat:
             qui, cal, te = trobat.groups()
-            return f'{self.del_fet.get(qui, qui)} necessita {cal} hores i només en té {te} de disponibles.'
-        return 'El motor diu, en anglès: ' + re.sub(r'\b[PAGMC]\d+\b', lambda m: self.del_fet.get(m[0], m[0]), error)
+            return t('{0} necessita {1} hores i només en té {2} de disponibles.',
+                     self.del_fet.get(qui, qui), cal, te)
+        return t('El motor diu, en anglès: ') + re.sub(r'\b[PAGMC]\d+\b', lambda m: self.del_fet.get(m[0], m[0]), error)
 
 
 def _recursos(hi_son):
@@ -109,7 +111,7 @@ def _ocupacio(p, ocupat):
 
 def _quan(p, tros):
     tarda = {p['franges'][i]['inici'] >= carrega.INICI_TARDA for i in tros}
-    return 'a la tarda' if tarda == {True} else 'al matí' if tarda == {False} else 'en tot el dia'
+    return t('a la tarda') if tarda == {True} else t('al matí') if tarda == {False} else t('en tot el dia')
 
 
 # --- Què passa si s'afluixa -------------------------------------------------------------------
@@ -128,28 +130,31 @@ def _proves(p, sense_forats):
         proves.append((que, si_surt, {**p, **canvis}, forats, primera))
 
     if p.get('lliures'):
-        prova('Sense les desiderates obligatòries', 'Si treus alguna desiderata obligatòria, sí que n\'hi ha.', {'lliures': {}})
+        prova(t('Sense les desiderates obligatòries'), t('Si treus alguna desiderata obligatòria, sí que '
+                                                       'n\'hi ha.'), {'lliures': {}})
     if p['primera']:
-        prova('Sense començar cada dia a primera hora',
-              'Si algun grup no ha de començar cada dia a primera hora, sí que n\'hi ha: '
-              'canvia-ho a «Càrrega», «Hores per grup».', {}, primera=False)
+        prova(t('Sense començar cada dia a primera hora'),
+              t('Si algun grup no ha de començar cada dia a primera hora, sí que n\'hi ha: canvia-ho a '
+                '«Càrrega», «Hores per grup».'), {}, primera=False)
     if p.get('regles'):
-        prova('Sense les regles del professorat', 'Si afluixes les regles del professorat, sí que n\'hi ha.', {'regles': {}})
+        prova(t('Sense les regles del professorat'), t('Si afluixes les regles del professorat, sí que '
+                                                    'n\'hi ha.'), {'regles': {}})
     if p.get('reunions'):
-        prova('Sense les reunions', 'Si treus o mous alguna reunió, sí que n\'hi ha.', {'reunions': {}})
+        prova(t('Sense les reunions'), t('Si treus o mous alguna reunió, sí que n\'hi ha.'), {'reunions': {}})
     if p.get('vetades'):
-        prova('Sense les «Matèries a certes hores»',
-              'Si permets més hores a «Matèries a certes hores», sí que n\'hi ha.', {'vetades': {}})
+        prova(t('Sense les «Matèries a certes hores»'),
+              t('Si permets més hores a «Matèries a certes hores», sí que n\'hi ha.'), {'vetades': {}})
     if p.get('comparteixen'):
-        prova('Sense mirar els alumnes dels desdoblaments',
-              'El que ho impedeix són els desdoblaments: els alumnes que comparteixen no poden anar a tot. Revisa a '
-              '«Càrrega», «Hores per grup», les seves hores i fins a quina hora fan classe.', {'comparteixen': []})
+        prova(t('Sense mirar els alumnes dels desdoblaments'),
+              t('El que ho impedeix són els desdoblaments: els alumnes que comparteixen no poden anar a '
+                'tot. Revisa a «Càrrega», «Hores per grup», les seves hores i fins a quina hora fan '
+                'classe.'), {'comparteixen': []})
     if any(a['aula'] for _, _, hi_son in p['activitats'] for a in hi_son):
-        prova('Sense mirar les aules', f'{AULES}: si no es miren, sí que n\'hi ha. '
-              'Passa classes de les més plenes a unes altres.', _sense_aules(p))
+        prova(t(SENSE_AULES), t('El que ho impedeix són les aules: si no es miren, sí que n\'hi ha. Passa classes de les més '
+                                         'plenes a unes altres.'), _sense_aules(p))
     if sense_forats:
-        prova('Amb hores lliures entremig als grups',
-              'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.', {}, False, False)
+        prova(t('Amb hores lliures entremig als grups'),
+              t('Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'), {}, False, False)
     return proves
 
 
@@ -170,51 +175,54 @@ def explica(db, p, ocupat, sense_forats, segons, blocs, informe):
     proves = _proves(p, sense_forats)
     surten = _executa(proves, ocupat, segons)
 
-    linies = ['QUÈ S\'HA DEMANAT', *_que_es_demana(p, blocs, sense_forats), '', 'ON S\'HA ENCALLAT EL MOTOR',
+    linies = [t('QUÈ S\'HA DEMANAT'), *_que_es_demana(p, blocs, sense_forats), '', t('ON S\'HA ENCALLAT EL MOTOR'),
               *_on_s_encalla(p, noms, informe), '',
-              f'QUÈ PASSA SI S\'AFLUIXA UNA SOLA COSA (fins a {segons} segons cada prova)']
-    resultat = lambda surt: 'SURT' if surt else 'tampoc surt'
+              t('QUÈ PASSA SI S\'AFLUIXA UNA SOLA COSA (fins a {0} segons cada prova)', segons)]
+    resultat = lambda surt: t('SURT') if surt else t('tampoc surt')
     linies += [f'· {que}: {resultat(surt)}.' for (que, *_), surt in zip(proves, surten)]
     culpables = []  # les aules que, sense mirar-ne només una, ja deixen que surti l'horari
-    if any(surt and que == 'Sense mirar les aules' for (que, *_), surt in zip(proves, surten)):
+    if any(surt and que == t(SENSE_AULES) for (que, *_), surt in zip(proves, surten)):
         aules = [codi for _, _, (tipus, codi), _ in plens if tipus == 'A'][:MAXIM_AULES]
         d_una = [(aula, '', _sense_aules(p, {aula}), sense_forats, True) for aula in aules]
         surten_aules = _executa(d_una, ocupat, segons)
-        linies += [f'· Sense mirar només l\'aula {aula}: {resultat(surt)}.' for aula, surt in zip(aules, surten_aules)]
+        linies += [t('· Sense mirar només l\'aula {0}: {1}.', aula, resultat(surt)) for aula, surt in zip(aules, surten_aules)]
         culpables = [aula for aula, surt in zip(aules, surten_aules) if surt]
     if not any(surten):
-        linies.append('Cap prova surt: hi ha més d\'una causa, o cal més temps.')
+        linies.append(t('Cap prova surt: hi ha més d\'una causa, o cal més temps.'))
 
-    linies += ['', 'ELS DOCENTS I LES AULES MÉS PLENS (hores de classe, de les que tenen disponibles)']
+    linies += ['', t('ELS DOCENTS I LES AULES MÉS PLENS (hores de classe, de les que tenen disponibles)')]
     llista = [x for x in plens if x[0] >= QUASI_PLE * x[1]]
-    linies += [f'· {noms.recurs(*recurs)}: {cal} de {max(caben, 0)} h {quan}{" — NO HI CABEN" if cal > caben else ""}'
-               for cal, caben, recurs, quan in llista[:MAXIM_PLENS]] or ['Cap no passa del 85 %.']
+    linies += [t('· {0}: {1} de {2} h {3}{4}',
+                 noms.recurs(*recurs), cal, max(caben, 0), quan, t(' — NO HI CABEN') if cal > caben else "")
+               for cal, caben, recurs, quan in llista[:MAXIM_PLENS]] or [t('Cap no passa del 85 %.')]
     if len(llista) > MAXIM_PLENS:
-        linies.append(f'… i {len(llista) - MAXIM_PLENS} més per sobre del 85 %.')
+        linies.append(t('… i {0} més per sobre del 85 %.', len(llista) - MAXIM_PLENS))
 
-    motiu = next((si_surt for (_, si_surt, *_), surt in zip(proves, surten) if surt), '')
-    if culpables and motiu.startswith(AULES):
-        motiu = (f'{AULES}: si no es mira la {culpables[0]}, sí que n\'hi ha. Passa\'n alguna classe a una altra '
-                 'aula, a «Càrrega».')
+    primera = next((prova for prova, surt in zip(proves, surten) if surt), ('', ''))  # la primera cosa que ho arregla
+    motiu = primera[1]
+    if culpables and primera[0] == t(SENSE_AULES):
+        motiu = t('El que ho impedeix són les aules: si no es mira la {0}, sí que n\'hi ha. Passa\'n alguna classe a '
+                  'una altra aula, a «Càrrega».', culpables[0])
     if impossibles:
         cal, caben, recurs, quan = impossibles[0]
-        motiu = (f'{noms.recurs(*recurs)} té {cal} hores de classe {quan} i només {max(caben, 0)} de disponibles. '
+        motiu = (t('{0} té {1} hores de classe {2} i només {3} de disponibles. ',
+                   noms.recurs(*recurs), cal, quan, max(caben, 0))
                  + motiu).strip()
-    motiu = motiu or 'Revisa les hores del professorat, les aules i les hores de cada grup.'
+    motiu = motiu or t('Revisa les hores del professorat, les aules i les hores de cada grup.')
     return motiu, '\n'.join(linies)
 
 
 def _que_es_demana(p, blocs, sense_forats):
     regles = p.get('regles', {})
     hores = sum(durada for _, durada, _ in p['activitats'])
-    linies = [f'Blocs: {", ".join(blocs)}. Classes per posar: {len(p["activitats"])} ({hores} h).',
-              f'Els grups sense hores lliures entremig: {"sí" if sense_forats else "no"}. '
-              f'Grups que comencen cada dia a primera hora: {len(p["primera"])}.']
+    linies = [t('Blocs: {0}. Classes per posar: {1} ({2} h).', ", ".join(blocs), len(p["activitats"]), hores),
+              t('Els grups sense hores lliures entremig: {0}. Grups que comencen cada dia a primera '
+                'hora: {1}.', t('sí') if sense_forats else t('no'), len(p["primera"]))]
     if regles:
-        noms = {'forats': 'màxim d\'hores lliures a la setmana', 'minim': 'mínim d\'hores al dia'}
-        linies.append('Regles del professorat: ' + ', '.join(f'{noms.get(k, k)}, {v}' for k, v in regles.items()) + '.')
+        noms = {'forats': t('màxim d\'hores lliures a la setmana'), 'minim': t('mínim d\'hores al dia')}
+        linies.append(t('Regles del professorat: ') + ', '.join(f'{noms.get(k, k)}, {v}' for k, v in regles.items()) + '.')
     if p.get('lliures'):
-        linies.append(f'Docents amb desiderates obligatòries: {len(p["lliures"])}.')
+        linies.append(t('Docents amb desiderates obligatòries: {0}.', len(p["lliures"])))
     return linies
 
 
@@ -222,13 +230,13 @@ def _on_s_encalla(p, noms, informe):
     total = len(p['activitats'])
     linies = [noms.tradueix(e) for e in dict.fromkeys(informe.get('errors', ()))]
     if linies:
-        return ['El motor no ha ni començat, perquè hi ha dades que no quadren:', *(f'· {x}' for x in linies)]
+        return [t('El motor no ha ni començat, perquè hi ha dades que no quadren:'), *(f'· {x}' for x in linies)]
     if not informe.get('posades'):
-        return ['El motor no n\'ha dit res.']
+        return [t('El motor no n\'ha dit res.')]
     posades = min(informe['posades'], total)
-    linies.append(f'En {informe["segons"]} segons ha arribat a posar {posades} de {total} classes, començant per les més '
-                  'difícils.')
-    linies += [f'La que no ha pogut posar: {noms.sessio(i)}.' for i in informe['encallada']]
+    linies.append(t('En {0} segons ha arribat a posar {1} de {2} classes, començant per les més '
+                    'difícils.', informe["segons"], posades, total))
+    linies += [t('La que no ha pogut posar: {0}.', noms.sessio(i)) for i in informe['encallada']]
     ultimes = [i for i in informe['voltes'][-ULTIMES:] if i <= total]
     if ultimes:
         comptes = {'P': Counter(), 'A': Counter(), 'G': Counter()}
@@ -236,11 +244,12 @@ def _on_s_encalla(p, noms, informe):
             hi_son = p['activitats'][i - 1][2]
             for tipus, codi in _recursos(hi_son) | {('G', a['grup']) for a in hi_son}:
                 comptes[tipus][codi] += 1
-        linies.append(f'Al final donava voltes a {len(ultimes)} classes que es disputen les mateixes hores. Hi surten més:')
-        for tipus, titol in (('P', 'Docents'), ('A', 'Aules'), ('G', 'Grups')):
+        linies.append(t('Al final donava voltes a {0} classes que es disputen les mateixes hores. Hi '
+                        'surten més:', len(ultimes)))
+        for tipus, titol in (('P', t('Docents')), ('A', t('Aules')), ('G', t('Grups'))):
             mes = [f'{noms.recurs(tipus, codi)} ({n})' for codi, n in comptes[tipus].most_common(6) if n > 1]
             if mes:
                 linies.append(f'· {titol}: {", ".join(mes)}')
-        linies.append('Les últimes classes que provava de posar:')
+        linies.append(t('Les últimes classes que provava de posar:'))
         linies += list(dict.fromkeys(f'· {noms.sessio(i)}' for i in reversed(ultimes)))[:10]
     return linies

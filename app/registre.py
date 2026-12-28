@@ -10,9 +10,11 @@ import traceback
 import openpyxl
 
 from . import importa
+from .idiomes import marca, t
 
 FITXER = 'registre.log'
-TITOLS = ('Quan', 'Horari', 'Acció', 'Detall', 'Resultat')
+TITOLS = marca(('Quan', 'Horari', 'Acció', 'Detall', 'Resultat'))
+RESULTATS = marca(('Fet', 'Error', 'Error intern'))
 MAXIM = 5000  # les línies que ensenya la pantalla
 MIDA_DETALL = 30_000  # el motiu d'un horari que no surt pot ocupar unes quantes línies
 _pany = threading.Lock()
@@ -43,7 +45,9 @@ def llegeix(carpeta, maxim=MAXIM):
         except ValueError:
             continue  # una línia a mig escriure (l'ordinador es va apagar) no espatlla les altres
         if isinstance(fila, list) and len(fila) == len(TITOLS):
-            files.append([numero, *fila])
+            # L'acció i el resultat es desen en català; el detall, en l'idioma del moment.
+            quan, horari, accio, detall, resultat = fila
+            files.append([numero, quan, horari, t(accio), detall, t(resultat)])
             if len(files) == maxim:
                 break
     return files
@@ -55,5 +59,5 @@ def excel(carpeta, claus=None):
     files = list(per_clau.values()) if claus is None else [per_clau[str(c)] for c in claus if str(c) in per_clau]
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
-    importa.escriu_full(llibre.create_sheet('Registre'), list(TITOLS), files)
+    importa.escriu_full(llibre.create_sheet(t('Registre')), [t(x) for x in TITOLS], files)
     return importa.desa_llibre(llibre)

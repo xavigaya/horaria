@@ -8,6 +8,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 
 from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, desa, titol as titol_de
+from .idiomes import t
 
 # Noms de columna que s'accepten per al codi, per ordre de preferència.
 COLUMNES_CODI = {
@@ -83,7 +84,7 @@ def obre_excel(contingut):
     try:
         return openpyxl.load_workbook(io.BytesIO(contingut), read_only=True, data_only=True)
     except Exception as e:
-        raise Error('No s\'ha pogut obrir el fitxer com a Excel.') from e
+        raise Error(t('No s\'ha pogut obrir el fitxer com a Excel.')) from e
 
 
 def llegeix(contingut):
@@ -98,7 +99,8 @@ def llegeix(contingut):
         taula = _TaulaHTML()
         taula.feed(text)
         return [f for f in taula.files if f]
-    raise Error('El fitxer ha de ser un Excel .xlsx o un llistat d\'iEduca. Si és un .xls antic, desa\'l com a .xlsx.')
+    raise Error(t('El fitxer ha de ser un Excel .xlsx o un llistat d\'iEduca. Si és un .xls antic, '
+                  'desa\'l com a .xlsx.'))
 
 
 def _columnes_nom_docent(capcalera):
@@ -122,7 +124,7 @@ def importa_files(db, taula, files, bloc=''):
         if columna_codi:
             break
     else:
-        raise Error(f'No trobo la columna del codi. S\'ha de dir «{COLUMNES_CODI[taula][-1].capitalize()}».')
+        raise Error(t('No trobo la columna del codi. S\'ha de dir «{0}».', COLUMNES_CODI[taula][-1].capitalize()))
 
     # Només es llegeixen els camps que desem: la resta (DNI…) es descarta aquí.
     posicions = {'codi': capcalera.index(columna_codi)}

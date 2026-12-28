@@ -4,13 +4,35 @@ traducció de cada text: {text en català: text traduït}, amb {0}, {1}… on va
 Per afegir-ne un de nou només cal el seu fitxer i una línia a IDIOMES.
 """
 import json
+import re
 from pathlib import Path
-
-from .dades import Error
 
 IDIOMES = {'ca': 'Català', 'es': 'Castellano', 'en': 'English', 'fr': 'Français'}
 CARPETA = Path(__file__).parent / 'idiomes'
 FITXER = 'idioma.txt'  # a la carpeta de dades: cada persona té el seu
+_textos = {}  # les traduccions de l'idioma triat; buit, en català
+
+
+def en_catala(text, *valors):
+    return re.sub(r'\{(\d+)\}', lambda n: str(valors[int(n[1])]), text) if valors else text
+
+
+def t(text, *valors):
+    """El text en l'idioma triat, amb els valors al seu lloc."""
+    return en_catala(_textos.get(text, text), *valors)
+
+
+def marca(textos):
+    """Assenyala textos que es tradueixen més tard, quan es fan servir (`t(DIES[0])`). No els canvia."""
+    return textos
+
+
+# Dins d'una frase: en català amb minúscula, però no a tots els idiomes.
+_DIES = marca(('dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres'))
+
+
+def nom_dia(dia):
+    return t(_DIES[dia])
 
 
 def triat(carpeta):
@@ -22,11 +44,20 @@ def triat(carpeta):
     return codi if codi in IDIOMES else 'ca'
 
 
+def posa(codi):
+    """A partir d'ara, els textos surten en aquest idioma."""
+    global _textos
+    _textos = textos(codi)
+
+
 def tria(carpeta, codi):
+    from .dades import Error  # aquí dins: fa servir aquest mòdul
+
     if codi not in IDIOMES:
-        raise Error('Aquest idioma no existeix.')
+        raise Error(t('Aquest idioma no existeix.'))
     Path(carpeta).mkdir(parents=True, exist_ok=True)
     (Path(carpeta) / FITXER).write_text(codi, encoding='utf-8')
+    posa(codi)
 
 
 def textos(codi):

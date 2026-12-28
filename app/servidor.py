@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa, registre,
                retocs, sense_grup)
+from .idiomes import marca, t
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -40,7 +41,7 @@ PORT = 8767
 PORTS = 10  # si el primer està ocupat per un altre programa, quants se'n proven
 
 # Com s'anomena al registre cada cosa que es pot demanar. Mirar pantalles no s'hi apunta.
-ACCIONS = {
+ACCIONS = marca({
     '/api/horari/nou': 'Crea un horari', '/api/horari/importa': 'Importa un horari',
     '/api/horari/anomena': 'Canvia l\'institut o el curs', '/api/importa': 'Importa una llista',
     '/api/carrega/importa': 'Importa les assignacions', '/api/grups-hores/importa': 'Importa les hores per grup',
@@ -61,7 +62,7 @@ ACCIONS = {
     '/exporta': 'Descarrega en Excel', '/exporta-horari': 'Descarrega l\'horari', '/plantilla': 'Descarrega una plantilla',
     '/exporta-problemes': 'Descarrega els problemes pendents', '/exporta-ieduca': 'Descarrega l\'horari per a iEduca',
     '/api/idioma': 'Canvia l\'idioma', '/api/ieduca': 'Canvia l\'exportació a iEduca', '/api/registre/exporta': 'Descarrega el registre',
-}
+})
 # El que es mira abans d'esborrar, perquè al registre no hi quedi només un número.
 ABANS_D_ESBORRAR = {
     '/api/carrega/esborra': "select coalesce(nullif(g.nom, ''), c.grup), coalesce(nullif(m.nom, ''), c.materia), "
@@ -70,8 +71,15 @@ ABANS_D_ESBORRAR = {
     '/api/carrecs/esborra': 'select codi, nom, hores from carrec where id=?',
     '/api/reunio-fixa/esborra': 'select nom from reunio_fixa where id=?',
 }
-NOMS_DE_CAMP = {'materia': 'matèria', 'profs': 'professorat', 'num': 'número', 'sense_forats': 'sense forats',
-                'amb_carrega': 'amb càrrega', 'maxim': 'màxim', 'minim': 'mínim', 'limit': 'límit'}
+NOMS_DE_CAMP = marca({
+    'materia': 'matèria', 'profs': 'professorat', 'num': 'número', 'sense_forats': 'sense forats',
+    'amb_carrega': 'amb càrrega', 'maxim': 'màxim', 'minim': 'mínim', 'limit': 'límit', 'grup': 'grup', 'hores': 'hores',
+    'nom': 'nom', 'codi': 'codi', 'dia': 'dia', 'bloc': 'bloc', 'departament': 'departament', 'aula': 'aula',
+    'torn': 'torn', 'durada': 'durada', 'docents': 'docents', 'franja': 'franja', 'tots': 'tots', 'curs': 'curs',
+    'trimestre': 'trimestre', 'tipus': 'tipus', 'resultat': 'resultat', 'idioma': 'idioma', 'segons': 'segons',
+    'taula': 'taula', 'llista': 'llista', 'fitxer': 'fitxer', 'repartiment': 'repartiment', 'alhora': 'alhora',
+    'inici': 'inici', 'final': 'final', 'valor': 'valor', 'institut': 'institut', 'origen': 'origen',
+})
 
 
 def _amb_noms(db, camps):
@@ -87,7 +95,7 @@ def _amb_noms(db, camps):
 
 def _detall(camps):
     """Les dades d'una petició, en una línia."""
-    if 'obliga_hores' in camps:  # d'una desiderata només s'apunta de qui és
+    if 'lliure_dia' in camps:  # d'una desiderata només s'apunta de qui és
         camps = {'codi': camps.get('codi')}
     parts = []
     for clau, valor in camps.items():
@@ -95,14 +103,14 @@ def _detall(camps):
         if clau in ('h', 'id', 'ids', 'claus', 'segons') or valor in (None, '', [], {}):
             continue
         if isinstance(valor, bool):
-            valor = 'sí' if valor else 'no'
+            valor = t('sí') if valor else t('no')
         elif isinstance(valor, list) and all(isinstance(v, str) for v in valor):
             valor = ', '.join(valor)
         elif isinstance(valor, (list, dict)):
-            valor = f'{len(valor)} elements'
+            valor = t('{0} elements', len(valor))
         if clau == 'dia' and str(valor) in [str(i) for i in range(len(genera.DIES))]:
-            valor = genera.DIES[int(valor)]
-        parts.append(f'{NOMS_DE_CAMP.get(clau, clau)}: {valor}')
+            valor = t(genera.DIES[int(valor)])
+        parts.append(f'{t(NOMS_DE_CAMP[clau]) if clau in NOMS_DE_CAMP else clau}: {valor}')
     return ', '.join(parts)
 
 
@@ -169,16 +177,16 @@ class Peticio(BaseHTTPRequestHandler):
             traceback.print_exc()
             lloc = traceback.extract_tb(e.__traceback__)[-1]
             self._error('Error intern', f'{type(e).__name__}: {e} ({Path(lloc.filename).name}:{lloc.lineno})')
-            self._json({'error': 'Ha fallat una cosa inesperada i no s\'ha desat res.'}, 500)
+            self._json({'error': t('Ha fallat una cosa inesperada i no s\'ha desat res.')}, 500)
 
     def _error(self, resultat, missatge):
-        self.nota = self.nota or [f'Petició a {urlsplit(self.path).path}', '', '']
+        self.nota = self.nota or [t('Petició a {0}', urlsplit(self.path).path), '', '']
         self._anota(resultat, missatge)
 
     def _rebutja(self):
-        registre.anota(self.server.carpeta, 'Petició rebutjada', self.path, resultat='Error')
+        registre.anota(self.server.carpeta, marca('Petició rebutjada'), self.path, resultat='Error')
         self.nota = None
-        self._json({'error': 'Accés no permès.'}, 403)
+        self._json({'error': t('Accés no permès.')}, 403)
 
     def _parametres(self):
         url = urlsplit(self.path)
@@ -215,7 +223,7 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
                         '/api/desiderates', '/api/retoca', '/api/ieduca', '/exporta-ieduca',
                         '/copia', '/exporta', '/exporta-horari', '/exporta-problemes'):
-            return self._json({'error': 'No existeix.'}, 404)
+            return self._json({'error': t('No existeix.')}, 404)
 
         cami = horaris.cami(self.server.carpeta, parametres.get('h'))
         if not ruta.startswith('/api/'):  # de les consultes, només s'apunten les descàrregues
@@ -264,13 +272,14 @@ class Peticio(BaseHTTPRequestHandler):
         self._apunta(ruta, parametres)
         mida = int(self.headers.get('Content-Length') or 0)
         if mida > MIDA_MAXIMA:
-            raise dades.Error('El fitxer és massa gran.')
+            raise dades.Error(t('El fitxer és massa gran.'))
         cos = self.rfile.read(mida)
         carpeta = self.server.carpeta
 
         if ruta == '/api/tanca':
             if self.server.generant:
-                raise dades.Error('S\'està generant un horari. Espera que acabi per tancar el programa.')
+                raise dades.Error(t('S\'està generant un horari. Espera que acabi per tancar el '
+                                    'programa.'))
             self._json({'tancat': True})
             # Des d'un altre fil: el servidor no es pot aturar mentre espera aquesta resposta.
             return threading.Thread(target=self.server.shutdown).start()
@@ -362,7 +371,7 @@ class Peticio(BaseHTTPRequestHandler):
                 return genera.genera(db, bloc, bool(x.get('sense_forats', True)))
             finally:  # tant si surt l'horari com si no
                 if self.nota:
-                    self.nota[1] += f', temps: {_temps(time.monotonic() - inici)}'
+                    self.nota[1] += t(', temps: {0}', _temps(time.monotonic() - inici))
         feina = {
             '/api/carrega/desa': lambda: carrega.desa(db, x),
             '/api/carrega/esborra': lambda: carrega.esborra(db, x.get('id')),
@@ -406,13 +415,14 @@ class Peticio(BaseHTTPRequestHandler):
         elif ruta == '/api/recupera':
             copies.recupera(cami, x.get('nom'))
         else:
-            raise dades.Error('Acció desconeguda.')
+            raise dades.Error(t('Acció desconeguda.'))
         return {}
 
 
 def crea(carpeta, port=8767):
     servidor = Servidor(('127.0.0.1', port), Peticio)
     servidor.carpeta = Path(carpeta)
+    idiomes.posa(idiomes.triat(carpeta))
     # La pantalla es llegeix sencera en engegar: mentre el programa està obert no es barregen versions.
     servidor.pantalla = {ruta: ((ARREL / 'web' / nom).read_bytes(), f'{tipus}; charset=utf-8')
                          for ruta, (nom, tipus) in FITXERS.items()}
@@ -466,7 +476,7 @@ def main():
     for horari in horaris.llista(servidor.carpeta):
         copies.fes(horaris.cami(servidor.carpeta, horari['id']), 'inici')
     print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)', flush=True)
-    registre.anota(servidor.carpeta, 'Engega el programa', adreca)
+    registre.anota(servidor.carpeta, marca('Engega el programa'), adreca)
     signal.signal(signal.SIGTERM, _atura)  # que també quedi apuntat quan s'atura sense Ctrl+C
     if not a.sense_navegador:
         webbrowser.open(adreca)
@@ -474,4 +484,4 @@ def main():
         servidor.serve_forever()
     except KeyboardInterrupt:
         pass
-    registre.anota(servidor.carpeta, 'Atura el programa')
+    registre.anota(servidor.carpeta, marca('Atura el programa'))

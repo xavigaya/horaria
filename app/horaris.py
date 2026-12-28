@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import dades, exporta
 from .dades import Error
+from .idiomes import t
 
 # El nom del fitxer, sense «.db». Admet els que posa el navegador en baixar-lo dues vegades: «horari (1)».
 _ID = re.compile(r'^\w([\w() .-]*[\w)-])?$')
@@ -17,7 +18,7 @@ _CAPCALERA_SQLITE = b'SQLite format 3\x00'
 def cami(carpeta, ident):
     """El fitxer d'un horari que ja existeix."""
     if not ident or not _ID.match(ident) or not (carpeta / f'{ident}.db').is_file():
-        raise Error('Tria un institut i un curs.')
+        raise Error(t('Tria un institut i un curs.'))
     return carpeta / f'{ident}.db'
 
 
@@ -58,13 +59,13 @@ def _revisa(carpeta, institut, curs, excepte=None):
     institut = ' '.join(str(institut or '').split())
     curs = str(curs or '').strip()
     if not institut:
-        raise Error('Escriu el nom de l\'institut.')
+        raise Error(t('Escriu el nom de l\'institut.'))
     anys = re.fullmatch(r'(\d{4})-(\d{4})', curs)
     if not anys or int(anys[2]) != int(anys[1]) + 1:
-        raise Error('El curs s\'escriu així: 2027-2028.')
+        raise Error(t('El curs s\'escriu així: 2027-2028.'))
     for h in llista(carpeta):
         if h['id'] != excepte and h['curs'] == curs and h['institut'].casefold() == institut.casefold():
-            raise Error(f'Ja hi ha un horari de «{h["institut"]}» per al curs {curs}.')
+            raise Error(t('Ja hi ha un horari de «{0}» per al curs {1}.', h["institut"], curs))
     return institut, curs
 
 
@@ -109,12 +110,13 @@ def _prepara(nou, origen, contingut):
         nou.write_bytes(contingut)
         try:
             if not _llegeix(nou):
-                raise Error('Aquest fitxer no és de l\'Horaria.')
+                raise Error(t('Aquest fitxer no és de l\'Horaria.'))
         except sqlite3.Error as e:
-            raise Error('Aquest fitxer està malmès.') from e
+            raise Error(t('Aquest fitxer està malmès.')) from e
     elif contingut is not None:
         if not contingut.startswith(b'PK'):
-            raise Error('Tria l\'Excel de «Descarrega-ho tot» o el fitxer .db de «Descarrega les dades».')
+            raise Error(t('Tria l\'Excel de «Descarrega-ho tot» o el fitxer .db de «Descarrega les '
+                          'dades».'))
         with closing(dades.obre(nou)) as db:
             exporta.importa_tot(db, contingut)
 

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import carrega, dades, desiderates, perque, sense_grup
 from .dades import Error
+from .idiomes import en_catala, marca, t
 
 DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
 SEGONS = 120  # temps màxim per trobar una solució
@@ -52,7 +53,7 @@ def desa_regles(db, x):
         for clau, (menys, mes) in REGLES.items():
             valor = str(x.get(clau) if x.get(clau) is not None else '').strip()
             if valor and not (valor.isdigit() and menys <= int(valor) <= mes):
-                raise Error(f'La regla ha de ser un número del {menys} al {mes}.')
+                raise Error(t('La regla ha de ser un número del {0} al {1}.', menys, mes))
             db.execute('insert or replace into regla values(?,?)', (clau, int(valor) if valor else None))
 
 
@@ -65,7 +66,7 @@ def travessa_esbarjo(db, bloc):
 def desa_esbarjo(db, x):
     bloc = x.get('bloc')
     if bloc not in dades.blocs(db):
-        raise Error('Aquest bloc no existeix.')
+        raise Error(t('Aquest bloc no existeix.'))
     with db:
         db.execute('insert or replace into regla values(?,?)', (f'esbarjo:{bloc}', int(bool(x.get('travessa')))))
 
@@ -96,12 +97,12 @@ def desa_vetades(db, x):
     """Substitueix les hores on una matèria no es pot fer. `vetades` és una llista de [dia, franja]."""
     materia = str(x.get('materia') or '')
     if not db.execute('select 1 from materies where codi=?', (materia,)).fetchone():
-        raise Error(f'No existeix la matèria «{materia}».')
+        raise Error(t('No existeix la matèria «{0}».', materia))
     classes = {f['num'] for f in carrega.franges(db) if f['tipus'] == 'classe'}
     noves = x.get('vetades')
     if not isinstance(noves, list) or not all(
             isinstance(h, list) and len(h) == 2 and h[0] in range(len(DIES)) and h[1] in classes for h in noves):
-        raise Error('Aquestes hores no són vàlides.')
+        raise Error(t('Aquestes hores no són vàlides.'))
     with db:
         db.execute('delete from materia_vetada where materia=?', (materia,))
         db.executemany('insert into materia_vetada values(?,?,?)', [(materia, dia, franja) for dia, franja in noves])
@@ -158,8 +159,8 @@ def _activitats(files, bloc_de, durades):
         for i in range(max(map(len, parts))):
             hi_son = [(a, p[i]) for a, p in zip(grup, parts) if i < len(p)]
             if len({d for _, d in hi_son}) > 1:
-                raise Error(f'Les files amb «Alhora» {grup[0]["alhora"]} no es poden fer coincidir: '
-                            'posa-hi el mateix repartiment.')
+                raise Error(t('Les files amb «Alhora» {0} no es poden fer coincidir: posa-hi el mateix '
+                              'repartiment.', grup[0]["alhora"]))
             activitats.append((unitat, hi_son[0][1], [a for a, _ in hi_son]))
     return activitats
 
@@ -167,9 +168,9 @@ def _activitats(files, bloc_de, durades):
 def _comprova_alhora(activitats, nom_materia):
     """Les files que van alhora es col·loquen juntes: aquí es mira que ningú no hagi de ser a dos llocs.
 
-    Retorna els avisos de coses que poden ser correctes però convé mirar.
+    Retorna els avisos de coses que poden ser correctes però convé mirar: {en català: en l'idioma triat}.
     """
-    avisos = set()
+    avisos = {}
     for _, _, hi_son in activitats:
         if len(hi_son) < 2:
             continue
@@ -184,17 +185,19 @@ def _comprova_alhora(activitats, nom_materia):
                         aules.setdefault(p, set()).add(a['aula'])
             for p, on in sorted(aules.items()):
                 if len(on) > 1:
-                    raise Error(f'Alhora «{nom}»: el docent {p} hauria de ser a la vegada a les aules '
-                                f'{" i ".join(sorted(on))}.')
+                    raise Error(t('Alhora «{0}»: el docent {1} hauria de ser a la vegada a les aules '
+                                  '{2}.', nom, p, t(' i ').join(sorted(on))))
             for a, b in itertools.combinations(ara, 2):
                 docents = set(carrega._separa(a['profs'])) & set(carrega._separa(b['profs']))
                 if a['aula'] and a['aula'] == b['aula'] and a['materia'] != b['materia'] and not docents:
-                    raise Error(f'Alhora «{nom}»: {nom_materia.get(a["materia"], a["materia"])} i '
-                                f'{nom_materia.get(b["materia"], b["materia"])} no es poden fer a la vegada '
-                                f'a l\'aula {a["aula"]} amb docents diferents.')
-            avisos |= {f'Alhora «{nom}»: el docent {p} hi fa {" i ".join(sorted(m))} a la vegada. Comprova-ho.'
-                       for p, m in materies.items() if len(m) > 1}
-    return sorted(avisos)
+                    raise Error(t('Alhora «{0}»: {1} i {2} no es poden fer a la vegada a l\'aula {3} amb '
+                                  'docents diferents.',
+                                  nom, nom_materia.get(a["materia"], a["materia"]), nom_materia.get(b["materia"], b["materia"]), a["aula"]))
+            text = marca('Alhora «{0}»: el docent {1} hi fa {2} a la vegada. Comprova-ho.')
+            for p, m in materies.items():
+                if len(m) > 1:
+                    avisos[en_catala(text, nom, p, ' i '.join(sorted(m)))] = t(text, nom, p, t(' i ').join(sorted(m)))
+    return dict(sorted(avisos.items()))
 
 
 def noms_docents(db):
@@ -222,8 +225,8 @@ def _comprova_primera_hora(activitats, primera, hores_grup, noms, nom_grup):
         seves = [(u, hi_son) for u, _, hi_son in activitats if any(a['grup'] == grup for a in hi_son)]
         if not seves or not hores_grup[grup] or any({a['grup'] for a in hi_son} != {grup} for _, hi_son in seves):
             continue  # els grups que van junts amb altres poden compartir la mateixa primera hora
-        recursos = [{('El docent', p) for a in hi_son for p in carrega._separa(a['profs'])}
-                    | {('L\'aula', a['aula']) for a in hi_son if a['aula']} for _, hi_son in seves]
+        recursos = [{('docent', p) for a in hi_son for p in carrega._separa(a['profs'])}
+                    | {('aula', a['aula']) for a in hi_son if a['aula']} for _, hi_son in seves]
         # Les sessions d'una matèria van en dies diferents: la que en té més marca els dies.
         unitats = [u for u, _ in seves]
         dies = min(carrega.DIES, max(unitats.count(u) for u in unitats))
@@ -232,12 +235,14 @@ def _comprova_primera_hora(activitats, primera, hores_grup, noms, nom_grup):
     for ((tipus, codi), _), grups in sorted(d_un.items()):
         total = sum(grups.values())
         if total > carrega.DIES:
-            unic = 'l\'únic' if tipus == 'El docent' else 'l\'única'
-            quin = _qui(codi, noms) if tipus == 'El docent' else codi
-            raise Error(f'{tipus} {quin} és {unic} de {", ".join(sorted(nom_grup.get(g, g) for g in grups))}, que han de començar cada dia a '
-                        f'primera hora: serien {total} primeres hores i la setmana només té {carrega.DIES} dies. '
-                        'Posa «Comença cada dia a la primera hora: No» a algun d\'aquests grups '
-                        '(a «Càrrega», «Hores per grup»).')
+            valors = (_qui(codi, noms) if tipus == 'docent' else codi,
+                      ', '.join(sorted(nom_grup.get(g, g) for g in grups)), total, carrega.DIES)
+            text = (t('El docent {0} és l\'únic de {1}, que han de començar cada dia a primera hora: serien {2} primeres '
+                      'hores i la setmana només té {3} dies.', *valors) if tipus == 'docent' else
+                    t('L\'aula {0} és l\'única de {1}, que han de començar cada dia a primera hora: serien {2} primeres '
+                      'hores i la setmana només té {3} dies.', *valors))
+            raise Error(text + ' ' + t('Posa «Comença cada dia a la primera hora: No» a algun d\'aquests grups (a '
+                                       '«Càrrega», «Hores per grup»).'))
 
 
 def aules_plenes(db, p, ocupat):
@@ -268,10 +273,11 @@ def aules_plenes(db, p, ocupat):
         sobren, _, tros, caben, fora, dins = pitjor
         cal = caben + sobren
         tarda = {p['franges'][i]['inici'] >= carrega.INICI_TARDA for i in tros}
-        quan = ('a la tarda' if tarda == {True} else 'al matí' if tarda == {False}
-                else 'a les hores dels seus grups')
-        curt = (f'L\'aula {aula} necessita {cal} hores {quan} i només n\'hi caben {caben}: en sobren {sobren}. '
-                'Passa\'n a una altra aula (a «Càrrega») o canvia el torn d\'algun grup («Hores per grup»).')
+        quan = (t('a la tarda') if tarda == {True} else t('al matí') if tarda == {False}
+                else t('a les hores dels seus grups'))
+        curt = (t('L\'aula {0} necessita {1} hores {2} i només n\'hi caben {3}: en sobren {4}. Passa\'n a '
+                  'una altra aula (a «Càrrega») o canvia el torn d\'algun grup («Hores per grup»).',
+                  aula, cal, quan, caben, sobren))
 
         grups = {}  # grup → {matèria: hores}
         for durada, files in dins:
@@ -279,10 +285,10 @@ def aules_plenes(db, p, ocupat):
                 materies = grups.setdefault(nom_grup.get(grup, grup), {})
                 nom = nom_materia.get(materia, materia)
                 materies[nom] = materies.get(nom, 0) + durada
-        linies = [f'Aula {aula}: {cal} h de classe {quan} ({p["franges"][min(tros)]["inici"]}–'
-                  f'{p["franges"][max(tros)]["final"]}), hi caben {caben} h, en sobren {sobren}.']
+        linies = [t('Aula {0}: {1} h de classe {2} ({3}–{4}), hi caben {5} h, en sobren {6}.',
+                    aula, cal, quan, p["franges"][min(tros)]["inici"], p["franges"][max(tros)]["final"], caben, sobren)]
         if fora:
-            linies.append(f'Els horaris d\'altres blocs ja hi ocupen {fora} h.')
+            linies.append(t('Els horaris d\'altres blocs ja hi ocupen {0} h.', fora))
         for grup, materies in sorted(grups.items()):
             linies.append(f'· {grup} ({sum(materies.values())} h): '
                           + '; '.join(f'{m} {h} h' for m, h in sorted(materies.items())))
@@ -296,7 +302,7 @@ def problema(db, *blocs):
     grups = {g['codi']: g for g in carrega.quadre(db)['grups'] if g['bloc'] in blocs}
     files = [a for a in carrega.assignacions(db) if a['grup'] in grups]
     if not files:
-        raise Error('Aquest bloc no té cap assignació. Afegeix-ne al pas «Càrrega».')
+        raise Error(t('Aquest bloc no té cap assignació. Afegeix-ne al pas «Càrrega».'))
     for a in files:
         if not a['trimestre']:  # així els horaris sense trimestres no consten com a canviats
             del a['trimestre']
@@ -321,7 +327,8 @@ def problema(db, *blocs):
     comparteixen = carrega.parelles(origens, amb_feina)
     sobren = carrega.no_hi_caben(grups.values(), [franges[i] for i in classes], origens)
     if sobren:
-        raise Error('\n'.join(sobren) + '\nRevisa «Càrrega»: les hores assignades o fins a quina hora fan classe.')
+        raise Error('\n'.join(sobren) + t('\nRevisa «Càrrega»: les hores assignades o fins a quina hora '
+                                          'fan classe.'))
     limitades = vetades(db)
     bloc_de = {codi: g['bloc'] for codi, g in grups.items()}
 
@@ -340,8 +347,8 @@ def problema(db, *blocs):
     travessen = []  # sessions de més d'una hora que poden tenir l'esbarjo al mig
     ocupades = {}  # hores que aquest bloc demana a cada grup, docent i aula
     for ident, (_, durada, hi_son) in enumerate(activitats, 1):
-        for tipus, codis in (('El grup', {a['grup'] for a in hi_son}),  # les aules, a aules_plenes
-                             ('El docent', {p for a in hi_son for p in carrega._separa(a['profs'])})):
+        for tipus, codis in (('grup', {a['grup'] for a in hi_son}),  # les aules, a aules_plenes
+                             ('docent', {p for a in hi_son for p in carrega._separa(a['profs'])})):
             for codi in codis:
                 ocupades[tipus, codi] = ocupades.get((tipus, codi), 0) + durada
         travessa = durada > 1 and travessa_esbarjo(db, grups[hi_son[0]['grup']]['bloc'])
@@ -350,36 +357,39 @@ def problema(db, *blocs):
         tires = _tires(franges, durada, travessa)
         for a in hi_son:
             if not any(set(t) <= set(hores_grup[a['grup']]) for t in tires):
-                raise Error(f'El grup {nom_grup.get(a["grup"], a["grup"])} no té {durada} hores seguides{"" if travessa else ", sense esbarjo"}, '
-                            f'per a la matèria {nom_materia.get(a["materia"], a["materia"])}.')
+                raise Error(t('El grup {0} no té {1} hores seguides{2}, per a la matèria {3}.',
+                              nom_grup.get(a["grup"], a["grup"]), durada,
+                              '' if travessa else t(', sense esbarjo'), nom_materia.get(a["materia"], a["materia"])))
         vet = {(dia, index[franja]) for a in hi_son for dia, franja in limitades.get(a['materia'], ())}
         if vet:
             comunes = set.intersection(*(set(hores_grup[a['grup']]) for a in hi_son))
             if not any(set(t) <= comunes and not any((dia, i) in vet for i in t)
                        for dia in range(len(DIES)) for t in tires):
-                materies = ' i '.join(sorted({nom_materia.get(a['materia'], a['materia']) for a in hi_son}))
-                raise Error(f'La matèria {materies} no té cap hora possible: revisa «Matèries a certes hores» '
-                            'i les hores del grup.')
+                materies = t(' i ').join(sorted({nom_materia.get(a['materia'], a['materia']) for a in hi_son}))
+                raise Error(t('La matèria {0} no té cap hora possible: revisa «Matèries a certes hores» '
+                              'i les hores del grup.', materies))
             fora[str(ident)] = sorted([dia, i] for dia, i in vet)
     for (tipus, codi), hores in sorted(ocupades.items()):
-        caben = carrega.DIES * len(hores_grup[codi] if tipus == 'El grup' else classes)
+        caben = carrega.DIES * len(hores_grup[codi] if tipus == 'grup' else classes)
         if hores > caben:
-            quin = _qui(codi, noms_docents(db)) if tipus == 'El docent' else codi
-            raise Error(f'{tipus} {quin} necessita {hores} hores i només n\'hi caben {caben}.')
+            raise Error(t('El docent {0} necessita {1} hores i només n\'hi caben {2}.',
+                          _qui(codi, noms_docents(db)), hores, caben) if tipus == 'docent' else
+                        t('El grup {0} necessita {1} hores i només n\'hi caben {2}.', codi, hores, caben))
 
     for _, _, hi_son in activitats:
         van = {a['grup'] for a in hi_son}
         for un, altre in comparteixen:
             if un in van and altre in van:
-                raise Error(f'Alhora «{hi_son[0]["alhora"]}»: {nom_grup.get(altre, altre)} és un desdoblament de '
-                            f'{nom_grup.get(un, un)} i no poden tenir classe a la mateixa hora.')
+                raise Error(t('Alhora «{0}»: {1} és un desdoblament de {2} i no poden tenir classe a la '
+                              'mateixa hora.',
+                              hi_son[0]["alhora"], nom_grup.get(altre, altre), nom_grup.get(un, un)))
     avisos = _comprova_alhora(activitats, nom_materia)
     primera = sorted(codi for codi, g in grups.items() if g['primera'])
     # Qui fa un desdoblament pot començar el dia amb el grup sencer, i al revés: aquests no s'hi compten.
     lligats = {codi for parella in comparteixen for codi in parella}
     _comprova_primera_hora(activitats, [g for g in primera if g not in lligats], hores_grup, noms_docents(db), nom_grup)
-    p = {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': avisos,
-         'primera': primera}
+    p = {'franges': franges, 'hores_grup': hores_grup, 'activitats': activitats, 'avisos': list(avisos),
+         'avisos_traduits': list(avisos.values()), 'primera': primera}
     r = {clau: valor for clau, valor in regles(db).items() if valor is not None}
     if comparteixen:
         p['comparteixen'] = [list(x) for x in comparteixen]
@@ -400,17 +410,17 @@ def problema(db, *blocs):
         vetades_x = {(dia, i) for obligatoria, hores in demanades.get(x, ()) if obligatoria for dia, i in hores}
         vetades_x |= {(dia, i) for dia, i in reunions.get(x, ())}
         caben = carrega.DIES * len(classes) - len(vetades_x)
-        if ocupades.get(('El docent', x), 0) > caben:
-            raise Error(f'El docent {_qui(x, noms_docents(db))} necessita {ocupades["El docent", x]} hores i, amb '
-                        f'les reunions i les desiderates obligatòries, només n\'hi caben {caben}.')
+        if ocupades.get(('docent', x), 0) > caben:
+            raise Error(t('El docent {0} necessita {1} hores i, amb les reunions i les desiderates obligatòries, '
+                          'només n\'hi caben {2}.', _qui(x, noms_docents(db)), ocupades['docent', x], caben))
     # A les hores d'una reunió de tothom, un grup amb tot el professorat posat no pot tenir classe.
     de_tots = {(r['dia'], index[franja]) for r in sense_grup.fixes(db) if r['tots'] for franja in r['franges']}
     for codi, hores in sorted(hores_grup.items()):
         caben = carrega.DIES * len(hores) - sum(1 for _, i in de_tots if i in hores)
-        if (ocupades.get(('El grup', codi), 0) > caben
+        if (ocupades.get(('grup', codi), 0) > caben
                 and all(a['profs'] for a in files if a['grup'] == codi)):
-            raise Error(f'El grup {nom_grup.get(codi, codi)} necessita {ocupades["El grup", codi]} hores i, amb les reunions de tot el '
-                        f'professorat, només n\'hi caben {caben}.')
+            raise Error(t('El grup {0} necessita {1} hores i, amb les reunions de tot el professorat, només n\'hi '
+                          'caben {2}.', nom_grup.get(codi, codi), ocupades['grup', codi], caben))
     if demanades:
         p['desiderates'] = demanades
     if fora:
@@ -421,7 +431,8 @@ def problema(db, *blocs):
 
 
 def _empremta(p):
-    """Canvia si canvia res del que s'ha fet servir per generar."""
+    """Canvia si canvia res del que s'ha fet servir per generar. L'idioma no hi compta."""
+    p = {clau: valor for clau, valor in p.items() if clau != 'avisos_traduits'}
     return hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
 
 
@@ -738,13 +749,13 @@ def _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons):
 def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
     """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia."""
     if not troba_fet():
-        raise Error('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).')
+        raise Error(t('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).'))
     bloc_de = dict(db.execute('select codi, bloc from grups'))
     if bloc is None:  # tots els que tenen alguna assignació
         amb_feina = {bloc_de.get(a['grup']) for a in carrega.assignacions(db)}
         blocs = [b for b in dades.blocs(db) if b in amb_feina]
         if not blocs:
-            raise Error('Encara no hi ha cap assignació. Afegeix-ne al pas «Càrrega».')
+            raise Error(t('Encara no hi ha cap assignació. Afegeix-ne al pas «Càrrega».'))
     else:
         blocs = [bloc]
     p = problema(db, *blocs)
@@ -774,8 +785,9 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
         if not llocs:
             motiu, detall = perque.explica(db, p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC), blocs, informe)
             if ocupat and p.get('regles'):
-                motiu += ' També pots provar «Genera tots els blocs».'
-            raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu} Tens tots els detalls al «Registre».',
+                motiu += t(' També pots provar «Genera tots els blocs».')
+            raise Error(t('No s\'ha trobat cap horari que ho compleixi tot. {0} Tens tots els detalls al '
+                          '«Registre».', motiu),
                         detall)
         if preferencies:
             llocs = _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons_prova)
@@ -841,7 +853,7 @@ def estat(db, bloc):
     try:
         p = problema(db, bloc)
         plenes = aules_plenes(db, p, _ocupat_per_altres_blocs(db, [bloc], p['franges']))
-        avisos, empremta = [curt for curt, _ in plenes] + p['avisos'], _empremta(p)
+        avisos, empremta = [curt for curt, _ in plenes] + p['avisos_traduits'], _empremta(p)
     except Error as e:
         avisos, empremta = [str(e)], None  # el que ara impediria generar
     generat = None
@@ -875,7 +887,7 @@ def _graella_de_guardies(db, bloc):
         falten = mancances.get((bloc, dia, franja), 0)
         if not docents and not falten:
             return []
-        return [['\n'.join(_qui(p, noms) for p in docents) or 'Ningú', f'En falten {falten}' if falten else '']]
+        return [['\n'.join(_qui(p, noms) for p in docents) or t('Ningú'), t('En falten {0}', falten) if falten else '']]
 
     return {'files': [{'franja': f, 'caselles': [casella(f['num'], d) for d in range(len(DIES))]}
                       for f in carrega.franges(db)]}
@@ -888,7 +900,7 @@ def graella(db, bloc, vista, codi):
     guàrdies, les reunions i els càrrecs.
     """
     if vista not in VISTES:
-        raise Error('Aquesta vista no existeix.')
+        raise Error(t('Aquesta vista no existeix.'))
     if vista == 'guardia':
         return _graella_de_guardies(db, bloc)
     triades = {}
@@ -905,7 +917,7 @@ def graella(db, bloc, vista, codi):
         trimestre, materia, profs, aula = clau
         materia = nom_materia.get(materia, materia)
         if trimestre:
-            materia = f'{materia} · {carrega.NOM_TRIMESTRE[trimestre]} trim.'
+            materia = t('{0} · {1} trim.', materia, t(carrega.NOM_TRIMESTRE[trimestre]))
         profs = '\n'.join(_qui(p, noms) for p in profs.split(', ')) if profs else ''  # un a sota l'altre
         llista = sorted(nom_grup.get(g, g) for g in grups)  # un a sota l'altre, i la matèria a part
         que = ('\n' if len(llista) > 1 else ' · ').join(['\n'.join(llista), materia])
@@ -917,12 +929,12 @@ def graella(db, bloc, vista, codi):
         guardies = sense_grup.reparteix(db)[0]
         for b, dia, franja, p in guardies:
             if p == codi:
-                altres[franja, dia] = [['Guàrdia', b]]
+                altres[franja, dia] = [[t('Guàrdia'), b]]
         for (dia, franja), departament in sense_grup.dels_docents(db).get(codi, {}).items():
-            altres.setdefault((franja, dia), []).extend(map(list, departament))
+            altres.setdefault((franja, dia), []).extend([sense_grup.nom_reunio(titol), detall] for titol, detall in departament)
         for dia, franja, p, carrec in sense_grup.collocacio(db, guardies)[0]:
             if p == codi:
-                altres.setdefault((franja, dia), []).append([carrec, 'Càrrec'])
+                altres.setdefault((franja, dia), []).append([carrec, t('Càrrec')])
 
     return {'files': [{'franja': f, 'caselles': [
         [linies(c, g) for c, g in sorted(triades.get((f['num'], d), {}).items())] + altres.get((f['num'], d), [])

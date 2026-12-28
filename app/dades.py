@@ -2,6 +2,8 @@
 import re
 import sqlite3
 
+from .idiomes import t
+
 # Els camps de cada llista. El primer és sempre el codi, que no es pot repetir.
 CAMPS = {
     'professorat': ('codi', 'nom', 'departament'),
@@ -113,9 +115,9 @@ def es_eso(bloc):
 def afegeix_bloc(db, nom):
     nom = _net(nom)
     if not nom:
-        raise Error('Escriu el nom del bloc.')
+        raise Error(t('Escriu el nom del bloc.'))
     if nom.casefold() in (b.casefold() for b in blocs(db)):
-        raise Error(f'El bloc «{nom}» ja existeix.')
+        raise Error(t('El bloc «{0}» ja existeix.', nom))
     with db:
         db.execute('insert into bloc values(?)', (nom,))
 
@@ -123,7 +125,7 @@ def afegeix_bloc(db, nom):
 def esborra_bloc(db, nom):
     for taula in AMB_BLOC:
         if db.execute(f'select 1 from {taula} where bloc=?', (nom,)).fetchone():
-            raise Error(f'El bloc «{nom}» té grups o matèries. Esborra\'ls abans.')
+            raise Error(t('El bloc «{0}» té grups o matèries. Esborra\'ls abans.', nom))
     with db:
         db.execute('delete from bloc where nom=?', (nom,))
         db.execute('delete from sessio where bloc=?', (nom,))
@@ -142,27 +144,27 @@ def desa(db, taula, fila, mode='fusiona'):
     camps = CAMPS[taula]
     valors = {c: _net(fila.get(c)) for c in camps}
     if not valors['codi']:
-        raise Error('Falta el codi.')
+        raise Error(t('Falta el codi.'))
     actual = db.execute(f'select {",".join(camps)} from {taula} where codi=?', (valors['codi'],)).fetchone()
     if actual and mode == 'nova':
-        on = f' al bloc «{actual[camps.index("bloc")]}»' if 'bloc' in camps else ''
-        raise Error(f'El codi «{valors["codi"]}» ja existeix{on}.')
+        on = t(' al bloc «{0}»', actual[camps.index("bloc")]) if 'bloc' in camps else ''
+        raise Error(t('El codi «{0}» ja existeix{1}.', valors["codi"], on))
     if not actual and mode == 'edita':
-        raise Error(f'El codi «{valors["codi"]}» ja no existeix.')
+        raise Error(t('El codi «{0}» ja no existeix.', valors["codi"]))
     if actual and mode == 'fusiona':
         valors = {c: valors[c] or actual[i] or '' for i, c in enumerate(camps)}
     if 'bloc' in camps and valors['bloc'] not in blocs(db):
-        raise Error('Tria un bloc que existeixi.' if blocs(db) else
-                    'Encara no hi ha cap bloc. Crea\'l amb «Nou bloc», a «Dades».')
+        raise Error(t('Tria un bloc que existeixi.') if blocs(db) else
+                    t('Encara no hi ha cap bloc. Crea\'l amb «Nou bloc», a «Dades».'))
     if taula == 'grups' and actual and actual[camps.index('bloc')] != valors['bloc']:
         for fill, origens in desdoblaments(db).items():
             if valors['codi'] == fill or valors['codi'] in origens:
-                raise Error(f'«{valors["codi"]}» no pot canviar de bloc: hi ha un desdoblament (es treu a «Càrrega», '
-                            '«Hores per grup»).')
+                raise Error(t('«{0}» no pot canviar de bloc: hi ha un desdoblament (es treu a '
+                              '«Càrrega», «Hores per grup»).', valors["codi"]))
     if valors.get('hores_dia', '').casefold() == 'per defecte':
         valors['hores_dia'] = ''
     if valors.get('hores_dia', '') not in HORES_DIA:
-        raise Error(f'«{valors["codi"]}»: les hores al dia han de ser 1, 2 o 3 (o buit, per defecte).')
+        raise Error(t('«{0}»: les hores al dia han de ser 1, 2 o 3 (o buit, per defecte).', valors["codi"]))
     marques = ','.join('?' * len(camps))
     db.execute(f'insert or replace into {taula}({",".join(camps)}) values({marques})', [valors[c] for c in camps])
     return 'actualitzada' if actual else 'nova'
@@ -189,7 +191,7 @@ def _te_carrega(db, taula, codi):
 
 def esborra(db, taula, codi):
     if _te_carrega(db, taula, codi):
-        raise Error(f'«{codi}» es fa servir a la càrrega. Treu-ho abans d\'allà.')
+        raise Error(t('«{0}» es fa servir a la càrrega. Treu-ho abans d\'allà.', codi))
     with db:
         db.execute(f'delete from {taula} where codi=?', (codi,))
         if taula == 'professorat':
