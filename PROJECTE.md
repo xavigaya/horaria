@@ -9,13 +9,13 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 3: donada per bona.** Franges, assignacions (a mà o amb Excel) i quadre d'hores per grup i docent.
 - **Millores abans de la fase 4: fetes.** Tria d'institut i curs (amb còpia d'un curs anterior), descàrrega de les llistes en Excel, plantilles amb exemple i ordre i filtres per columna.
 - **Fase 4: donada per bona** (27/12/2026). Es genera un bloc amb el FET i es veu per grup, docent i aula. Provada amb les dades reals d'Informàtica: 461 hores en uns 2 segons, sense cap xoc.
-- **Fase 5: programada, pendent que la provis.**
-- **Fase 6: programada amb Excel, pendent que la provis.** El formulari de Google es decidirà més endavant.
-- **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
-- **Fase 7: programada.** «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa: provats. **«Exporta» a iEduca** (classes, guàrdies, reunions i càrrecs) i **imprimir o desar en PDF** els horaris: pendents que els provis.
-- **Fase 8: programada, instal·lada en un Linux; falta el Windows.** Instal·ladors per a Windows (.exe) i Linux (.deb), amb el motor FET 7.14.2 inclòs, i una [guia](installadors/GUIA.md). El de Windows s'ha provat amb Wine: falta provar-lo en un Windows de veritat.
-- **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Fets, pendents que els provis.
-- **Fase 9: idiomes.** Per començar.
+- **Fase 5: donada per bona** (28/12/2026).
+- **Fase 6: donada per bona** (28/12/2026), amb Excel. El formulari de Google es decidirà més endavant.
+- **Reunions (claustre, equip directiu…) i hores de càrrec: donades per bones** (28/12/2026).
+- **Fase 7: donada per bona** (28/12/2026). «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa, **«Exporta» a iEduca** (classes, guàrdies, reunions i càrrecs) i **imprimir o desar en PDF** els horaris.
+- **Fase 8: donada per bona** (28/12/2026). Instal·ladors per a Windows (.exe) i Linux (.deb), amb el motor FET 7.14.2 inclòs, i una [guia](installadors/GUIA.md). Provats a Windows i a Linux.
+- **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Donats per bons.
+- **Fase 9: idiomes.** Per començar. És la següent.
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria
@@ -32,12 +32,12 @@ Es fa per parts, i cada part es prova abans de passar a la següent.
 
 | Part | Què | Estat |
 |---|---|---|
-| 5.1 | Generar tots els blocs alhora (o continuar d'un en un) | Programada, pendent de provar |
-| 5.2 | Professorat: màxim d'hores lliures i mínim d'hores el dia que ve | Programada, pendent de provar |
-| 5.3 | Reunions de departament i docents de guàrdia | Programada, pendent de provar |
-| 5.4 | Matèries que només es poden fer a certes hores | Programada, pendent de provar |
-| 5.5 | Sessions amb l'esbarjo al mig (als cicles) | Programada, pendent de provar |
-| 5.6 | Matèries trimestrals (a ESO i Batxillerat), amb rotació entre grups | Programada, pendent de provar |
+| 5.1 | Generar tots els blocs alhora (o continuar d'un en un) | Donada per bona |
+| 5.2 | Professorat: màxim d'hores lliures i mínim d'hores el dia que ve | Donada per bona |
+| 5.3 | Reunions de departament i docents de guàrdia | Donada per bona |
+| 5.4 | Matèries que només es poden fer a certes hores | Donada per bona |
+| 5.5 | Sessions amb l'esbarjo al mig (als cicles) | Donada per bona |
+| 5.6 | Matèries trimestrals (a ESO i Batxillerat), amb rotació entre grups | Donada per bona |
 
 ## Com ha de ser la interfície
 
