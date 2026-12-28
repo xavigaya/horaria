@@ -106,7 +106,9 @@ porten el nom i també el codi.
 ## Registre
 
 Al menú, **Registre** apunta el que passa al programa: quan s'engega i s'atura, canvis, importacions,
-generacions, retocs, descàrregues i errors. Mirar pantalles no s'hi apunta. Es pot filtrar, ordenar i
+generacions, retocs, descàrregues i errors. Mirar pantalles no s'hi apunta. Quan un horari no surt,
+hi queda tot el motiu: què s'ha demanat, fins on ha arribat el motor, quina classe no ha pogut posar i quins docents,
+aules i grups es disputaven les hores, què passa si s'afluixa cada regla i quins docents i aules van més plens. Es pot filtrar, ordenar i
 descarregar en Excel. Es desa a `dades/registre.log`, només en aquest ordinador; pot portar codis i noms del
 professorat.
 

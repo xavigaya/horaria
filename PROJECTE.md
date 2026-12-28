@@ -14,7 +14,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Reunions (claustre, equip directiu…) i hores de càrrec: programades, pendent que les provis.**
 - **Fase 7: programada.** «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa: provats. **«Exporta» a iEduca** (classes, guàrdies, reunions i càrrecs) i **imprimir o desar en PDF** els horaris: pendents que els provis.
 - **Fase 8: programada, instal·lada en un Linux; falta el Windows.** Instal·ladors per a Windows (.exe) i Linux (.deb), amb el motor FET 7.14.2 inclòs, i una [guia](installadors/GUIA.md). El de Windows s'ha provat amb Wine: falta provar-lo en un Windows de veritat.
-- **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer. Fets, pendents que els provis.
+- **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Fets, pendents que els provis.
 - **Fase 9: idiomes.** Per començar.
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 

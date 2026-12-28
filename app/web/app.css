@@ -236,6 +236,8 @@ dialog:has(.desiderata) { width: 52rem; }
 #llista-pendents button { width: 100%; text-align: left; color: var(--vermell); font-size: .9rem; }
 
 /* Registre */
+#files-registre td { vertical-align: top; }
+#files-registre summary { cursor: pointer; }
 #files-registre td:first-child { white-space: nowrap; }
 #files-registre td:nth-child(4) { overflow-wrap: anywhere; white-space: pre-line; }
 #error-genera { white-space: pre-line; margin: .35rem 0; }

@@ -15,7 +15,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import carrega, dades, desiderates, sense_grup
+from . import carrega, dades, desiderates, perque, sense_grup
 from .dades import Error
 
 DIES = ('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres')
@@ -470,7 +470,7 @@ def _restriccio(llista, tipus, camps=(), pes=100):
 
 
 def escriu(p, ocupat, sense_forats, amb_primera, cami):
-    """El fitxer del FET. Al FET només hi ha les hores de classe: l'hora H0 és la primera franja de classe."""
+    """Escriu el fitxer del FET i retorna com s'hi diu cada docent, aula i grup. Al FET només hi ha les hores de classe: l'hora H0 és la primera franja de classe."""
     classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
     hora_fet = {i: f'H{k}' for k, i in enumerate(classes)}
     caselles_fet = lambda etiqueta, caselles: [
@@ -627,6 +627,7 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
     espai = _node(arrel, 'Space_Constraints_List')
     _restriccio(espai, 'ConstraintBasicCompulsorySpace')
     ET.ElementTree(arrel).write(cami, encoding='utf-8', xml_declaration=True)
+    return noms
 
 
 def executa(fet, entrada, sortida, segons):
@@ -651,38 +652,22 @@ def executa(fet, entrada, sortida, segons):
     return None
 
 
-def _col_loca(p, ocupat, sense_forats, amb_primera, segons):
-    """Prova de col·locar totes les activitats. Retorna {activitat: (dia, franja on comença)}, o None."""
+def _col_loca(p, ocupat, sense_forats, amb_primera, segons, informe=None):
+    """Prova de col·locar totes les activitats. Retorna {activitat: (dia, franja on comença)}, o None.
+
+    Si es dona un diccionari `informe`, hi deixa el que el FET ha escrit sobre com li ha anat.
+    """
     with tempfile.TemporaryDirectory(prefix='horaria_') as temporal:
         entrada = Path(temporal) / 'bloc.fet'
-        escriu(p, ocupat, sense_forats, amb_primera, entrada)
+        noms = escriu(p, ocupat, sense_forats, amb_primera, entrada)
         llocs = executa(troba_fet(), entrada, Path(temporal) / 'sortida', segons)
+        if informe is not None:
+            informe.update(perque.llegeix_fet(Path(temporal) / 'sortida' / 'logs'), noms=noms, segons=segons)
     ids = range(1, len(p['activitats']) + 1)  # les classes fixades dels altres blocs van després
     if not llocs or not all(i in llocs for i in ids):
         return None
     classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
     return {i: (llocs[i][0], classes[llocs[i][1]]) for i in ids}
-
-
-def _per_que_no(p, ocupat, sense_forats, segons):
-    """Busca quina regla s'ha d'afluixar perquè hi hagi horari."""
-    if p.get('lliures') and _col_loca({**p, 'lliures': {}}, ocupat, sense_forats, True, segons):
-        return 'Si treus alguna desiderata obligatòria, sí que n\'hi ha.'
-    if p['primera'] and _col_loca(p, ocupat, sense_forats, False, segons):
-        return ('Si algun grup no ha de començar cada dia a primera hora, sí que n\'hi ha: '
-                'canvia-ho a «Càrrega», «Hores per grup».')
-    if p.get('regles') and _col_loca({**p, 'regles': {}}, ocupat, sense_forats, True, segons):
-        return 'Si afluixes les regles del professorat, sí que n\'hi ha.'
-    if p.get('reunions') and _col_loca({**p, 'reunions': {}}, ocupat, sense_forats, True, segons):
-        return 'Si treus o mous alguna reunió, sí que n\'hi ha.'
-    if p.get('vetades') and _col_loca({**p, 'vetades': {}}, ocupat, sense_forats, True, segons):
-        return 'Si permets més hores a «Matèries a certes hores», sí que n\'hi ha.'
-    if p.get('comparteixen') and _col_loca({**p, 'comparteixen': []}, ocupat, sense_forats, True, segons):
-        return ('El que ho impedeix són els desdoblaments: els alumnes que comparteixen no poden anar a tot. Revisa a '
-                '«Càrrega», «Hores per grup», les seves hores i fins a quina hora fan classe.')
-    if sense_forats and _col_loca(p, ocupat, False, False, segons):
-        return 'Si desmarques «Els grups sense hores lliures entremig», sí que n\'hi ha.'
-    return 'Revisa les hores del professorat, les aules i les hores de cada grup.'
 
 
 def _desiderates(p):
@@ -779,17 +764,19 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
         llocs = _col_loca({**p, 'lliures': _ajunta(obligatories, preferencies)}, ocupat, sense_forats, True,
                           segons_prova)
     if not llocs:
-        llocs = _col_loca(p, ocupat, sense_forats, True, segons)
+        informe = {}
+        llocs = _col_loca(p, ocupat, sense_forats, True, segons, informe)
         unitats = [unitat for unitat, _, _ in p['activitats']]
         if not llocs and len(unitats) > len(set(unitats)):  # alguna matèria té més d'una sessió
             # Si no hi cap respectant les «Hores al dia», s'afluixa i es diu.
             p = {**p, 'dies_flexibles': True}
             llocs = _col_loca(p, ocupat, sense_forats, True, min(segons, SEGONS_DIAGNOSTIC))
         if not llocs:
-            motiu = _per_que_no(p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC))
+            motiu, detall = perque.explica(db, p, ocupat, sense_forats, min(segons, SEGONS_DIAGNOSTIC), blocs, informe)
             if ocupat and p.get('regles'):
                 motiu += ' També pots provar «Genera tots els blocs».'
-            raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu}')
+            raise Error(f'No s\'ha trobat cap horari que ho compleixi tot. {motiu} Tens tots els detalls al «Registre».',
+                        detall)
         if preferencies:
             llocs = _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons_prova)
 

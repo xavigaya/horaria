@@ -14,7 +14,7 @@ from . import importa
 FITXER = 'registre.log'
 TITOLS = ('Quan', 'Horari', 'Acció', 'Detall', 'Resultat')
 MAXIM = 5000  # les línies que ensenya la pantalla
-MIDA_DETALL = 10_000  # el motiu d'un horari que no surt pot ocupar unes quantes línies
+MIDA_DETALL = 30_000  # el motiu d'un horari que no surt pot ocupar unes quantes línies
 _pany = threading.Lock()
 
 

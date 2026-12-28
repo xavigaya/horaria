@@ -361,6 +361,13 @@ $('fes-copia').onclick = async () => {
   }
 };
 
+// Un detall llarg es plega: se'n veu la primera línia, i la resta en clicar-la.
+function detallRegistre(text) {
+  const [primera, ...resta] = text.split('\n');
+  return resta.length < 6 ? text
+    : el('details', {}, el('summary', {textContent: primera}), `\n${resta.join('\n')}`);
+}
+
 async function pintaRegistre() {
   const {files} = await demana('/api/registre');
   const columnes = ['Quan', 'Horari', 'Acció', 'Detall', 'Resultat'];
@@ -371,8 +378,8 @@ async function pintaRegistre() {
     columnes: columnes.map(titol => ({titol, tria: ['Horari', 'Acció', 'Resultat'].includes(titol)})),
     files: files.map(([clau, ...caselles]) => ({
       clau, cerca: caselles.join(' '), botons: [],
-      caselles: caselles.map((c, i) => i === 4 && c !== 'Fet'
-        ? el('span', {className: 'estat sobra', textContent: c}) : c),
+      caselles: caselles.map((c, i) => (i === 4 && c !== 'Fet' ? el('span', {className: 'estat sobra', textContent: c})
+        : i === 3 ? detallRegistre(c) : c)),
     })),
     senseFiles: 'Encara no hi ha res apuntat.',
   });

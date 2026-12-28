@@ -58,6 +58,35 @@ class Escola(Base):
 
 @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
 class ProvesGenera(Escola):
+    def falla(self, bloc):
+        with self.assertRaises(dades.Error) as error:
+            genera.genera(self.db, bloc, segons=2)
+        self.assertIn('Tens tots els detalls al «Registre»', str(error.exception))
+        return str(error.exception), error.exception.detall
+
+    def test_si_un_docent_no_hi_cap_es_diu_qui_i_quant(self):
+        for dia in range(4):  # a P1 li queden 6 hores de tarda i en necessita 12
+            sense_grup.desa_fixa(self.db, {'nom': 'Reunió', 'dia': str(dia), 'franja': '7', 'durada': '6', 'docents': ['P1']})
+        missatge, detall = self.falla(CICLES)
+        self.assertIn('P1 té 12 hores de classe a la tarda i només 6 de disponibles.', missatge)
+        self.assertIn('· P1: 12 de 6 h a la tarda — NO HI CABEN', detall)
+        self.assertIn('· Sense les reunions: SURT.', detall)
+        self.assertRegex(detall, 'P1 necessita 12 hores i només en té|no ha pogut posar: CF1 · TAL')
+
+    def test_si_es_per_una_aula_es_diu_quina(self):
+        # Dos grups amb docents diferents: junts hi caben (30 h), però no amb sessions de 4 hores a la mateixa aula.
+        with self.db:
+            dades.desa(self.db, 'grups', {'codi': 'CF2', 'bloc': CICLES}, 'nova')
+            self.db.execute("delete from carrega where grup='CF1'")
+        for grup, prof in (('CF1', 'P1'), ('CF2', 'P2')):
+            carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': grup, 'torn': 'tarda', 'aula': 'A1', 'primera': '0'})
+            carrega.desa(self.db, {'grup': grup, 'materia': 'TAL', 'profs': prof, 'hores': '12', 'repartiment': '4+4+4'})
+        missatge, detall = self.falla(CICLES)
+        self.assertIn('si no es mira la A1, sí que n\'hi ha', missatge)
+        self.assertIn('· Sense mirar només l\'aula A1: SURT.', detall)
+        self.assertRegex(detall, r'ha arribat a posar \d de 6 classes')
+        self.assertRegex(detall, r'La que no ha pogut posar: CF[12] · TAL \(4 h\), P[12], Aula A1\.')
+
     def test_un_bloc_respecta_els_carrecs_moguts_des_d_un_altre(self):
         with self.db:
             for franja in range(7, 13):  # P1, el dilluns: càrrec tota la tarda, que és quan CF1 fa classe
