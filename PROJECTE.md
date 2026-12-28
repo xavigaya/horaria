@@ -15,7 +15,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 7: donada per bona** (28/12/2026). «Retoca» (moure classes amb avisos i llista de problemes pendents) i el **Registre** del que passa al programa, **«Exporta» a iEduca** (classes, guàrdies, reunions i càrrecs) i **imprimir o desar en PDF** els horaris.
 - **Fase 8: donada per bona** (28/12/2026). Instal·ladors per a Windows (.exe) i Linux (.deb), amb el motor FET 7.14.2 inclòs, i una [guia](installadors/GUIA.md). Provats a Windows i a Linux.
 - **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Donats per bons.
-- **Fase 9: idiomes.** Per començar. És la següent.
+- **Fase 9: idiomes** (català, castellà, anglès i francès). Primera part programada, pendent que la provis.
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria
@@ -38,6 +38,19 @@ Es fa per parts, i cada part es prova abans de passar a la següent.
 | 5.4 | Matèries que només es poden fer a certes hores | Donada per bona |
 | 5.5 | Sessions amb l'esbarjo al mig (als cicles) | Donada per bona |
 | 5.6 | Matèries trimestrals (a ESO i Batxillerat), amb rotació entre grups | Donada per bona |
+
+## Fase 9: idiomes
+
+L'idioma es tria a «Institut i curs», a dalt a la dreta, i es recorda en aquest ordinador. Les traduccions són a `app/idiomes/`, un fitxer per idioma; una prova avisa si en falta alguna.
+
+| Part | Què | Estat |
+|---|---|---|
+| 9.1 | Totes les pantalles, botons, finestres i ajudes | Programada, pendent de provar |
+| 9.2 | Missatges d'error i avisos del programa, i el Registre | Per fer |
+| 9.3 | Excel: plantilles i descàrregues en l'idioma triat. Els fitxers d'un altre idioma s'han de poder importar igual | Per fer |
+| 9.4 | Guia i instal·ladors | Per fer |
+
+El que escriu el centre (noms de grups, matèries, docents, blocs) no es tradueix.
 
 ## Com ha de ser la interfície
 

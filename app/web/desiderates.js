@@ -1,8 +1,8 @@
 // El pas 3: les desiderates del professorat. Fa servir les funcions d'app.js i taules.js.
-const DIES_DESIDERATA = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
-const DIES_CURTS = ['Dl', 'Dt', 'Dc', 'Dj', 'Dv'];
-const PARTS = [['dia', 'Tot el dia'], ['mati', 'Matí'], ['tarda', 'Tarda']];
-const VORES = [['', 'No'], ['mati', 'Matí'], ['tarda', 'Tarda']];
+const DIES_DESIDERATA = [t`Dilluns`, t`Dimarts`, t`Dimecres`, t`Dijous`, t`Divendres`];
+const DIES_CURTS = [t`Dl`, t`Dt`, t`Dc`, t`Dj`, t`Dv`];
+const PARTS = [['dia', t`Tot el dia`], ['mati', t`Matí`], ['tarda', t`Tarda`]];
+const VORES = [['', t`No`], ['mati', t`Matí`], ['tarda', t`Tarda`]];
 
 let desiderates;
 
@@ -16,32 +16,32 @@ const horaDe = num => desiderates.franges.find(f => f.num === num)?.inici;
 // El que demana un docent, en poques paraules per a cada columna.
 function resum(d) {
   if (!d) return ['', '', '', ''];
-  const marca = (text, obliga) => (text && obliga ? `${text} (obligatori)` : text);
+  const marca = (text, obliga) => (text && obliga ? t`${text} (obligatori)` : text);
   const hores = d.hores.map(([dia, num]) => `${DIES_CURTS[dia]} ${horaDe(num) || '?'}`).join(', ');
   const lliure = d.lliure_dia === null ? ''
     : DIES_DESIDERATA[d.lliure_dia] + (d.lliure_part === 'dia' ? '' : ` ${Object.fromEntries(PARTS)[d.lliure_part].toLowerCase()}`);
-  const vores = [['primera', d.sense_primera], ['última', d.sense_ultima]]
+  const vores = [[t`primera`, d.sense_primera], [t`última`, d.sense_ultima]]
     .filter(([, torn]) => torn).map(([nom, torn]) => `${nom} (${Object.fromEntries(VORES)[torn].toLowerCase()})`);
   return [marca(hores, d.obliga_hores), marca(lliure, d.obliga_lliure),
-    marca(vores.length ? `Sense ${vores.join(' ni ')}` : '', d.obliga_vores)];
+    marca(vores.length ? t`Sense ${vores.join(t` ni `)}` : '', d.obliga_vores)];
 }
 
 function compliment({desiderata, incompleix}) {
   if (!desiderata) return '';
-  if (!incompleix) return el('span', {className: 'apagat', textContent: 'Sense horari'});
+  if (!incompleix) return el('span', {className: 'apagat', textContent: t`Sense horari`});
   return el('span', {className: `estat ${incompleix.length ? 'falta' : 'be'}`,
-    textContent: incompleix.length ? `No: ${incompleix.join(', ')}` : 'Tot complert'});
+    textContent: incompleix.length ? t`No: ${incompleix.join(', ')}` : t`Tot complert`});
 }
 
 function pintaDesiderates() {
   $('limit-desiderates').value = desiderates.limit;
   const amb = desiderates.docents.filter(d => d.desiderata).length;
-  $('recompte-docents').textContent = `${amb} de ${desiderates.docents.length} docents han demanat alguna cosa.`;
+  $('recompte-docents').textContent = t`${amb} de ${desiderates.docents.length} docents han demanat alguna cosa.`;
   pintaTaula('desiderates', {
     capcalera: $('capcalera-desiderates'), cos: $('files-desiderates'), buit: $('buit-desiderates'),
     recompte: $('recompte-desiderates'), cercador: $('cerca-desiderates'),
     baixa: {boto: $('descarrega-desiderates'), llista: 'desiderates'},
-    columnes: ['Codi', 'Nom', 'Hores lliures', 'Dia o tarda lliure', 'Entrada i sortida', 'Compliment']
+    columnes: [t`Codi`, t`Nom`, t`Hores lliures`, t`Dia o tarda lliure`, t`Entrada i sortida`, t`Compliment`]
       .map(titol => ({titol, tria: false})),
     files: desiderates.docents.map(d => {
       const [hores, lliure, vores] = resum(d.desiderata);
@@ -55,7 +55,7 @@ function pintaDesiderates() {
         ],
       };
     }),
-    senseFiles: 'Encara no hi ha professorat. Afegeix-lo al pas «Dades».',
+    senseFiles: t`Encara no hi ha professorat. Afegeix-lo al pas «Dades».`,
   });
 }
 
@@ -72,7 +72,7 @@ function editaDesiderata({codi, nom, desiderata}) {
   const d = desiderata || {hores: [], lliure_dia: null, lliure_part: 'dia', sense_primera: '', sense_ultima: ''};
   const demanades = new Set(d.hores.map(([dia, num]) => `${dia}-${num}`));
   const graella = el('table', {className: 'quadricula'},
-    el('tr', {}, el('th', {textContent: 'Hora'}),
+    el('tr', {}, el('th', {textContent: t`Hora`}),
       ...DIES_DESIDERATA.map((n, i) => el('th', {textContent: DIES_CURTS[i], title: n}))),
     ...desiderates.franges.map(f => el('tr', {}, el('th', {textContent: f.inici}),
       ...DIES_DESIDERATA.map((n, dia) => el('td', {}, el('input', {type: 'checkbox', name: `h-${dia}-${f.num}`,
@@ -82,41 +82,41 @@ function editaDesiderata({codi, nom, desiderata}) {
     select.value = valor;
     return el('label', {}, etiqueta, select);
   };
-  const obliga = (name, checked) => casella(name, checked, 'Obligatori: s\'ha de complir sempre');
+  const obliga = (name, checked) => casella(name, checked, t`Obligatori: s'ha de complir sempre`);
   const bloc = (titol, ...fills) => el('fieldset', {}, el('legend', {textContent: titol}), ...fills);
 
   dialeg({
-    titol: `Desiderata de ${nom ? `${codi} (${nom})` : codi}`,
+    titol: t`Desiderata de ${nom ? `${codi} (${nom})` : codi}`,
     camps: [{node: el('div', {className: 'desiderata'},
-      bloc(`Hores que vol lliures (com a màxim ${desiderates.limit})`, graella, obliga('obliga_hores', d.obliga_hores)),
+      bloc(t`Hores que vol lliures (com a màxim ${desiderates.limit})`, graella, obliga('obliga_hores', d.obliga_hores)),
       el('div', {},
-        bloc('Un dia o mitja jornada lliure',
-          tria('lliure_dia', 'Dia', [['', 'Cap'], ...DIES_DESIDERATA.map((n, i) => [i, n])], d.lliure_dia ?? ''),
-          tria('lliure_part', 'Quina part', PARTS, d.lliure_part || 'dia'),
+        bloc(t`Un dia o mitja jornada lliure`,
+          tria('lliure_dia', t`Dia`, [['', t`Cap`], ...DIES_DESIDERATA.map((n, i) => [i, n])], d.lliure_dia ?? ''),
+          tria('lliure_part', t`Quina part`, PARTS, d.lliure_part || 'dia'),
           obliga('obliga_lliure', d.obliga_lliure)),
-        bloc('Entrar tard o plegar aviat',
-          tria('sense_primera', 'Sense la primera hora', VORES, d.sense_primera),
-          tria('sense_ultima', 'Sense l\'última hora', VORES, d.sense_ultima),
+        bloc(t`Entrar tard o plegar aviat`,
+          tria('sense_primera', t`Sense la primera hora`, VORES, d.sense_primera),
+          tria('sense_ultima', t`Sense l'última hora`, VORES, d.sense_ultima),
           obliga('obliga_vores', d.obliga_vores))))}],
     fes: valors => canviaDesiderata('/api/desiderates/desa', {
       ...valors, codi,
       hores: Object.keys(valors).filter(k => k.startsWith('h-')).map(k => k.split('-').slice(1).map(Number)),
-    }, `S'ha desat la desiderata de ${codi}.`),
+    }, t`S'ha desat la desiderata de ${codi}.`),
   });
 }
 
 function esborraDesiderata({codi}) {
   dialeg({
-    titol: `Esborrar la desiderata de ${codi}?`,
-    text: 'Abans es desa una còpia de seguretat.',
-    boto: 'Esborra',
+    titol: t`Esborrar la desiderata de ${codi}?`,
+    text: t`Abans es desa una còpia de seguretat.`,
+    boto: t`Esborra`,
     perill: true,
-    fes: () => canviaDesiderata('/api/desiderates/esborra', {codi}, `S'ha esborrat la desiderata de ${codi}.`),
+    fes: () => canviaDesiderata('/api/desiderates/esborra', {codi}, t`S'ha esborrat la desiderata de ${codi}.`),
   });
 }
 
 $('limit-desiderates').onchange = () => canviaDesiderata('/api/desiderates/limit',
-  {limit: $('limit-desiderates').value}, 'S\'ha desat el límit.')
+  {limit: $('limit-desiderates').value}, t`S'ha desat el límit.`)
   .then(avisa, error => avisa(error.message, true));
 $('cerca-desiderates').oninput = () => pintaDesiderates();
 $('importa-desiderates').onclick = () => $('fitxer-desiderates').click();
@@ -124,11 +124,11 @@ $('fitxer-desiderates').onchange = async e => {
   const fitxer = e.target.files[0];
   if (!fitxer) return;
   $('importa-desiderates').disabled = true;
-  avisa('Important…');
+  avisa(t`Important…`);
   try {
     const r = await envia('/api/desiderates/importa', fitxer);
     await llegeixDesiderates();
-    avisa(`Importació feta. Desiderates carregades: ${r.importades}.`);
+    avisa(t`Importació feta. Desiderates carregades: ${r.importades}.`);
   } catch (error) {
     avisa(error.message, true);
   } finally {

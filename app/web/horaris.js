@@ -1,7 +1,7 @@
 // La tria de l'institut i el curs. Fa servir les funcions d'app.js i carrega.js.
 let horaris = [];
 
-const nomHorari = h => h.institut ? `${h.institut} · ${h.curs}` : 'Horari sense nom';
+const nomHorari = h => h.institut ? `${h.institut} · ${h.curs}` : t`Horari sense nom`;
 
 // El curs que normalment es prepara: a partir del setembre, el següent al que ha començat.
 function cursProper(avui = new Date()) {
@@ -13,8 +13,8 @@ async function demanaHoraris() {
   horaris = await demana('/api/horaris');
   const actual = horaris.find(h => h.id === horari && h.institut);
   if (!actual) horari = '';
-  $('horari-institut').textContent = actual ? actual.institut : 'Cap horari obert';
-  $('horari-curs').textContent = actual ? `Curs ${actual.curs}` : '';
+  $('horari-institut').textContent = actual ? actual.institut : t`Cap horari obert`;
+  $('horari-curs').textContent = actual ? t`Curs ${actual.curs}` : '';
   // Sense institut i curs no es pot fer res més.
   for (const boto of document.querySelectorAll('.pas[data-vista]:not([data-vista=registre])')) boto.disabled = !actual;
   $('descarrega-tot').hidden = !actual;
@@ -37,13 +37,13 @@ async function obreHorari(id) {
 async function pintaHoraris() {
   await demanaHoraris();
   $('horaris').replaceChildren(...horaris.map(h => el('tr', {},
-    el('td', {}, h.institut || el('span', {className: 'apagat', textContent: 'Sense nom'})),
+    el('td', {}, h.institut || el('span', {className: 'apagat', textContent: t`Sense nom`})),
     el('td', {textContent: h.curs}),
-    el('td', {textContent: `Docents: ${h.docents} · Grups: ${h.grups} · Assignacions: ${h.assignacions}`}),
+    el('td', {textContent: t`Docents: ${h.docents} · Grups: ${h.grups} · Assignacions: ${h.assignacions}`}),
     el('td', {},
-      ambIcona('edita', el('button', {textContent: h.institut ? 'Canvia el nom' : 'Posa-hi nom', className: 'discret',
+      ambIcona('edita', el('button', {textContent: h.institut ? t`Canvia el nom` : t`Posa-hi nom`, className: 'discret',
         onclick: () => anomena(h)})),
-      h.institut ? ambIcona('obre', el('button', {textContent: h.id === horari ? 'Obert' : 'Obre',
+      h.institut ? ambIcona('obre', el('button', {textContent: h.id === horari ? t`Obert` : t`Obre`,
         onclick: () => obreHorari(h.id)})) : '',
     ),
   )));
@@ -55,11 +55,12 @@ async function pintaHoraris() {
   if (!formulari.elements.institut.value) formulari.elements.institut.value = horaris[0]?.institut || '';
   if (!formulari.elements.curs.value) formulari.elements.curs.value = cursProper();
   $('origen').replaceChildren(...[
-    ['', 'De zero'],
-    ...horaris.map(h => [h.id, `Una còpia de: ${nomHorari(h)}`]),
-    ['fitxer', 'Un fitxer descarregat d\'Horaria'],
+    ['', t`De zero`],
+    ...horaris.map(h => [h.id, t`Una còpia de: ${nomHorari(h)}`]),
+    ['fitxer', t`Un fitxer descarregat d'Horaria`],
   ].map(opcio));
   mostraCampsNou();
+  $('idioma').value = IDIOMA;
   $('carpeta-horaris').textContent = (await demana('/api/qui')).carpeta;
 }
 
@@ -71,27 +72,39 @@ function mostraCampsNou() {
 
 function anomena(h) {
   dialeg({
-    titol: h.institut ? 'Canvia el nom' : 'De quin institut i curs són aquestes dades?',
+    titol: h.institut ? t`Canvia el nom` : t`De quin institut i curs són aquestes dades?`,
     camps: [
-      {nom: 'institut', etiqueta: 'Institut', valor: h.institut},
-      {nom: 'curs', etiqueta: 'Curs', valor: h.curs || cursProper()},
+      {nom: 'institut', etiqueta: t`Institut`, valor: h.institut},
+      {nom: 'curs', etiqueta: t`Curs`, valor: h.curs || cursProper()},
     ],
     fes: async valors => {
       await envia('/api/horari/anomena', JSON.stringify({...valors, id: h.id}));
       await pintaHoraris();
-      return 'S\'ha desat.';
+      return t`S'ha desat.`;
     },
   });
 }
 
 $('origen').onchange = mostraCampsNou;
 
+// En canviar d'idioma es torna a carregar la pàgina, i tot surt ja traduït.
+$('idioma').replaceChildren(...Object.entries(IDIOMES).map(opcio));
+$('idioma').onchange = async () => {
+  try {
+    await envia('/api/idioma', JSON.stringify({idioma: $('idioma').value}));
+    location.reload();
+  } catch (error) {
+    $('idioma').value = IDIOMA;
+    avisa(error.message, true);
+  }
+};
+
 // Importa un horari sencer. El nom és al fitxer .db; si no n'hi ha o ja existeix, es demana.
 async function importaHorari(fitxer, nom = {}) {
   const r = await envia('/api/horari/importa', fitxer, {sencer: 1, fitxer: fitxer.name, ...nom});
   if (r.cal_nom) return r;
   await obreHorari(r.id);
-  return {missatge: r.generat ? 'S\'ha importat, amb l\'horari generat.' : 'S\'ha importat. No porta cap horari generat.'};
+  return {missatge: r.generat ? t`S'ha importat, amb l'horari generat.` : t`S'ha importat. No porta cap horari generat.`};
 }
 
 $('importa-horari').onclick = () => $('fitxer-horari').click();
@@ -105,17 +118,17 @@ $('fitxer-horari').onchange = async e => {
     const r = await importaHorari(fitxer);
     if (!r.cal_nom) return avisa(r.missatge);
     dialeg({
-      titol: 'De quin institut i curs és aquest horari?',
-      text: r.institut ? `${r.cal_nom} Posa-hi un altre nom o un altre curs.` : 'El fitxer no ho diu.',
+      titol: t`De quin institut i curs és aquest horari?`,
+      text: r.institut ? t`${r.cal_nom} Posa-hi un altre nom o un altre curs.` : t`El fitxer no ho diu.`,
       camps: [
-        {nom: 'institut', etiqueta: 'Institut', valor: r.institut},
+        {nom: 'institut', etiqueta: t`Institut`, valor: r.institut},
         // L'Excel no porta el curs a dins, però sí al nom amb què es descarrega.
-        {nom: 'curs', etiqueta: 'Curs', valor: r.curs || /\d{4}-\d{4}/.exec(fitxer.name)?.[0] || cursProper()},
+        {nom: 'curs', etiqueta: t`Curs`, valor: r.curs || /\d{4}-\d{4}/.exec(fitxer.name)?.[0] || cursProper()},
       ],
-      boto: 'Importa',
+      boto: t`Importa`,
       fes: async nom => {
-        if (!nom.institut.trim()) throw new Error('Escriu el nom de l\'institut.');
-        if (!nom.curs.trim()) throw new Error('Escriu el curs.');
+        if (!nom.institut.trim()) throw new Error(t`Escriu el nom de l'institut.`);
+        if (!nom.curs.trim()) throw new Error(t`Escriu el curs.`);
         const altre = await importaHorari(fitxer, nom);
         if (altre.cal_nom) throw new Error(altre.cal_nom);
         return altre.missatge;
@@ -138,14 +151,14 @@ $('nou-horari').onsubmit = async e => {
     let nou;
     if (origen === 'fitxer') {
       const fitxer = $('fitxer-curs').files[0];
-      if (!fitxer) throw new Error('Tria el fitxer.');
+      if (!fitxer) throw new Error(t`Tria el fitxer.`);
       nou = await envia('/api/horari/importa', fitxer, valors);
     } else {
       nou = await envia('/api/horari/nou', JSON.stringify({...valors, origen}));
     }
     e.target.reset();
     await obreHorari(nou.id);
-    avisa('S\'ha creat l\'horari.');
+    avisa(t`S'ha creat l'horari.`);
   } catch (error) {
     $('error-horari').textContent = error.message;
   } finally {

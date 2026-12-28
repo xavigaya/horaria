@@ -35,6 +35,7 @@
           <h1>Institut i curs</h1>
           <p>Tria l'horari en què vols treballar, o crea'n un de nou.</p>
         </div>
+        <label class="tria-idioma">Idioma <select id="idioma"></select></label>
       </header>
       <div class="targeta">
         <table>
@@ -45,13 +46,13 @@
       </div>
       <div class="targeta importa">
         <h2>Importa un horari ja fet</h2>
-        <p>Porta un horari sencer d'un altre ordinador o d'una còpia. Tria el fitxer <strong>.db</strong> de «Còpies de
+        <p data-t>Porta un horari sencer d'un altre ordinador o d'una còpia. Tria el fitxer <strong>.db</strong> de «Còpies de
           seguretat», «Descarrega les dades»: ho conserva tot, també l'horari generat i els retocs. També pots triar
           l'Excel de «Descarrega-ho tot», que ho porta tot menys l'horari generat.</p>
         <button id="importa-horari" type="button" class="principal">Tria el fitxer…</button>
         <input type="file" id="fitxer-horari" accept=".xlsx,.db" hidden>
         <p id="error-importa" class="error" role="alert"></p>
-        <p class="nota">Els horaris es llegeixen de la carpeta <code id="carpeta-horaris"></code>. Si hi copies un fitxer
+        <p class="nota" data-t>Els horaris es llegeixen de la carpeta <code id="carpeta-horaris"></code>. Si hi copies un fitxer
           .db, sortirà a la llista en recarregar la pàgina.</p>
       </div>
       <form id="nou-horari" class="targeta" novalidate>
@@ -89,9 +90,9 @@
         </div>
       </header>
 
-      <p class="nota">Cada <strong>bloc</strong> és un departament (per exemple, Informàtica) o un grup d'estudis que
+      <p class="nota" data-t>Cada <strong>bloc</strong> és un departament (per exemple, Informàtica) o un grup d'estudis que
         comparteixen horaris i professorat (per exemple, ESO i Batxillerat).
-        <span id="sense-blocs" hidden>Encara no n'hi ha cap: crea el primer amb «Nou bloc».</span></p>
+        <span id="sense-blocs" hidden="">Encara no n'hi ha cap: crea el primer amb «Nou bloc».</span></p>
 
       <nav id="pestanyes" class="pestanyes" aria-label="Llistes"></nav>
 
@@ -411,6 +412,7 @@
     </form>
   </dialog>
 
+  <script src="/idioma.js"></script>
   <script src="/app.js"></script>
   <script src="/taules.js"></script>
   <script src="/carrega.js"></script>

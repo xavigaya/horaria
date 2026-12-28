@@ -1,17 +1,21 @@
 // La pantalla. Els textos s'escriuen sempre amb textContent, mai com a HTML.
 const LLISTES = {
-  professorat: {titol: 'Professorat', nou: 'Afegeix un docent', plural: 'docents', camps: ['codi', 'nom', 'departament'],
-    explicacio: 'Comú a tots els blocs. En importar, qui ja té el mateix codi s\'actualitza.'},
-  grups: {titol: 'Grups', nou: 'Afegeix un grup', plural: 'grups', camps: ['codi', 'nom'],
-    explicacio: 'Els grups del bloc triat.'},
-  materies: {titol: 'Matèries', nou: 'Afegeix una matèria', plural: 'matèries',
+  professorat: {titol: t`Professorat`, nou: t`Afegeix un docent`, camps: ['codi', 'nom', 'departament'],
+    senseCap: t`Encara no hi ha docents.`,
+    explicacio: t`Comú a tots els blocs. En importar, qui ja té el mateix codi s'actualitza.`},
+  grups: {titol: t`Grups`, nou: t`Afegeix un grup`, camps: ['codi', 'nom'],
+    senseCap: t`Encara no hi ha grups.`,
+    explicacio: t`Els grups del bloc triat.`},
+  materies: {titol: t`Matèries`, nou: t`Afegeix una matèria`,
     camps: ['codi', 'nom', 'departament', 'hores_dia'],
-    explicacio: 'Les matèries i els mòduls del bloc triat. «Hores al dia»: quantes se\'n fan seguides.'},
-  aules: {titol: 'Aules', nou: 'Afegeix una aula', plural: 'aules', camps: ['codi', 'nom'],
-    explicacio: 'Comunes a tots els blocs.'},
+    senseCap: t`Encara no hi ha matèries.`,
+    explicacio: t`Les matèries i els mòduls del bloc triat. «Hores al dia»: quantes se'n fan seguides.`},
+  aules: {titol: t`Aules`, nou: t`Afegeix una aula`, camps: ['codi', 'nom'],
+    senseCap: t`Encara no hi ha aules.`,
+    explicacio: t`Comunes a tots els blocs.`},
 };
 const AMB_BLOC = ['grups', 'materies'];
-const ETIQUETES = {codi: 'Codi', nom: 'Nom', departament: 'Departament', hores_dia: 'Hores al dia'};
+const ETIQUETES = {codi: t`Codi`, nom: t`Nom`, departament: t`Departament`, hores_dia: t`Hores al dia`};
 const PER_TRIAR = ['departament', 'hores_dia'];  // columnes que es filtren triant d'una llista
 
 let dades;
@@ -46,8 +50,8 @@ posaTitols();
 
 // Els botons d'editar i esborrar d'una fila: una icona, amb el nom en passar-hi el ratolí.
 const ICONES = {
-  Edita: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
-  Esborra: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  Edita: [t`Edita`, 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'],
+  Esborra: [t`Esborra`, 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'],
 };
 function botoIcona(nom, onclick) {
   const svg = 'http://www.w3.org/2000/svg';
@@ -55,9 +59,9 @@ function botoIcona(nom, onclick) {
   dibuix.setAttribute('viewBox', '0 0 24 24');
   dibuix.setAttribute('aria-hidden', 'true');
   const tracat = document.createElementNS(svg, 'path');
-  tracat.setAttribute('d', ICONES[nom]);
+  tracat.setAttribute('d', ICONES[nom][1]);
   dibuix.append(tracat);
-  return el('button', {type: 'button', title: nom, ariaLabel: nom, onclick,
+  return el('button', {type: 'button', title: ICONES[nom][0], ariaLabel: ICONES[nom][0], onclick,
     className: `discret icona${nom === 'Esborra' ? ' vermell' : ''}`}, dibuix);
 }
 
@@ -73,7 +77,7 @@ async function demana(cami, opcions) {
   try {
     resposta = await fetch(cami, opcions);
   } catch {
-    throw new Error('No puc parlar amb el programa. Comprova que Horaria encara està obert.');
+    throw new Error(t`No puc parlar amb el programa. Comprova que Horaria encara està obert.`);
   }
   const resultat = await resposta.json();
   if (!resposta.ok) throw new Error(resultat.error);
@@ -110,14 +114,14 @@ function campDialeg(c) {
 }
 
 // Obre la finestra per escriure o confirmar. `fes` rep els valors; si falla, la finestra no es tanca.
-function dialeg({titol, text = '', camps = [], boto = 'Desa', perill = false, fes}) {
+function dialeg({titol, text = '', camps = [], boto = t`Desa`, perill = false, fes}) {
   $('dialeg-titol').textContent = titol;
   $('dialeg-text').textContent = text;
   $('dialeg-error').textContent = '';
   $('dialeg-camps').replaceChildren(...camps.map(campDialeg));
   $('dialeg-si').textContent = boto;
-  $('dialeg-si').dataset.icona = {Desa: 'desa', Esborra: 'esborra', Crea: 'afegeix', Recupera: 'recupera',
-    'Torna a generar': 'regenera', 'Mou igualment': 'mou'}[boto] || 'fet';
+  $('dialeg-si').dataset.icona = {[t`Desa`]: 'desa', [t`Esborra`]: 'esborra', [t`Crea`]: 'afegeix', [t`Recupera`]: 'recupera',
+    [t`Torna a generar`]: 'regenera', [t`Mou igualment`]: 'mou'}[boto] || 'fet';
   $('dialeg-si').className = perill ? 'perill' : 'principal';
   $('dialeg-form').onsubmit = async e => {
     e.preventDefault();
@@ -161,7 +165,7 @@ const baixaExcel = (llista, claus) => baixaFitxer(
 async function carrega(bloc = $('bloc').value) {
   dades = await demana(adreca('/api/dades'));
   $('bloc').replaceChildren(...dades.blocs.length ? dades.blocs.map(b => el('option', {value: b, textContent: b}))
-    : [el('option', {value: '', textContent: 'Cap bloc'})]);
+    : [el('option', {value: '', textContent: t`Cap bloc`})]);
   $('bloc').disabled = $('esborra-bloc').disabled = !dades.blocs.length;
   $('sense-blocs').hidden = dades.blocs.length > 0;
   if (dades.blocs.includes(bloc)) $('bloc').value = bloc;
@@ -194,7 +198,7 @@ function perNom(llista, codis) {
 }
 
 function pinta() {
-  const {camps, explicacio, plural} = LLISTES[pestanya];
+  const {camps, explicacio, senseCap} = LLISTES[pestanya];
   $('pestanyes').replaceChildren(...Object.entries(LLISTES).map(([clau, l]) => el('button', {
     className: clau === pestanya ? 'activa' : '',
     onclick: () => { pestanya = clau; $('cerca').value = ''; pinta(); },
@@ -216,14 +220,14 @@ function pinta() {
       ],
     })),
     senseFiles: AMB_BLOC.includes(pestanya) && !dades.blocs.length
-      ? 'Abans crea un bloc, amb «Nou bloc», o importa un fitxer amb la columna «Bloc».'
-      : `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`,
+      ? t`Abans crea un bloc, amb «Nou bloc», o importa un fitxer amb la columna «Bloc».`
+      : `${senseCap} ${t`Importa un fitxer o fes servir «Afegeix».`}`,
   });
 }
 
 // Els departaments que ja té algun docent, sense repetits i per ordre alfabètic.
 const departaments = () => [...new Set(dades.professorat.map(p => p.departament).filter(Boolean))]
-  .sort((a, b) => a.localeCompare(b, 'ca'));
+  .sort((a, b) => a.localeCompare(b, IDIOMA));
 
 // Com es diu una fila als missatges: els grups i les matèries, pel nom.
 const comEsDiu = (taula, fila) => (AMB_BLOC.includes(taula) && fila.nom?.trim()) || fila.codi.trim();
@@ -231,7 +235,7 @@ const comEsDiu = (taula, fila) => (AMB_BLOC.includes(taula) && fila.nom?.trim())
 // Els blocs d'ESO o Batxillerat, segons el nom: hi ha matèries trimestrals i de partida fan una hora al dia; els
 // cicles, dues.
 const esEso = bloc => dades.blocs_eso.includes(bloc);
-const perDefecte = () => `Per defecte (${esEso($('bloc').value) ? 1 : 2})`;
+const perDefecte = () => t`Per defecte (${esEso($('bloc').value) ? 1 : 2})`;
 
 function formulariFila(titol, fila, mode) {
   const taula = pestanya;
@@ -246,40 +250,40 @@ function formulariFila(titol, fila, mode) {
       if (AMB_BLOC.includes(taula)) valors.bloc = bloc;
       await envia('/api/desa', JSON.stringify(valors), {taula, mode});
       await carrega();
-      return `S'ha desat «${comEsDiu(taula, valors)}».`;
+      return t`S'ha desat «${comEsDiu(taula, valors)}».`;
     },
   });
 }
 
-const edita = fila => formulariFila(`Edita «${comEsDiu(pestanya, fila)}»`, fila, 'edita');
+const edita = fila => formulariFila(t`Edita «${comEsDiu(pestanya, fila)}»`, fila, 'edita');
 $('afegeix').onclick = () => formulariFila(LLISTES[pestanya].nou, {}, 'nova');
 
 function esborra(fila) {
   const taula = pestanya;
   dialeg({
-    titol: `Esborrar «${comEsDiu(taula, fila)}»?`,
-    text: 'Abans es desa una còpia de seguretat.',
-    boto: 'Esborra',
+    titol: t`Esborrar «${comEsDiu(taula, fila)}»?`,
+    text: t`Abans es desa una còpia de seguretat.`,
+    boto: t`Esborra`,
     perill: true,
     fes: async () => {
       await envia('/api/esborra', JSON.stringify({codi: fila.codi}), {taula});
       await carrega();
-      return `S'ha esborrat «${comEsDiu(taula, fila)}».`;
+      return t`S'ha esborrat «${comEsDiu(taula, fila)}».`;
     },
   });
 }
 
 $('nou-bloc').onclick = () => dialeg({
-  titol: 'Nou bloc',
-  text: 'Un departament (per exemple, Informàtica) o un grup d\'estudis que comparteixen horaris i professorat '
-    + '(per exemple, ESO i Batxillerat).',
-  camps: [{nom: 'nom', etiqueta: 'Nom del bloc',
-    ajuda: 'Si el nom diu ESO o Batxillerat, comença amb els valors habituals d\'aquests estudis; si no, amb els dels cicles.'}],
-  boto: 'Crea',
+  titol: t`Nou bloc`,
+  text: t`Un departament (per exemple, Informàtica) o un grup d'estudis que comparteixen horaris i professorat
+    (per exemple, ESO i Batxillerat).`,
+  camps: [{nom: 'nom', etiqueta: t`Nom del bloc`,
+    ajuda: t`Si el nom diu ESO o Batxillerat, comença amb els valors habituals d'aquests estudis; si no, amb els dels cicles.`}],
+  boto: t`Crea`,
   fes: async ({nom}) => {
     await envia('/api/bloc', JSON.stringify({nom}));
     await carrega(nom.trim());
-    return `S'ha creat el bloc «${nom.trim()}».`;
+    return t`S'ha creat el bloc «${nom.trim()}».`;
   },
 });
 
@@ -287,14 +291,14 @@ $('esborra-bloc').onclick = () => {
   const nom = $('bloc').value;
   if (!nom) return;
   dialeg({
-    titol: `Esborrar el bloc «${nom}»?`,
-    text: 'Només es pot esborrar si no té grups ni matèries.',
-    boto: 'Esborra',
+    titol: t`Esborrar el bloc «${nom}»?`,
+    text: t`Només es pot esborrar si no té grups ni matèries.`,
+    boto: t`Esborra`,
     perill: true,
     fes: async () => {
       await envia('/api/esborra-bloc', JSON.stringify({nom}));
       await carrega();
-      return `S'ha esborrat el bloc «${nom}».`;
+      return t`S'ha esborrat el bloc «${nom}».`;
     },
   });
 };
@@ -312,12 +316,12 @@ $('fitxer').onchange = async e => {
   const fitxer = e.target.files[0];
   if (!fitxer) return;
   $('importa').disabled = true;
-  avisa('Important…');
+  avisa(t`Important…`);
   try {
     const r = await envia('/api/importa', fitxer, {taula: pestanya, bloc: $('bloc').value});
     await carrega();
-    const saltades = r.saltada ? ` Files sense codi, no carregades: ${r.saltada}.` : '';
-    avisa(`Importació feta. Noves: ${r.nova}. Actualitzades: ${r.actualitzada}.${saltades}`);
+    const saltades = r.saltada ? t` Files sense codi, no carregades: ${r.saltada}.` : '';
+    avisa(t`Importació feta. Noves: ${r.nova}. Actualitzades: ${r.actualitzada}.${saltades}`);
   } catch (error) {
     avisa(error.message, true);
   } finally {
@@ -332,21 +336,21 @@ async function pintaCopies() {
   $('copies').replaceChildren(...copies.map(c => el('tr', {},
     el('td', {textContent: c.data}),
     el('td', {textContent: c.explicacio}),
-    el('td', {}, ambIcona('recupera', el('button', {textContent: 'Recupera', className: 'discret', onclick: () => recupera(c)}))),
+    el('td', {}, ambIcona('recupera', el('button', {textContent: t`Recupera`, className: 'discret', onclick: () => recupera(c)}))),
   )));
   $('sense-copies').hidden = copies.length > 0;
 }
 
 function recupera(copia) {
   dialeg({
-    titol: `Recuperar la còpia del ${copia.data}?`,
-    text: 'Les dades tornaran a ser les d\'aquell moment. Com estan ara també es desarà en una còpia.',
-    boto: 'Recupera',
+    titol: t`Recuperar la còpia del ${copia.data}?`,
+    text: t`Les dades tornaran a ser les d'aquell moment. Com estan ara també es desarà en una còpia.`,
+    boto: t`Recupera`,
     fes: async () => {
       await envia('/api/recupera', JSON.stringify({nom: copia.nom}));
       await carrega();
       await pintaCopies();
-      return 'Dades recuperades.';
+      return t`Dades recuperades.`;
     },
   });
 }
@@ -355,7 +359,7 @@ $('fes-copia').onclick = async () => {
   try {
     await envia('/api/copia', '{}');
     await pintaCopies();
-    avisa('Còpia feta.');
+    avisa(t`Còpia feta.`);
   } catch (error) {
     avisa(error.message, true);
   }
@@ -370,18 +374,18 @@ function detallRegistre(text) {
 
 async function pintaRegistre() {
   const {files} = await demana('/api/registre');
-  const columnes = ['Quan', 'Horari', 'Acció', 'Detall', 'Resultat'];
+  const columnes = [t`Quan`, t`Horari`, t`Acció`, t`Detall`, t`Resultat`];
   pintaTaula('registre', {
     capcalera: $('capcalera-registre'), cos: $('files-registre'), buit: $('buit-registre'),
     recompte: $('recompte-registre'), cercador: $('cerca-registre'),
     baixa: {boto: $('descarrega-registre'), llista: 'registre'},
-    columnes: columnes.map(titol => ({titol, tria: ['Horari', 'Acció', 'Resultat'].includes(titol)})),
+    columnes: columnes.map(titol => ({titol, tria: [t`Horari`, t`Acció`, t`Resultat`].includes(titol)})),
     files: files.map(([clau, ...caselles]) => ({
       clau, cerca: caselles.join(' '), botons: [],
       caselles: caselles.map((c, i) => (i === 4 && c !== 'Fet' ? el('span', {className: 'estat sobra', textContent: c})
         : i === 3 ? detallRegistre(c) : c)),
     })),
-    senseFiles: 'Encara no hi ha res apuntat.',
+    senseFiles: t`Encara no hi ha res apuntat.`,
   });
 }
 
@@ -424,13 +428,13 @@ async function mostra(vista) {
 for (const boto of document.querySelectorAll('[data-vista]')) boto.onclick = () => mostra(boto.dataset.vista);
 $('dialeg-no').onclick = () => $('dialeg').close();
 $('tanca').onclick = () => dialeg({
-  titol: 'Vols tancar Horaria?', text: 'Tot el que has fet ja està desat.', boto: 'Tanca',
+  titol: t`Vols tancar Horaria?`, text: t`Tot el que has fet ja està desat.`, boto: t`Tanca`,
   fes: async () => {
     await demana('/api/tanca', {method: 'POST', headers: {'X-Horaria': '1'}});
     document.querySelector('aside').remove();
     document.querySelector('main').replaceChildren(el('div', {className: 'targeta'},
-      el('h1', {}, 'Horaria s\'ha tancat'),
-      el('p', {}, 'Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.')));
-    return 'Horaria s\'ha tancat.';
+      el('h1', {}, t`Horaria s'ha tancat`),
+      el('p', {}, t`Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.`)));
+    return t`Horaria s'ha tancat.`;
   },
 });

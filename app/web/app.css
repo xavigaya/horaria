@@ -305,3 +305,4 @@ dialog:has(.desiderata) { width: 52rem; }
 /* Les tres icones del peu de la barra van en una fila. */
 .peu { flex-direction: row !important; justify-content: space-around; }
 .grup-icones { display: flex; gap: .35rem; }
+.tria-idioma { display: flex; align-items: center; gap: .5rem; }

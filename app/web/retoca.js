@@ -3,8 +3,8 @@ let retoc;  // la graella que es veu
 let triada;  // la classe triada i on pot anar
 let peticioRetoc = 0;
 
-const AJUDA_RETOC = 'Clica una classe i després l\'hora on la vols. Si el grup ja hi té classe, s\'intercanvien.';
-const AJUDA_CARRECS = ' Els càrrecs es mouen igual.';
+const AJUDA_RETOC = t`Clica una classe i després l'hora on la vols. Si el grup ja hi té classe, s'intercanvien.`;
+const AJUDA_CARRECS = t` Els càrrecs es mouen igual.`;
 
 async function llegeixRetoca(codiVolgut) {
   const aquesta = ++peticioRetoc;
@@ -23,7 +23,7 @@ async function llegeixRetoca(codiVolgut) {
   if (!codis.length) {
     retoc = {files: [], desfer: 0, problemes: [], falten_guardies: 0};
     pintaRetoc();
-    $('ajuda-retoc').textContent = 'Aquest bloc encara no té horari. Genera\'l al pas «Genera».';
+    $('ajuda-retoc').textContent = t`Aquest bloc encara no té horari. Genera'l al pas «Genera».`;
     return;
   }
   const resposta = await demana(adreca('/api/retoca', {bloc, vista, codi: $('codi-retoc').value}));
@@ -34,9 +34,9 @@ async function llegeixRetoca(codiVolgut) {
 
 function pintaRetoc() {
   $('desfes').disabled = !retoc.desfer;
-  $('ajuda-retoc').textContent = !triada ? AJUDA_RETOC + ($('vista-retoc').value === 'docent' ? AJUDA_CARRECS : ' Els càrrecs es mouen a «Per docent».')
-    : `Mous ${triada.classe}${triada.durada > 1 ? ` (${triada.durada} h)` : ''}. Verd: cap problema. `
-      + 'Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.';
+  $('ajuda-retoc').textContent = !triada ? AJUDA_RETOC + ($('vista-retoc').value === 'docent' ? AJUDA_CARRECS : t` Els càrrecs es mouen a «Per docent».`)
+    : t`Mous ${triada.classe}${triada.durada > 1 ? ` (${triada.durada} h)` : ''}. Verd: cap problema.
+      Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.`;
   $('detall-retoc').replaceChildren();
   pintaPendents();
   // En triar una classe apareixen les hores buides on es pot portar; les que tenen un problema, sempre.
@@ -46,7 +46,7 @@ function pintaRetoc() {
   $('graella-retoc').replaceChildren(...retallaHores(retoc.files, cal).map(({franja, caselles}) => {
     const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
     if (franja.tipus !== 'classe') {
-      return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: 'Esbarjo'}));
+      return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: t`Esbarjo`}));
     }
     return el('tr', {}, hora, ...caselles.map((entrades, dia) => casellaRetoc(entrades, dia, franja.num)));
   }));
@@ -95,9 +95,9 @@ function pintaPendents() {
   const {problemes, falten_guardies: guardies} = retoc;
   $('pendents').hidden = !retoc.files.length;
   $('compte-pendents').textContent = problemes.length;
-  $('nota-pendents').textContent = (problemes.length ? 'Clica un problema per veure\'l a l\'horari, marcat en vermell.'
-    : 'Cap problema: l\'horari d\'aquest bloc ho compleix tot.')
-    + (guardies ? ` A més, hi falten guàrdies en ${guardies} hores (detall a «Genera»).` : '');
+  $('nota-pendents').textContent = (problemes.length ? t`Clica un problema per veure'l a l'horari, marcat en vermell.`
+    : t`Cap problema: l'horari d'aquest bloc ho compleix tot.`)
+    + (guardies ? t` A més, hi falten guàrdies en ${guardies} hores (detall a «Genera»).` : '');
   $('llista-pendents').replaceChildren(...problemes.map(p => el('li', {},
     el('button', {type: 'button', className: 'discret', textContent: p.text, onclick: () => vesAlProblema(p)}))));
 }
@@ -118,10 +118,10 @@ async function vesAlProblema({vista, codi, text}) {
 function ensenyaDesti({dia, franja, problemes, intercanvi}) {
   const fila = retoc.files.find(f => f.franja.num === franja);
   const titol = `${DIES_SETMANA[dia]} ${fila.franja.inici}`
-    + (intercanvi.length ? ` · s'intercanvia amb ${intercanvi.join(', ')}` : '');
+    + (intercanvi.length ? t` · s'intercanvia amb ${intercanvi.join(', ')}` : '');
   $('detall-retoc').replaceChildren(el('p', {className: 'subtitol', textContent: titol}),
     problemes.length ? el('ul', {className: 'avisos'}, ...problemes.map(textContent => el('li', {textContent})))
-      : el('p', {className: 'nota', textContent: 'Cap problema.'}));
+      : el('p', {className: 'nota', textContent: t`Cap problema.`}));
 }
 
 async function triaClasse(ids) {
@@ -142,13 +142,13 @@ function portaA(desti) {
     await envia('/api/retoca/mou', JSON.stringify(
       {bloc: $('bloc').value, ids: triada.ids, dia: desti.dia, franja: desti.franja}));
     await llegeixRetoca();
-    return 'S\'ha mogut. Ho pots desfer.';
+    return t`S'ha mogut. Ho pots desfer.`;
   };
   if (desti.estat === 'be') return moure().then(m => avisa(m), error => avisa(error.message, true));
   dialeg({
-    titol: 'Moure igualment?',
+    titol: t`Moure igualment?`,
     text: desti.problemes.map(p => `• ${p}`).join('\n'),
-    boto: 'Mou igualment',
+    boto: t`Mou igualment`,
     fes: moure,
   });
 }
@@ -160,7 +160,7 @@ $('desfes').onclick = async () => {
   try {
     await envia('/api/retoca/desfes', JSON.stringify({bloc: $('bloc').value}));
     await llegeixRetoca();
-    avisa('S\'ha desfet l\'últim canvi.');
+    avisa(t`S'ha desfet l'últim canvi.`);
   } catch (error) {
     avisa(error.message, true);
   }

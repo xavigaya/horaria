@@ -1,6 +1,6 @@
 // El pas 4: generar l'horari d'un bloc i veure'l per grup, docent i aula. Fa servir les funcions d'app.js.
-const VISTES_HORARI = {grup: 'Per grup', docent: 'Per docent', aula: 'Per aula', guardia: 'Guàrdies'};
-const DIES_SETMANA = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
+const VISTES_HORARI = {grup: t`Per grup`, docent: t`Per docent`, aula: t`Per aula`, guardia: t`Guàrdies`};
+const DIES_SETMANA = [t`Dilluns`, t`Dimarts`, t`Dimecres`, t`Dijous`, t`Divendres`];
 
 let generacio;  // l'estat del bloc triat
 let vistaHorari = 'grup';
@@ -22,7 +22,7 @@ async function llegeixGenera() {
     $('sense-forats').checked = generat ? generat.sense_forats : true;
   }
   $('genera').disabled = $('genera-tot').disabled = generant || !disponible;
-  $('genera').textContent = generant ? 'Generant…' : generat ? 'Torna a generar' : 'Genera l\'horari';
+  $('genera').textContent = generant ? t`Generant…` : generat ? t`Torna a generar` : t`Genera l'horari`;
   $('genera').dataset.icona = generat ? 'regenera' : 'genera';
   for (const [regla, valor] of Object.entries(generacio.regles)) {
     const tria = $(`regla-${regla}`);
@@ -33,10 +33,10 @@ async function llegeixGenera() {
   pintaSenseGrup();
   pintaMateries();
   $('estat-genera').textContent = !disponible
-    ? 'No trobo el motor d\'horaris FET en aquest ordinador. S\'ha d\'instal·lar (paquet «fet»).'
-    : generat ? `Generat el ${generat.quan}.${generat.canviat ? ' Atenció: les dades han canviat des de llavors.' : ''}`
-      + (generacio.incompleixen ? ` Peticions de desiderates sense complir: ${generacio.incompleixen} (mira «Desiderates»).` : '')
-    : 'Aquest bloc encara no té horari.';
+    ? t`No trobo el motor d'horaris FET en aquest ordinador. S'ha d'instal·lar (paquet «fet»).`
+    : generat ? t`Generat el ${generat.quan}.${generat.canviat ? t` Atenció: les dades han canviat des de llavors.` : ''}`
+      + (generacio.incompleixen ? t` Peticions de desiderates sense complir: ${generacio.incompleixen} (mira «Desiderates»).` : '')
+    : t`Aquest bloc encara no té horari.`;
   $('avisos-genera').replaceChildren(...generacio.avisos.map(textContent => el('li', {textContent})));
   $('resultat').hidden = !generat;
   if (generat) await pintaGraella();
@@ -60,8 +60,8 @@ async function pintaGraella() {
   $('codi-horari').hidden = $('baixa-graelles').hidden = $('imprimeix-graelles').hidden = vistaHorari === 'guardia';
   if (!triat) {
     $('graella').replaceChildren(el('tr', {}, el('td', {colSpan: 6, className: 'buit',
-      textContent: {aula: 'Cap classe té aula. Posa-la al pas «Càrrega».',
-        guardia: 'No es demanen guàrdies en aquest bloc.'}[vistaHorari] || 'No hi ha res.'})));
+      textContent: {aula: t`Cap classe té aula. Posa-la al pas «Càrrega».`,
+        guardia: t`No es demanen guàrdies en aquest bloc.`}[vistaHorari] || t`No hi ha res.`})));
     return;
   }
   const {files} = await demana(adreca('/api/graella', {bloc: $('bloc').value, vista: vistaHorari, codi: triat}));
@@ -75,7 +75,7 @@ function filesGraella(files) {
   return retallaHores(files).map(({franja, caselles}) => {
     const hora = el('td', {textContent: `${franja.inici}–${franja.final}`});
     if (franja.tipus !== 'classe') {
-      return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: 'Esbarjo'}));
+      return el('tr', {className: 'esbarjo'}, hora, el('td', {colSpan: 5, textContent: t`Esbarjo`}));
     }
     return el('tr', {}, hora, ...caselles.map(casella => el('td', {}, ...casella.map(([que, on]) =>
       el('div', {className: 'classe', title: `${que}\n${on}`},
@@ -88,14 +88,14 @@ async function imprimeix(codis) {
   const bloc = $('bloc').value;
   const vista = vistaHorari;
   const noms = Object.fromEntries([...$('codi-horari').options].map(o => [o.value, o.textContent]));
-  const titol = codi => (vista === 'guardia' ? 'Guàrdies' : `${{grup: 'Grup', docent: 'Docent', aula: 'Aula'}[vista]} ${noms[codi]}`);
+  const titol = codi => (vista === 'guardia' ? t`Guàrdies` : `${{grup: t`Grup`, docent: t`Docent`, aula: t`Aula`}[vista]} ${noms[codi]}`);
   const peu = [$('horari-institut').textContent, $('horari-curs').textContent, bloc].join(' · ');
   const fulls = [];
   for (const codi of codis) {
     const {files} = await demana(adreca('/api/graella', {bloc, vista, codi}));
     fulls.push(el('section', {}, el('h2', {textContent: titol(codi)}), el('p', {textContent: peu}),
       el('table', {className: 'graella'},
-        el('thead', {}, el('tr', {}, ...['Hora', ...DIES_SETMANA].map(textContent => el('th', {textContent})))),
+        el('thead', {}, el('tr', {}, ...[t`Hora`, ...DIES_SETMANA].map(textContent => el('th', {textContent})))),
         el('tbody', {}, ...filesGraella(files)))));
   }
   $('impressio').replaceChildren(...fulls);
@@ -133,17 +133,17 @@ function pintaSenseGrup() {
   $('guardia-docents').value = guardies.docents;
   $('guardia-maxim').value = guardies.maxim;
   $('estat-guardies').textContent = !generat || !guardies.docents ? ''
-    : guardies.falten ? `Falten docents de guàrdia a ${guardies.falten} hores. Mira-ho a la pestanya «Guàrdies», o puja el màxim per docent.`
-    : 'Totes les hores tenen els docents de guàrdia demanats.';
+    : guardies.falten ? t`Falten docents de guàrdia a ${guardies.falten} hores. Mira-ho a la pestanya «Guàrdies», o puja el màxim per docent.`
+    : t`Totes les hores tenen els docents de guàrdia demanats.`;
   if (generacio.carrecs_sense_lloc) {
-    $('estat-guardies').textContent += ` No s'han pogut col·locar ${generacio.carrecs_sense_lloc} hores de càrrec.`;
+    $('estat-guardies').textContent += t` No s'han pogut col·locar ${generacio.carrecs_sense_lloc} hores de càrrec.`;
   }
   $('reunions').replaceChildren(...departaments.map(departament => {
     const reunio = reunions.find(r => r.departament === departament);
-    const dia = el('select', {ariaLabel: `Dia de la reunió de ${departament}`},
-      opcio(['', 'Sense reunió']), ...DIES_SETMANA.map((nom, i) => opcio([i, nom])));
-    const hora = el('select', {ariaLabel: `Hora de la reunió de ${departament}`},
-      opcio(['', 'Tria l\'hora']), ...franges.map(f => opcio([f.num, `${f.inici}–${f.final}`])));
+    const dia = el('select', {ariaLabel: t`Dia de la reunió de ${departament}`},
+      opcio(['', t`Sense reunió`]), ...DIES_SETMANA.map((nom, i) => opcio([i, nom])));
+    const hora = el('select', {ariaLabel: t`Hora de la reunió de ${departament}`},
+      opcio(['', t`Tria l'hora`]), ...franges.map(f => opcio([f.num, `${f.inici}–${f.final}`])));
     dia.value = reunio?.dia ?? '';
     hora.value = reunio?.franja ?? '';
     // Es desa quan hi ha dia i hora, o quan es treu el dia.
@@ -153,7 +153,7 @@ function pintaSenseGrup() {
     return el('div', {className: 'reunio'}, el('span', {textContent: departament}), dia, hora);
   }));
   if (!departaments.length) {
-    $('reunions').append(el('p', {className: 'nota', textContent: 'Posa el departament al professorat, al pas «Dades».'}));
+    $('reunions').append(el('p', {className: 'nota', textContent: t`Posa el departament al professorat, al pas «Dades».`}));
   }
   pintaReunionsFixes();
 }
@@ -162,10 +162,10 @@ function pintaSenseGrup() {
 function pintaReunionsFixes() {
   const {reunions_fixes: fixes, reunions, franges} = generacio;
   const total = fixes.length + reunions.length;
-  $('reunions-titol').textContent = `Reunions${total ? ` (${total})` : ''}`;
+  $('reunions-titol').textContent = t`Reunions${total ? ` (${total})` : ''}`;
   $('reunions-fixes').replaceChildren(...fixes.map(r => {
     const inici = franges.find(f => f.num === r.franja)?.inici;
-    const qui = r.tots ? 'Tot el professorat' : `${r.docents.length} docents`;
+    const qui = r.tots ? t`Tot el professorat` : t`${r.docents.length} docents`;
     return el('div', {className: 'reunio'},
       el('span', {textContent: r.nom}),
       `${DIES_SETMANA[r.dia]} ${inici}${r.durada > 1 ? ` (${r.durada} h)` : ''} · ${qui}`,
@@ -181,7 +181,7 @@ function triaDocents(triats) {
     return {cerca: senseAccents(text), fila: el('label', {className: 'marca-opcio'},
       el('input', {type: 'checkbox', name: `d-${p.codi}`, checked: triats.includes(p.codi)}), text)};
   });
-  const cercador = el('input', {type: 'search', placeholder: 'Cerca un docent…', ariaLabel: 'Cerca un docent',
+  const cercador = el('input', {type: 'search', placeholder: t`Cerca un docent…`, ariaLabel: t`Cerca un docent`,
     autocomplete: 'off'});
   cercador.oninput = () => files.forEach(f => { f.fila.hidden = !f.cerca.includes(senseAccents(cercador.value.trim())); });
   cercador.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
@@ -191,18 +191,18 @@ function triaDocents(triats) {
 function formulariReunio(r = {}) {
   const {franges} = generacio;
   const tots = el('label', {className: 'marca-opcio tots'},
-    el('input', {type: 'checkbox', name: 'tots', checked: !!r.tots}), 'Tot el professorat');
+    el('input', {type: 'checkbox', name: 'tots', checked: !!r.tots}), t`Tot el professorat`);
   const llista = triaDocents(r.tots ? [] : r.docents || []);
   llista.hidden = !!r.tots;
   tots.firstChild.onchange = e => { llista.hidden = e.target.checked; };
   dialeg({
-    titol: r.id ? `Edita «${r.nom}»` : 'Nova reunió setmanal',
+    titol: r.id ? t`Edita «${r.nom}»` : t`Nova reunió setmanal`,
     camps: [
-      {nom: 'nom', etiqueta: 'Nom', valor: r.nom,
-        suggeriments: ['Claustre', 'Equip directiu', 'Coordinació pedagògica', 'Equip docent'].map(n => [n, ''])},
-      {nom: 'dia', etiqueta: 'Dia', valor: r.dia, opcions: DIES_SETMANA.map((nom, i) => [i, nom])},
-      {nom: 'franja', etiqueta: 'Comença a les', valor: r.franja, opcions: franges.map(f => [f.num, f.inici])},
-      {nom: 'durada', etiqueta: 'Hores que dura', valor: r.durada, opcions: [1, 2, 3, 4].map(n => [n, n])},
+      {nom: 'nom', etiqueta: t`Nom`, valor: r.nom,
+        suggeriments: [t`Claustre`, t`Equip directiu`, t`Coordinació pedagògica`, t`Equip docent`].map(n => [n, ''])},
+      {nom: 'dia', etiqueta: t`Dia`, valor: r.dia, opcions: DIES_SETMANA.map((nom, i) => [i, nom])},
+      {nom: 'franja', etiqueta: t`Comença a les`, valor: r.franja, opcions: franges.map(f => [f.num, f.inici])},
+      {nom: 'durada', etiqueta: t`Hores que dura`, valor: r.durada, opcions: [1, 2, 3, 4].map(n => [n, n])},
       {node: tots},
       {node: llista},
     ],
@@ -210,21 +210,21 @@ function formulariReunio(r = {}) {
       const docents = Object.keys(valors).filter(k => k.startsWith('d-')).map(k => k.slice(2));
       await envia('/api/reunio-fixa/desa', JSON.stringify({...valors, id: r.id, tots: !!valors.tots, docents}));
       await llegeixGenera();
-      return `S'ha desat «${valors.nom.trim()}».`;
+      return t`S'ha desat «${valors.nom.trim()}».`;
     },
   });
 }
 
 function esborraReunio(r) {
   dialeg({
-    titol: `Esborrar la reunió «${r.nom}»?`,
-    text: 'Abans es desa una còpia de seguretat.',
-    boto: 'Esborra',
+    titol: t`Esborrar la reunió «${r.nom}»?`,
+    text: t`Abans es desa una còpia de seguretat.`,
+    boto: t`Esborra`,
     perill: true,
     fes: async () => {
       await envia('/api/reunio-fixa/esborra', JSON.stringify({id: r.id}));
       await llegeixGenera();
-      return `S'ha esborrat «${r.nom}».`;
+      return t`S'ha esborrat «${r.nom}».`;
     },
   });
 }
@@ -237,16 +237,16 @@ let materiaTriada = '';
 function pintaMateries() {
   const {materies, vetades, franges} = generacio;
   const limitades = materies.filter(m => vetades[m]).length;
-  $('materies-titol').textContent = `Matèries a certes hores${limitades ? ` (${limitades} amb límits)` : ''}`;
+  $('materies-titol').textContent = t`Matèries a certes hores${limitades ? t` (${limitades} amb límits)` : ''}`;
   const parelles = perNom('materies', materies);
   materiaTriada = materies.includes(materiaTriada) ? materiaTriada : parelles[0]?.[0] || '';
   const tria = $('materia-tria');
-  tria.replaceChildren(...parelles.map(([m, nom]) => opcio([m, vetades[m] ? `${nom} (amb límits)` : nom])));
+  tria.replaceChildren(...parelles.map(([m, nom]) => opcio([m, vetades[m] ? t`${nom} (amb límits)` : nom])));
   tria.value = materiaTriada;
   tria.hidden = !materies.length;
   if (!materies.length) {
     $('materia-graella').replaceChildren(el('tr', {}, el('td', {className: 'nota',
-      textContent: 'Aquest bloc no té cap assignació. Posa-n\'hi al pas «Càrrega».'})));
+      textContent: t`Aquest bloc no té cap assignació. Posa-n'hi al pas «Càrrega».`})));
     return;
   }
   const materia = materiaTriada;
@@ -269,7 +269,7 @@ function pintaMateries() {
     return el('tr', {}, el('th', {}, fila), ...seves.map(c => el('td', {}, c)));
   });
   $('materia-graella').replaceChildren(
-    el('tr', {}, el('th', {textContent: 'Hora'}), ...DIES_SETMANA.map(textContent => el('th', {textContent}))), ...files);
+    el('tr', {}, el('th', {textContent: t`Hora`}), ...DIES_SETMANA.map(textContent => el('th', {textContent}))), ...files);
 }
 
 $('materia-tria').onchange = () => { materiaTriada = $('materia-tria').value; pintaMateries(); };
@@ -283,7 +283,7 @@ async function desa(ruta, valors) {
   }
 }
 $('travessa').onchange = () => desa('/api/esbarjo', {bloc: $('bloc').value, travessa: $('travessa').checked});
-$('guardia-docents').onchange =$('guardia-maxim').onchange = () => desa('/api/guardies',
+$('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/guardies',
   {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
 async function generaHorari(tots) {
@@ -291,14 +291,14 @@ async function generaHorari(tots) {
   const obert = horari;
   generant = true;
   $('genera').disabled = $('genera-tot').disabled = true;
-  $('genera').textContent = 'Generant…';
+  $('genera').textContent = t`Generant…`;
   $('error-genera').textContent = '';
-  $('estat-genera').textContent = 'Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.';
+  $('estat-genera').textContent = t`Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.`;
   let problema = '';
   try {
     const r = await envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));
-    avisa(`Horari generat en ${r.segons || 'menys d\'1'} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`
-      + (r.repetides ? ' No hi cabia tot respectant les «Hores al dia»: mira els problemes a «Retoca».' : ''));
+    avisa(t`Horari generat en ${r.segons || t`menys d'1`} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`
+      + (r.repetides ? t` No hi cabia tot respectant les «Hores al dia»: mira els problemes a «Retoca».` : ''));
   } catch (error) {
     problema = error.message;
   }
@@ -315,12 +315,12 @@ function demanaGenerar(tots) {
   const retocats = generacio.retocats.filter(b => tots || b === $('bloc').value);
   if (!retocats.length) return generaHorari(tots);
   dialeg({
-    titol: 'Es perdran els retocs',
-    text: `Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden. `
-      + 'Abans es desa una còpia de seguretat.',
-    boto: 'Torna a generar',
+    titol: t`Es perdran els retocs`,
+    text: t`Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden.
+      Abans es desa una còpia de seguretat.`,
+    boto: t`Torna a generar`,
     perill: true,
-    fes: async () => { generaHorari(tots); return 'Generant…'; },
+    fes: async () => { generaHorari(tots); return t`Generant…`; },
   });
 }
 $('genera').onclick = () => demanaGenerar(false);

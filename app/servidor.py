@@ -17,12 +17,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, ieduca, importa, registre, retocs,
-               sense_grup)
+from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa, registre,
+               retocs, sense_grup)
 
 ARREL = Path(__file__).parent
 FITXERS = {
     '/': ('index.html', 'text/html'),
+    '/idioma.js': ('idioma.js', 'text/javascript'),
     '/app.js': ('app.js', 'text/javascript'),
     '/taules.js': ('taules.js', 'text/javascript'),
     '/carrega.js': ('carrega.js', 'text/javascript'),
@@ -59,7 +60,7 @@ ACCIONS = {
     '/api/recupera': 'Recupera una còpia', '/api/exporta': 'Descarrega una llista', '/copia': 'Descarrega les dades',
     '/exporta': 'Descarrega en Excel', '/exporta-horari': 'Descarrega l\'horari', '/plantilla': 'Descarrega una plantilla',
     '/exporta-problemes': 'Descarrega els problemes pendents', '/exporta-ieduca': 'Descarrega l\'horari per a iEduca',
-    '/api/ieduca': 'Canvia l\'exportació a iEduca', '/api/registre/exporta': 'Descarrega el registre',
+    '/api/idioma': 'Canvia l\'idioma', '/api/ieduca': 'Canvia l\'exportació a iEduca', '/api/registre/exporta': 'Descarrega el registre',
 }
 # El que es mira abans d'esborrar, perquè al registre no hi quedi només un número.
 ABANS_D_ESBORRAR = {
@@ -190,7 +191,10 @@ class Peticio(BaseHTTPRequestHandler):
 
     def _get(self, ruta, parametres):
         if ruta in self.server.pantalla:
-            return self._envia(200, *self.server.pantalla[ruta])
+            cos, tipus = self.server.pantalla[ruta]
+            if ruta == '/idioma.js':
+                cos = idiomes.per_a_la_pantalla(self.server.carpeta).encode() + cos
+            return self._envia(200, cos, tipus)
         if ruta == '/api/qui':  # per saber si Horaria ja està obert, i amb quines dades
             return self._json({'programa': 'Horaria', 'carpeta': str(self.server.carpeta.resolve())})
         if ruta == '/api/horaris':
@@ -270,6 +274,11 @@ class Peticio(BaseHTTPRequestHandler):
             self._json({'tancat': True})
             # Des d'un altre fil: el servidor no es pot aturar mentre espera aquesta resposta.
             return threading.Thread(target=self.server.shutdown).start()
+        if ruta == '/api/idioma':
+            x = json.loads(cos or b'{}')
+            self._apunta(ruta, x)
+            idiomes.tria(carpeta, x.get('idioma'))
+            return self._json({})
         if ruta == '/api/registre/exporta':
             excel = registre.excel(carpeta, json.loads(cos or b'{}').get('claus'))
             return self._descarrega(excel, 'registre-horaria.xlsx', EXCEL)

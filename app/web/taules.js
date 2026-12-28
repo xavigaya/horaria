@@ -1,6 +1,6 @@
 // Les llistes que es poden ordenar i filtrar per qualsevol columna. Fa servir les funcions d'app.js.
-const BUIT = '(buit)';
-const compara = new Intl.Collator('ca', {numeric: true, sensitivity: 'base'}).compare;
+const BUIT = t`(buit)`;
+const compara = new Intl.Collator(IDIOMA, {numeric: true, sensitivity: 'base'}).compare;
 const vistes = {};  // l'ordre i els filtres triats a cada llista
 
 const oblidaVistes = () => Object.keys(vistes).forEach(clau => delete vistes[clau]);
@@ -40,13 +40,13 @@ function pintaTaula(clau, opcions) {
     cos.replaceChildren(...visibles.map(f => el('tr', {},
       ...f.caselles.map(c => el('td', {}, c ?? '')), el('td', {}, ...f.botons))));
     baixa.boto.onclick = () => baixaExcel(baixa.llista, visibles.map(f => f.clau));
-    baixa.boto.title = `Les files que es veuen: ${visibles.length}`;
+    baixa.boto.title = t`Les files que es veuen: ${visibles.length}`;
     buit.textContent = visibles.length ? ''
-      : files.length ? 'Cap resultat amb aquesta cerca o aquests filtres.' : senseFiles;
+      : files.length ? t`Cap resultat amb aquesta cerca o aquests filtres.` : senseFiles;
     const filtrat = cerca || vista.filtres.some(Boolean);
     recompte.replaceChildren(...filtrat ? [
-      `${visibles.length} de ${files.length}`,
-      ambIcona('sense-filtres', el('button', {textContent: 'Treu els filtres', className: 'discret', onclick: () => {
+      t`${visibles.length} de ${files.length}`,
+      ambIcona('sense-filtres', el('button', {textContent: t`Treu els filtres`, className: 'discret', onclick: () => {
         vista.filtres = [];
         cercador.value = '';
         pintaTaula(clau, opcions);
@@ -55,7 +55,7 @@ function pintaTaula(clau, opcions) {
   }
 
   const titols = columnes.map(({titol}, i) => el('th', {}, el('button', {
-    type: 'button', textContent: titol, className: 'ordena', title: `Ordena per ${titol.toLowerCase()}`,
+    type: 'button', textContent: titol, className: 'ordena', title: t`Ordena per ${titol.toLowerCase()}`,
     // Un clic ordena, el segon inverteix l'ordre i el tercer torna a l'ordre original.
     onclick: () => {
       if (vista.columna !== i) Object.assign(vista, {columna: i, sentit: 1});
@@ -76,12 +76,12 @@ function pintaTaula(clau, opcions) {
     if (tria) {
       const valors = new Set(files.map(f => textCasella(f.caselles[i]) || BUIT));
       if (triat) valors.add(triat);
-      camp = el('select', {}, ...[['', 'Tots'], ...[...valors].sort(compara).map(v => [v, v])].map(opcio));
+      camp = el('select', {}, ...[['', t`Tots`], ...[...valors].sort(compara).map(v => [v, v])].map(opcio));
     } else {
-      camp = el('input', {type: 'search', placeholder: 'Filtra…', autocomplete: 'off'});
+      camp = el('input', {type: 'search', placeholder: t`Filtra…`, autocomplete: 'off'});
     }
     camp.value = triat;
-    camp.ariaLabel = `Filtra per ${titol.toLowerCase()}`;
+    camp.ariaLabel = t`Filtra per ${titol.toLowerCase()}`;
     camp.oninput = () => { vista.filtres[i] = camp.value; omple(); };
     return el('th', {}, camp);
   });
