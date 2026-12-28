@@ -9,7 +9,8 @@ from pathlib import Path
 from . import dades, exporta
 from .dades import Error
 
-_ID = re.compile(r'^[\w-]+$')
+# El nom del fitxer, sense «.db». Admet els que posa el navegador en baixar-lo dues vegades: «horari (1)».
+_ID = re.compile(r'^\w([\w() .-]*[\w)-])?$')
 _CAPCALERA_SQLITE = b'SQLite format 3\x00'
 
 
@@ -116,6 +117,29 @@ def _prepara(nou, origen, contingut):
             raise Error('Tria l\'Excel de «Descarrega-ho tot» o el fitxer .db de «Descarrega les dades».')
         with closing(dades.obre(nou)) as db:
             exporta.importa_tot(db, contingut)
+
+
+def importa(carpeta, contingut, institut='', curs=''):
+    """Porta un horari sencer tal com és. Del fitxer .db en conserva també l'horari generat i els retocs.
+
+    El nom surt del fitxer si no es diu. Si falta o ja n'hi ha un d'igual, no crea res i retorna què cal demanar.
+    """
+    carpeta.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=carpeta) as temporal:
+        nou = Path(temporal) / 'nou.db'
+        _prepara(nou, None, contingut)
+        del_fitxer = _llegeix(nou)
+        institut, curs = institut or del_fitxer['institut'], curs or del_fitxer['curs']
+        try:
+            institut, curs = _revisa(carpeta, institut, curs)
+        except Error as e:
+            return {'cal_nom': str(e), 'institut': institut, 'curs': curs}
+        with closing(dades.obre(nou)) as db:
+            _posa_nom(db, institut, curs)
+            generat = bool(db.execute('select 1 from sessio').fetchone())
+        ident = _nou_id(carpeta, institut, curs)
+        nou.rename(carpeta / f'{ident}.db')
+    return {'id': ident, 'generat': generat}
 
 
 def crea(carpeta, institut, curs, origen='', contingut=None, amb_carrega=True):

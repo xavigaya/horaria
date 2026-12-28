@@ -39,7 +39,9 @@ a.pas:hover { background: var(--fons); }
 .horari small { font-size: .7rem; color: var(--accent); }
 .horari.actiu { border-color: var(--accent); }
 h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
-form.targeta { margin-top: 1rem; }
+form.targeta, .targeta.importa { margin-top: 1rem; }
+.targeta.importa p { max-width: 60rem; }
+#carpeta-horaris { overflow-wrap: anywhere; user-select: all; }
 .camps { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin-bottom: 1rem; }
 .camps label { font-size: .9rem; color: var(--suau); }
 .camps input, .camps select { display: block; width: 100%; margin-top: .25rem; color: var(--text); }

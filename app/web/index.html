@@ -41,10 +41,22 @@
           <thead><tr><th>Institut</th><th>Curs</th><th>Contingut</th><th></th></tr></thead>
           <tbody id="horaris"></tbody>
         </table>
-        <p id="sense-horaris" class="buit">Encara no hi ha cap horari. Crea el primer aquí sota.</p>
+        <p id="sense-horaris" class="buit">Encara no hi ha cap horari. Importa'n un o crea'l aquí sota.</p>
+      </div>
+      <div class="targeta importa">
+        <h2>Importa un horari ja fet</h2>
+        <p>Porta un horari sencer d'un altre ordinador o d'una còpia. Tria el fitxer <strong>.db</strong> de «Còpies de
+          seguretat», «Descarrega les dades»: ho conserva tot, també l'horari generat i els retocs. També pots triar
+          l'Excel de «Descarrega-ho tot», que ho porta tot menys l'horari generat.</p>
+        <button id="importa-horari" type="button" class="principal">Tria el fitxer…</button>
+        <input type="file" id="fitxer-horari" accept=".xlsx,.db" hidden>
+        <p id="error-importa" class="error" role="alert"></p>
+        <p class="nota">Els horaris es llegeixen de la carpeta <code id="carpeta-horaris"></code>. Si hi copies un fitxer
+          .db, sortirà a la llista en recarregar la pàgina.</p>
       </div>
       <form id="nou-horari" class="targeta" novalidate>
         <h2>Nou horari</h2>
+        <p class="nota">Comença sense cap horari generat, encara que parteixi d'una còpia o d'un fitxer.</p>
         <div class="camps">
           <label>Institut <input name="institut" list="llista-instituts" autocomplete="off"></label>
           <datalist id="llista-instituts"></datalist>

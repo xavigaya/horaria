@@ -274,7 +274,12 @@ class Peticio(BaseHTTPRequestHandler):
             excel = registre.excel(carpeta, json.loads(cos or b'{}').get('claus'))
             return self._descarrega(excel, 'registre-horaria.xlsx', EXCEL)
         if ruta == '/api/horari/importa':
-            self._apunta(ruta, {k: v for k, v in parametres.items() if k != 'h'})
+            self._apunta(ruta, {k: v for k, v in parametres.items() if k not in ('h', 'sencer')})
+            if parametres.get('sencer'):
+                resultat = horaris.importa(carpeta, cos, parametres.get('institut'), parametres.get('curs'))
+                if 'cal_nom' in resultat:
+                    self.nota = None  # encara no s'ha importat res: abans se'n demana el nom
+                return self._json(resultat)
             return self._json({'id': horaris.crea(
                 carpeta, parametres.get('institut'), parametres.get('curs'),
                 contingut=cos, amb_carrega=parametres.get('amb_carrega') != 'no')})

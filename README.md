@@ -25,6 +25,10 @@ Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.
 Primer es tria l'**institut i el curs**. Un horari nou pot començar de zero, com a còpia d'un altre (amb la càrrega o sense)
 o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou comença sense cap horari generat.
 
+«Importa un horari ja fet» porta un horari sencer tal com és: amb el fitxer `.db` de «Descarrega les dades», també
+l'horari generat i els retocs; amb l'Excel de «Descarrega-ho tot», tot menys l'horari generat. La mateixa pantalla diu
+de quina carpeta es llegeixen els horaris: un `.db` copiat allà surt a la llista en recarregar la pàgina.
+
 1. **Dades:** blocs, professorat, grups, matèries i aules. Un horari nou comença sense cap bloc. Cada bloc és un
    departament (per exemple, Informàtica) o un grup d'estudis que comparteixen horaris i professorat (per exemple, ESO
    i Batxillerat). Si el nom diu ESO o Batxillerat, té els valors de partida d'aquests estudis (matí, una hora al dia,

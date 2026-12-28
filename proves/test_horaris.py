@@ -2,9 +2,11 @@
 import io
 import json
 import re
+import tempfile
 import threading
 import unittest
 import urllib.request
+from pathlib import Path
 
 import openpyxl
 
@@ -72,6 +74,40 @@ class ProvesHoraris(AmbHorari):
     def test_tambe_es_pot_partir_del_fitxer_de_dades(self):
         nou = horaris.crea(self.arrel, 'Institut Inventat', '2027-2028', contingut=self.cami.read_bytes())
         self.assertEqual(self.resum(nou), self.resum('prova'))
+
+    def test_importar_un_horari_sencer_conserva_el_que_s_ha_generat(self):
+        with self.db:
+            self.db.execute("insert into sessio(bloc, dia, franja, grup, materia, profs, aula) "
+                            "values(?, 0, 1, '1A', 'MAT', 'P001', 'A1')", (BLOC,))
+            self.db.execute('insert into generat(bloc, quan, sense_forats, empremta, retocat) values(?,?,1,?,1)',
+                            (BLOC, 'ara', ''))
+            self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P001', 'Tutoria', 1, 2, ?)", (BLOC,))
+        fitxer = self.cami.read_bytes()
+        r = horaris.importa(self.arrel, fitxer)  # ja n'hi ha un amb aquest nom
+        self.assertIn('Ja hi ha un horari', r['cal_nom'])
+        self.assertEqual((r['institut'], len(horaris.llista(self.arrel))), ('Institut Inventat', 1))
+        with tempfile.TemporaryDirectory() as altre:  # un altre ordinador
+            r = horaris.importa(Path(altre), fitxer)
+            self.assertTrue(r['generat'])
+            db = dades.obre(horaris.cami(Path(altre), r['id']))
+            try:
+                self.assertEqual([list(db.iterdump())], [list(self.db.iterdump())])
+            finally:
+                db.close()
+            r = horaris.importa(Path(altre), exporta.excel(self.db, 'tot'))
+            self.assertEqual(r['institut'], '')  # l'Excel no porta el nom
+            r = horaris.importa(Path(altre), exporta.excel(self.db, 'tot'), 'Altre', '2030-2031')
+            self.assertFalse(r['generat'])
+            with self.assertRaises(dades.Error):
+                horaris.importa(Path(altre), b'res')
+            self.assertEqual(len(list(Path(altre).iterdir())), 2)
+
+    def test_un_fitxer_copiat_a_la_carpeta_surt_a_la_llista(self):
+        (self.arrel / 'horari (1).db').write_bytes(self.cami.read_bytes())
+        self.assertIn('horari (1)', [h['id'] for h in horaris.llista(self.arrel)])
+        for dolent in ('../prova', '..', '.prova', 'a/b', 'a\\b', 'prova\n'):
+            with self.assertRaises(dades.Error):
+                horaris.cami(self.arrel, dolent)
 
     def test_un_fitxer_dolent_no_deixa_res_a_mig_fer(self):
         for contingut in (b'res', importa.plantilla('aules')):
