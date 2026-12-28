@@ -4,13 +4,18 @@ Creador d'horaris per a l'institut. Funciona a l'ordinador, sense enviar dades e
 
 Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md).
 
-## Obrir l'aplicació
+## Instal·lar
+
+Guia per a Windows i Linux: [installadors/GUIA.md](installadors/GUIA.md).
+Els instal·ladors es creen amb `python3 installadors/fes.py` (en un Debian o Ubuntu, amb `7z`) i queden a `dist/`, que no es puja a GitHub.
+
+## Obrir l'aplicació sense instal·lar-la
 
 ```
 python3 -m app
 ```
 
-S'obre al navegador, a http://127.0.0.1:8767. Per aturar-la, `Ctrl+C`.
+S'obre al navegador, a http://127.0.0.1:8767 (o el port lliure següent). Per aturar-la, `Ctrl+C` o el botó «Tanca Horaria».
 Cal Python 3.11 o més nou, amb `openpyxl`, i el motor d'horaris FET (paquet `fet`) per generar.
 
 Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.

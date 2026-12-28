@@ -6,4 +6,6 @@ dades/
 *.csv
 *.html
 !app/web/index.html
+# Els instal·ladors, que es tornen a crear quan cal
+dist/
 __pycache__/

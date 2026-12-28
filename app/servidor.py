@@ -3,10 +3,14 @@
 Les peticions sobre un horari porten el paràmetre `h`, que diu de quin institut i curs són.
 """
 import argparse
+import http.client
 import json
+import os
 import signal
+import threading
 import time
 import traceback
+import urllib.request
 import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +35,8 @@ FITXERS = {
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 MIDA_MAXIMA = 10_000_000
+PORT = 8767
+PORTS = 10  # si el primer està ocupat per un altre programa, quants se'n proven
 
 # Com s'anomena al registre cada cosa que es pot demanar. Mirar pantalles no s'hi apunta.
 ACCIONS = {
@@ -103,6 +109,11 @@ def _temps(segons):
     if segons < 60:
         return f'{segons:.1f} s'.replace('.', ',')
     return f'{int(segons) // 60} min {int(segons) % 60} s'
+
+
+class Servidor(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'  # a Windows deixaria obrir dos programes al mateix port
+    generant = 0  # quants horaris s'estan generant ara
 
 
 class Peticio(BaseHTTPRequestHandler):
@@ -180,6 +191,8 @@ class Peticio(BaseHTTPRequestHandler):
     def _get(self, ruta, parametres):
         if ruta in self.server.pantalla:
             return self._envia(200, *self.server.pantalla[ruta])
+        if ruta == '/api/qui':  # per saber si Horaria ja està obert, i amb quines dades
+            return self._json({'programa': 'Horaria', 'carpeta': str(self.server.carpeta.resolve())})
         if ruta == '/api/horaris':
             return self._json(horaris.llista(self.server.carpeta))
         if ruta == '/api/registre':
@@ -251,6 +264,12 @@ class Peticio(BaseHTTPRequestHandler):
         cos = self.rfile.read(mida)
         carpeta = self.server.carpeta
 
+        if ruta == '/api/tanca':
+            if self.server.generant:
+                raise dades.Error('S\'està generant un horari. Espera que acabi per tancar el programa.')
+            self._json({'tancat': True})
+            # Des d'un altre fil: el servidor no es pot aturar mentre espera aquesta resposta.
+            return threading.Thread(target=self.server.shutdown).start()
         if ruta == '/api/registre/exporta':
             excel = registre.excel(carpeta, json.loads(cos or b'{}').get('claus'))
             return self._descarrega(excel, 'registre-horaria.xlsx', EXCEL)
@@ -276,7 +295,13 @@ class Peticio(BaseHTTPRequestHandler):
                 llista = parametres.get('llista', '')
                 excel = exporta.excel(db, llista, json.loads(cos or b'{}').get('claus'))
                 return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{llista}.xlsx', EXCEL)
-            resultat = self._fes(db, cami, ruta, parametres, cos)
+            if ruta == '/api/genera':
+                self.server.generant += 1
+            try:
+                resultat = self._fes(db, cami, ruta, parametres, cos)
+            finally:
+                if ruta == '/api/genera':
+                    self.server.generant -= 1
             if self.nota:  # el que s'ha importat o generat
                 self.nota[1] = ' — '.join(x for x in (self.nota[1], _detall(resultat)) if x)
             self._json(resultat)
@@ -372,12 +397,40 @@ class Peticio(BaseHTTPRequestHandler):
 
 
 def crea(carpeta, port=8767):
-    servidor = ThreadingHTTPServer(('127.0.0.1', port), Peticio)
+    servidor = Servidor(('127.0.0.1', port), Peticio)
     servidor.carpeta = Path(carpeta)
     # La pantalla es llegeix sencera en engegar: mentre el programa està obert no es barregen versions.
     servidor.pantalla = {ruta: ((ARREL / 'web' / nom).read_bytes(), f'{tipus}; charset=utf-8')
                          for ruta, (nom, tipus) in FITXERS.items()}
     return servidor
+
+
+def _obert(port):
+    """La carpeta de dades de l'Horaria que ja funciona en aquest port, o None si no n'hi ha cap."""
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                f'http://127.0.0.1:{port}/api/qui', timeout=2) as resposta:
+            qui = json.load(resposta)
+        return qui['carpeta'] if qui['programa'] == 'Horaria' else None
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
+        return None
+
+
+def engega(carpeta, port=None):
+    """Retorna (servidor, adreça). El servidor és None si Horaria ja està obert amb aquestes mateixes dades.
+
+    Sense dir el port, se'n busca un de lliure: potser l'habitual el fa servir un altre programa o una altra persona.
+    """
+    ports = [port] if port is not None else range(PORT, PORT + PORTS)
+    for p in ports:
+        try:
+            servidor = crea(carpeta, p)
+        except OSError:  # ocupat: per Horaria o per un altre programa
+            if _obert(p) == str(Path(carpeta).resolve()):
+                return None, f'http://127.0.0.1:{p}'
+            continue
+        return servidor, f'http://127.0.0.1:{servidor.server_address[1]}'
+    raise SystemExit(f'No es pot obrir Horaria: el port {ports[0]} està ocupat per un altre programa.')
 
 
 def _atura(*_):
@@ -387,17 +440,18 @@ def _atura(*_):
 def main():
     ap = argparse.ArgumentParser(description='Horaria: creador d\'horaris')
     ap.add_argument('--dades', default=ARREL.parent / 'dades', help='carpeta on es desen els horaris')
-    ap.add_argument('--port', type=int, default=8767)
+    ap.add_argument('--port', type=int, help=f'per defecte, el primer lliure a partir del {PORT}')
     ap.add_argument('--sense-navegador', action='store_true')
     a = ap.parse_args()
-    adreca = f'http://127.0.0.1:{a.port}'
-    try:
-        servidor = crea(a.dades, a.port)
-    except OSError:
-        raise SystemExit(f'No es pot obrir {adreca}. Potser Horaria ja està obert.')
+    servidor, adreca = engega(a.dades, a.port)
+    if not servidor:
+        print(f'Horaria ja està obert a {adreca}')
+        if not a.sense_navegador:
+            webbrowser.open(adreca)
+        return
     for horari in horaris.llista(servidor.carpeta):
         copies.fes(horaris.cami(servidor.carpeta, horari['id']), 'inici')
-    print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)')
+    print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)', flush=True)
     registre.anota(servidor.carpeta, 'Engega el programa', adreca)
     signal.signal(signal.SIGTERM, _atura)  # que també quedi apuntat quan s'atura sense Ctrl+C
     if not a.sense_navegador:

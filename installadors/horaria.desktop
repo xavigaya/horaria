@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Horaria
+Comment=Creador d'horaris per a l'institut
+Exec=horaria
+Icon=horaria
+Terminal=false
+Categories=Education;

@@ -28,7 +28,9 @@ VISTES = ('grup', 'docent', 'aula', 'guardia')
 
 
 def troba_fet():
-    return os.environ.get('FET_CL') or shutil.which('fet-cl')
+    """El motor FET: el que diu FET_CL, el que ve amb l'instal·lador (carpeta `fet`) o el que hi hagi a l'ordinador."""
+    inclos = shutil.which('fet-cl', path=Path(__file__).parent.parent / 'fet' / 'bin')
+    return os.environ.get('FET_CL') or inclos or shutil.which('fet-cl')
 
 
 # --- Les regles del centre -------------------------------------------------------------------
@@ -631,8 +633,9 @@ def executa(fet, entrada, sortida, segons):
     for fitxer in Path(sortida).rglob('*_data_and_timetable.fet'):
         if 'highest' in fitxer.parent.name:
             continue
-        return {int(x.findtext('Activity_Id')): (DIES.index(x.findtext('Preferred_Day')),
-                                                 int(x.findtext('Preferred_Hour')[1:]))
+        # Segons la versió del FET, el dia és a `Day` o a `Preferred_Day`, i l'hora igual.
+        return {int(x.findtext('Activity_Id')): (DIES.index(x.findtext('Day') or x.findtext('Preferred_Day')),
+                                                 int((x.findtext('Hour') or x.findtext('Preferred_Hour'))[1:]))
                 for x in ET.parse(fitxer).getroot().iter('ConstraintActivityPreferredStartingTime')}
     return None
 

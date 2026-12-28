@@ -407,3 +407,14 @@ async function mostra(vista) {
 
 for (const boto of document.querySelectorAll('[data-vista]')) boto.onclick = () => mostra(boto.dataset.vista);
 $('dialeg-no').onclick = () => $('dialeg').close();
+$('tanca').onclick = () => dialeg({
+  titol: 'Vols tancar Horaria?', text: 'Tot el que has fet ja està desat.', boto: 'Tanca',
+  fes: async () => {
+    await demana('/api/tanca', {method: 'POST', headers: {'X-Horaria': '1'}});
+    document.querySelector('aside').remove();
+    document.querySelector('main').replaceChildren(el('div', {className: 'targeta'},
+      el('h1', {}, 'Horaria s\'ha tancat'),
+      el('p', {}, 'Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.')));
+    return 'Horaria s\'ha tancat.';
+  },
+});
