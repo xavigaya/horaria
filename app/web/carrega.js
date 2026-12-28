@@ -14,8 +14,6 @@ const PER_TRIAR_FEINA = {
   docents: ['Departament', 'Previstes', 'Estat'],
   franges: ['Tipus'],
 };
-// Les matèries trimestrals només es fan en aquest bloc.
-const BLOC_TRIMESTRES = 'ESO i Batxillerat';
 const TRIMESTRES = {0: '', 1: '1r', 2: '2n', 3: '3r'};
 // Les pestanyes on es pot importar: adreça, plantilla i com es diu el que s'importa.
 const IMPORTACIONS = {
@@ -80,7 +78,7 @@ const quins = profs => (profs ? profs.split(', ').map(qui).join(', ') : '');
 function taulaFeina() {
   const boto = botoIcona;
   if (pestanyaFeina === 'assignacions') {
-    const trimestres = $('bloc').value === BLOC_TRIMESTRES;  // l'última columna, només on n'hi ha
+    const trimestres = esEso($('bloc').value);  // l'última columna, només on n'hi ha
     return {
       columnes: ['Grup', 'Matèria', 'Docent', 'Hores', 'Repartiment', 'Alhora', 'Aula',
         ...trimestres ? ['Trimestre'] : []],
@@ -212,7 +210,7 @@ function formulariAssignacio(titol, a = {}) {
         ajuda: 'Per exemple 2+1. Buit: totes d\'una hora.'},
       {nom: 'alhora', etiqueta: 'Alhora (opcional)', valor: a.alhora, suggeriments: alhores.map(e => [e, '']),
         ajuda: 'Les files amb la mateixa etiqueta van a la mateixa hora.'},
-      ...bloc === BLOC_TRIMESTRES || a.trimestre ? [{nom: 'trimestre', etiqueta: 'Trimestre',
+      ...esEso(bloc) || a.trimestre ? [{nom: 'trimestre', etiqueta: 'Trimestre',
         valor: a.trimestre || '', opcions: [['', 'Tot el curs'], ['1', '1r'], ['2', '2n'], ['3', '3r']],
         ajuda: 'Per relleus entre trimestres (o entre grups), posa la mateixa etiqueta «Alhora» a totes les files.'}]
         : [],

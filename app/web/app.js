@@ -160,7 +160,10 @@ const baixaExcel = (llista, claus) => baixaFitxer(
 
 async function carrega(bloc = $('bloc').value) {
   dades = await demana(adreca('/api/dades'));
-  $('bloc').replaceChildren(...dades.blocs.map(b => el('option', {value: b, textContent: b})));
+  $('bloc').replaceChildren(...dades.blocs.length ? dades.blocs.map(b => el('option', {value: b, textContent: b}))
+    : [el('option', {value: '', textContent: 'Cap bloc'})]);
+  $('bloc').disabled = $('esborra-bloc').disabled = !dades.blocs.length;
+  $('sense-blocs').hidden = dades.blocs.length > 0;
   if (dades.blocs.includes(bloc)) $('bloc').value = bloc;
   pinta();
 }
@@ -212,7 +215,9 @@ function pinta() {
         botoIcona('Esborra', () => esborra(fila)),
       ],
     })),
-    senseFiles: `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`,
+    senseFiles: AMB_BLOC.includes(pestanya) && !dades.blocs.length
+      ? 'Abans crea un bloc, amb «Nou bloc», o importa un fitxer amb la columna «Bloc».'
+      : `Encara no hi ha ${plural}. Importa un fitxer o fes servir «Afegeix».`,
   });
 }
 
@@ -223,8 +228,10 @@ const departaments = () => [...new Set(dades.professorat.map(p => p.departament)
 // Com es diu una fila als missatges: els grups i les matèries, pel nom.
 const comEsDiu = (taula, fila) => (AMB_BLOC.includes(taula) && fila.nom?.trim()) || fila.codi.trim();
 
-// El bloc inicial és ESO i Batxillerat: allà les matèries fan una hora al dia; als cicles, dues.
-const perDefecte = () => `Per defecte (${$('bloc').value === BLOC_TRIMESTRES ? 1 : 2})`;
+// Els blocs d'ESO o Batxillerat, segons el nom: hi ha matèries trimestrals i de partida fan una hora al dia; els
+// cicles, dues.
+const esEso = bloc => dades.blocs_eso.includes(bloc);
+const perDefecte = () => `Per defecte (${esEso($('bloc').value) ? 1 : 2})`;
 
 function formulariFila(titol, fila, mode) {
   const taula = pestanya;
@@ -264,8 +271,10 @@ function esborra(fila) {
 
 $('nou-bloc').onclick = () => dialeg({
   titol: 'Nou bloc',
-  text: 'Cada família de cicles té el seu bloc.',
-  camps: [{nom: 'nom', etiqueta: 'Nom del bloc'}],
+  text: 'Un departament (per exemple, Informàtica) o un grup d\'estudis que comparteixen horaris i professorat '
+    + '(per exemple, ESO i Batxillerat).',
+  camps: [{nom: 'nom', etiqueta: 'Nom del bloc',
+    ajuda: 'Si el nom diu ESO o Batxillerat, comença amb els valors habituals d\'aquests estudis; si no, amb els dels cicles.'}],
   boto: 'Crea',
   fes: async ({nom}) => {
     await envia('/api/bloc', JSON.stringify({nom}));

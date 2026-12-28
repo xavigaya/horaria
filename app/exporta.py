@@ -224,7 +224,7 @@ def importa_tot(db, contingut):
             db.execute('delete from bloc')
             db.executemany('insert or ignore into bloc values(?)', [(n,) for n in noms])
     for taula in CAMPS:
-        importa.importa_files(db, taula, fulls[FULLS[taula]], dades.BLOC_INICIAL)
+        importa.importa_files(db, taula, fulls[FULLS[taula]])
 
     if FULLS['franges'] in fulls:
         with db:

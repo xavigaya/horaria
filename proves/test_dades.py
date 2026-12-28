@@ -27,6 +27,7 @@ class Base(unittest.TestCase):
         self.carpeta = tempfile.TemporaryDirectory()
         self.cami = Path(self.carpeta.name) / 'prova.db'
         self.db = dades.obre(self.cami)
+        dades.afegeix_bloc(self.db, 'ESO i Batxillerat')
 
     def tearDown(self):
         self.db.close()
@@ -34,6 +35,21 @@ class Base(unittest.TestCase):
 
 
 class ProvesDades(Base):
+    def test_un_horari_nou_no_te_cap_bloc(self):
+        db = dades.obre(self.cami.parent / 'nou.db')
+        try:
+            self.assertEqual(dades.blocs(db), [])
+            with self.assertRaisesRegex(dades.Error, 'Encara no hi ha cap bloc'):
+                importa.importa(db, 'grups', excel(('Codi', 'Nom'), ('1A', 'Primer A')))
+            importa.importa(db, 'grups', excel(('Codi', 'Bloc'), ('1A', 'Batxillerat')))
+            self.assertEqual(dades.blocs(db), ['Batxillerat'])
+        finally:
+            db.close()
+
+    def test_els_blocs_d_eso_i_batxillerat_es_coneixen_pel_nom(self):
+        self.assertEqual([b for b in ('ESO i Batxillerat', 'ESO', 'batxillerat', 'Batx.', 'Informàtica', 'Mesos', '')
+                          if dades.es_eso(b)], ['ESO i Batxillerat', 'ESO', 'batxillerat', 'Batx.'])
+
     def test_bloc_inicial_i_blocs_de_cicles(self):
         dades.afegeix_bloc(self.db, 'CF Informàtica')
         self.assertEqual(dades.blocs(self.db), ['ESO i Batxillerat', 'CF Informàtica'])

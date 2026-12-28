@@ -1,7 +1,7 @@
 """Franges horàries i càrrega lectiva: qui fa què, amb quin grup i quantes hores."""
 import re
 
-from .dades import BLOC_INICIAL, Error, desdoblaments
+from .dades import Error, desdoblaments, es_eso
 from .importa import _capcalera, _cella, _text, llegeix, plantilla_amb_exemple
 
 HORES_DOCENT = 18  # hores lectives setmanals d'una jornada completa
@@ -98,7 +98,7 @@ def hores_del_grup(classes, torn, desde=None, fins=None):
 
 
 def _primera_per_defecte(bloc):
-    return bloc == BLOC_INICIAL
+    return es_eso(bloc)
 
 
 def noms(db, taula):
@@ -502,7 +502,7 @@ def quadre(db):
     grups, origens = [], desdoblaments(db)
     for codi, nom, bloc in db.execute('select codi, nom, bloc from grups order by codi'):
         hores, torn, aula, desde, fins, primera = config.get(
-            codi, (None, 'mati' if bloc == BLOC_INICIAL else 'tot', '', None, None, None))
+            codi, (None, 'mati' if es_eso(bloc) else 'tot', '', None, None, None))
         lliures = hores_del_grup(classes, torn, desde, fins)
         grups.append({'codi': codi, 'nom': nom, 'bloc': bloc, 'torn': torn, 'aula': aula, 'previstes': hores,
                       'desde': desde, 'fins': fins, 'origens': origens.get(codi, []),

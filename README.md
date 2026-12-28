@@ -25,7 +25,10 @@ Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.
 Primer es tria l'**institut i el curs**. Un horari nou pot començar de zero, com a còpia d'un altre (amb la càrrega o sense)
 o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou comença sense cap horari generat.
 
-1. **Dades:** blocs, professorat, grups, matèries i aules. En importar professorat (codi, nom i departament),
+1. **Dades:** blocs, professorat, grups, matèries i aules. Un horari nou comença sense cap bloc. Cada bloc és un
+   departament (per exemple, Informàtica) o un grup d'estudis que comparteixen horaris i professorat (per exemple, ESO
+   i Batxillerat). Si el nom diu ESO o Batxillerat, té els valors de partida d'aquests estudis (matí, una hora al dia,
+   trimestres, 4 docents de guàrdia); si no, els dels cicles. En importar professorat (codi, nom i departament),
    qui ja té el mateix codi s'actualitza, i un camp buit no esborra el que hi havia.
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
@@ -77,10 +80,14 @@ o des d'un fitxer descarregat d'Horaria. L'original no es modifica, i el nou com
    mai passen del matí a la tarda. Dues sessions de 2 hores o més d'una matèria van en dies diferents.
    A «Hores per grup» es tria, per a cada grup, a partir de quina hora i fins a quina fa classe, i si comença
    cada dia a la primera (per defecte, només a ESO i Batxillerat).
-5. **Retoca:** mou classes de l'horari generat. Es clica una classe i després l'hora on es vol. En verd, les hores
+5. **Retoca:** mou classes i hores de càrrec de l'horari generat. Es clica una classe i després l'hora on es vol. En verd, les hores
    sense cap problema; en taronja, les que trenquen alguna cosa (es diu què, i es pot fer igualment); en gris, on no
    pot anar. Si el grup ja hi té classe, s'intercanvien. Les files «Alhora» i les sessions de més d'una hora es
    mouen senceres. «Desfés l'últim canvi» torna enrere. Tornar a generar el bloc esborra els retocs (abans avisa).
+
+   Les hores de càrrec es mouen des de la vista per docent; dues del mateix docent s'intercanvien. En moure'n una,
+   totes les d'aquell docent es queden on són, i les guàrdies es reparteixen de nou al voltant. Les guàrdies es veuen,
+   però no es mouen.
 
    A dalt de l'horari, plegats, hi ha els **problemes pendents** del bloc: tot el que ara no es compleix, vingui d'un retoc o no.
    Clicant-ne un s'obre l'horari afectat, amb les hores en vermell. Cada problema desapareix quan es resol, i la

@@ -3,7 +3,7 @@ import unittest
 
 from test_genera import BLOC, Escola
 
-from app import carrega, dades, genera, retocs, sense_grup
+from app import carrecs, carrega, dades, genera, retocs, sense_grup
 
 DILLUNS, DIMARTS = 0, 1
 
@@ -181,6 +181,79 @@ class ProvesRetocs(Escola):
         self.assertEqual([(e['text'], len(e['ids'])) for e in primera], [('1B · LLE', 1)])
         with self.assertRaises(dades.Error):
             retocs.graella(self.db, BLOC, 'aula', 'A1')
+
+    # --- Càrrecs ---
+
+    def carrecs_de(self, codi):
+        return sorted((nom, dia, f) for dia, f, p, nom in sense_grup.collocacio(self.db)[0] if p == codi)
+
+    def id_de(self, codi, nom):
+        files = retocs.graella(self.db, BLOC, 'docent', codi)['files']
+        return next(e['ids'] for f in files for c in f['caselles'] for e in c if e['text'] == nom)
+
+    def amb_carrecs(self):
+        sense_grup.desa_guardies(self.db, {'bloc': BLOC, 'docents': '0', 'maxim': '5'})
+        for nom, hores in (('Tutoria', '1'), ('Biblioteca', '2')):
+            carrecs.desa(self.db, {'codi': 'P3', 'nom': nom, 'hores': hores, 'tipus': 'lectiva'})
+
+    def test_es_mou_un_carrec_i_els_altres_del_docent_no_es_belluguen(self):
+        self.amb_carrecs()
+        abans = self.carrecs_de('P3')
+        tutoria = self.id_de('P3', 'Tutoria')
+        self.assertEqual(self.desti(tutoria, DIMARTS, 3)['estat'], 'be')
+        fet = retocs.mou(self.db, BLOC, tutoria, DIMARTS, 3)
+        self.assertRegex(fet, 'P3 · Tutoria: dilluns .* → dimarts 10:50')
+        self.assertEqual(self.carrecs_de('P3'),
+                         sorted([x for x in abans if x[0] != 'Tutoria'] + [('Tutoria', DIMARTS, 3)]))
+        self.assertEqual(genera.estat(self.db, BLOC)['retocats'], [BLOC])
+        retocs.mou(self.db, BLOC, self.id_de('P3', 'Tutoria'), DIMARTS, 4)
+        retocs.desfes(self.db, BLOC)
+        self.assertIn(('Tutoria', DIMARTS, 3), self.carrecs_de('P3'))
+        retocs.desfes(self.db, BLOC)
+        self.assertEqual(self.carrecs_de('P3'), abans)
+        self.assertEqual(self.db.execute('select count(*) from carrec_fix').fetchone()[0], 0)
+        with self.assertRaisesRegex(dades.Error, 'ja no és on era'):
+            retocs.mou(self.db, BLOC, [tutoria[0].replace('Tutoria', 'Res')], DIMARTS, 3)
+
+    def test_dos_carrecs_del_docent_s_intercanvien(self):
+        self.amb_carrecs()
+        abans = self.carrecs_de('P3')
+        biblioteca, tutoria = abans[0][1:], abans[-1][1:]
+        self.assertEqual(self.desti(self.id_de('P3', 'Tutoria'), *biblioteca)['intercanvi'], ['Biblioteca'])
+        retocs.mou(self.db, BLOC, self.id_de('P3', 'Tutoria'), *biblioteca)
+        self.assertEqual(self.carrecs_de('P3'),
+                         sorted([('Tutoria', *biblioteca), ('Biblioteca', *tutoria), abans[1]]))
+
+    def test_un_carrec_sobre_una_classe_avisa_i_queda_pendent(self):
+        self.amb_carrecs()
+        tutoria = self.id_de('P3', 'Tutoria')
+        d = self.desti(tutoria, DILLUNS, 4)
+        self.assertEqual((d['estat'], d['problemes']), ('avis', ['P3 ja té 1A (ALE) a aquesta hora.']))
+        retocs.mou(self.db, BLOC, tutoria, DILLUNS, 4)
+        self.assertTrue(any('P3 té classe amb 1A i el càrrec «Tutoria» alhora' in t for t in self.pendents()))
+        # I en sentit contrari: una classe cap a l'hora d'un càrrec mogut.
+        retocs.mou(self.db, BLOC, self.id_de('P3', 'Tutoria'), DIMARTS, 1)
+        self.assertFalse(any('Tutoria' in t for t in self.pendents()))
+        self.assertIn('P3 té el càrrec «Tutoria» a aquesta hora.',
+                      self.desti(self.ids('1A', 4, 'ALE'), DIMARTS, 1)['problemes'])
+
+    def test_a_l_hora_d_un_carrec_mogut_no_hi_ha_guardia(self):
+        carrecs.desa(self.db, {'codi': 'P3', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'lectiva'})
+        dia, franja = next((d, f) for _, d, f, p in sense_grup.reparteix(self.db)[0] if p == 'P3')
+        d = self.desti(self.id_de('P3', 'Tutoria'), dia, franja)
+        self.assertEqual(d['problemes'], ['P3 hi té guàrdia: es tornarà a repartir.'])
+        retocs.mou(self.db, BLOC, self.id_de('P3', 'Tutoria'), dia, franja)
+        self.assertNotIn((dia, franja, 'P3'), {(d, f, p) for _, d, f, p in sense_grup.reparteix(self.db)[0]})
+
+    def test_canviar_o_esborrar_un_carrec_mogut(self):
+        self.amb_carrecs()
+        retocs.mou(self.db, BLOC, self.id_de('P3', 'Tutoria'), DIMARTS, 3)
+        ident = next(c['id'] for c in carrecs.tots(self.db) if c['nom'] == 'Tutoria')
+        carrecs.desa(self.db, {'id': ident, 'codi': 'P3', 'nom': 'Tutoria 1A', 'hores': '1', 'tipus': 'lectiva'})
+        self.assertIn(('Tutoria 1A', DIMARTS, 3), self.carrecs_de('P3'))
+        carrecs.esborra(self.db, ident)
+        self.assertNotIn('Tutoria 1A', [x[0] for x in self.carrecs_de('P3')])
+        self.assertEqual({n for n, in self.db.execute('select nom from carrec_fix')}, {'Biblioteca'})
 
 
 if __name__ == '__main__':

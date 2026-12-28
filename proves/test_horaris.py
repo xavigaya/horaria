@@ -58,7 +58,7 @@ class ProvesHoraris(AmbHorari):
 
     def test_un_horari_de_zero_es_buit(self):
         llistes, feina = self.resum(horaris.crea(self.arrel, 'Altre', '2027-2028'))
-        self.assertEqual((llistes['blocs'], llistes['grups'], len(feina['franges'])), ([BLOC], [], 16))
+        self.assertEqual((llistes['blocs'], llistes['grups'], len(feina['franges'])), ([], [], 16))
 
     def test_la_descarrega_completa_reconstrueix_l_horari(self):
         # Amb noms diferents dels codis: les columnes de noms no han de confondre la importació.

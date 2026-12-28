@@ -58,6 +58,17 @@ class Escola(Base):
 
 @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
 class ProvesGenera(Escola):
+    def test_un_bloc_respecta_els_carrecs_moguts_des_d_un_altre(self):
+        with self.db:
+            for franja in range(7, 13):  # P1, el dilluns: càrrec tota la tarda, que és quan CF1 fa classe
+                self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P1', 'Tutoria', 0, ?, ?)",
+                                (franja, BLOC))
+        genera.genera(self.db, CICLES)
+        self.assertNotIn(0, {s['dia'] for s in self.sessions()})
+        self.assertEqual(self.db.execute('select count(*) from carrec_fix').fetchone()[0], 6)
+        genera.genera(self.db, BLOC)  # els del mateix bloc, en canvi, s'esborren
+        self.assertEqual(self.db.execute('select count(*) from carrec_fix').fetchone()[0], 0)
+
     def genera_tot(self):
         genera.genera(self.db, BLOC)
         genera.genera(self.db, CICLES)

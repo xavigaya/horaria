@@ -1,7 +1,6 @@
 """La base de dades: un sol fitxer SQLite amb les dades bàsiques de l'horari."""
+import re
 import sqlite3
-
-BLOC_INICIAL = 'ESO i Batxillerat'
 
 # Els camps de cada llista. El primer és sempre el codi, que no es pot repetir.
 CAMPS = {
@@ -36,6 +35,8 @@ TAULES_CARREGA = (
     'docents text)',
     'materia_vetada(materia text, dia integer, franja integer)',  # hores on una matèria no es pot fer
     'carrec(id integer primary key, codi text, nom text, hores integer, tipus text)',  # tutoria, coordinacions…
+    # Les hores de càrrec posades a mà a «Retoca». `bloc`: des de quin es van moure (tornar-lo a generar les esborra).
+    'carrec_fix(id integer primary key, codi text, nom text, dia integer, franja integer, bloc text)',
     'desiderata(codi text primary key, hores text, lliure_dia integer, lliure_part text, sense_primera text, '
     'sense_ultima text, obliga_hores integer, obliga_lliure integer, obliga_vores integer)',
 )
@@ -73,7 +74,6 @@ class Error(Exception):
 
 
 def obre(cami):
-    nova = not cami.exists()
     cami.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(cami)
     with db:
@@ -81,8 +81,6 @@ def obre(cami):
         for taula, camps in CAMPS.items():
             columnes = ', '.join(f'{c} text' for c in camps[1:])
             db.execute(f'create table if not exists {taula}(codi text primary key, {columnes})')
-        if nova:
-            db.execute('insert into bloc values(?)', (BLOC_INICIAL,))
         db.execute('create table if not exists info(clau text primary key, valor text)')  # institut i curs
         for definicio in TAULES_CARREGA:
             db.execute(f'create table if not exists {definicio}')
@@ -104,6 +102,14 @@ def blocs(db):
     return [nom for nom, in db.execute('select nom from bloc order by rowid')]
 
 
+def es_eso(bloc):
+    """Si el bloc és d'ESO o Batxillerat, segons el nom. La resta són cicles.
+
+    D'això depenen els valors de partida (torn, hores al dia, guàrdies, esbarjo) i si hi ha matèries trimestrals.
+    """
+    return bool(re.search(r'\b(eso|batx\w*)\b', bloc or '', re.IGNORECASE))
+
+
 def afegeix_bloc(db, nom):
     nom = _net(nom)
     if not nom:
@@ -122,6 +128,8 @@ def esborra_bloc(db, nom):
         db.execute('delete from bloc where nom=?', (nom,))
         db.execute('delete from sessio where bloc=?', (nom,))
         db.execute('delete from generat where bloc=?', (nom,))
+        db.execute('delete from retoc where bloc=?', (nom,))
+        db.execute('delete from carrec_fix where bloc=?', (nom,))
 
 
 def desa(db, taula, fila, mode='fusiona'):
@@ -144,7 +152,8 @@ def desa(db, taula, fila, mode='fusiona'):
     if actual and mode == 'fusiona':
         valors = {c: valors[c] or actual[i] or '' for i, c in enumerate(camps)}
     if 'bloc' in camps and valors['bloc'] not in blocs(db):
-        raise Error('Tria un bloc que existeixi.')
+        raise Error('Tria un bloc que existeixi.' if blocs(db) else
+                    'Encara no hi ha cap bloc. Crea\'l amb «Nou bloc», a «Dades».')
     if taula == 'grups' and actual and actual[camps.index('bloc')] != valors['bloc']:
         for fill, origens in desdoblaments(db).items():
             if valors['codi'] == fill or valors['codi'] in origens:
@@ -187,6 +196,7 @@ def esborra(db, taula, codi):
             db.execute('delete from prof_hores where codi=?', (codi,))
             db.execute('delete from desiderata where codi=?', (codi,))
             db.execute('delete from carrec where codi=?', (codi,))
+            db.execute('delete from carrec_fix where codi=?', (codi,))
         elif taula == 'grups':
             db.execute('delete from grup_config where codi=?', (codi,))
             for fill, origens in desdoblaments(db).items():
@@ -200,4 +210,4 @@ def tot(db):
         taula: [dict(zip(camps, f)) for f in db.execute(f'select {",".join(camps)} from {taula} order by codi')]
         for taula, camps in CAMPS.items()
     }
-    return {'blocs': blocs(db), **llistes}
+    return {'blocs': blocs(db), 'blocs_eso': [b for b in blocs(db) if es_eso(b)], **llistes}

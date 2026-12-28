@@ -19,17 +19,19 @@ COLUMNES_CODI = {
 
 # Fila d'exemple i explicació de cada columna de les plantilles.
 EXEMPLE = 'Exemple:'
+AJUDA_BLOC = ('Un departament (Informàtica) o un grup d\'estudis que comparteixen horaris i professorat (ESO i '
+              'Batxillerat). Si no existeix, es crea. Buit: el bloc triat.')
 AJUDES = {
     'professorat': {'codi': ('P001', 'El codi del docent. Si ja hi és, se n\'actualitzen el nom i el departament.'),
                     'nom': ('Maria Puig Soler', 'Nom i cognoms del docent. Sense DNI.'),
                     'departament': ('Matemàtiques', 'El departament. Es pot deixar buit.')},
     'grups': {'codi': ('1ESOA', 'El codi del grup.'), 'nom': ('1r d\'ESO A', 'El nom del grup.'),
-              'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
+              'bloc': ('ESO i Batxillerat', AJUDA_BLOC)},
     'materies': {'codi': ('MAT', 'El codi de la matèria o mòdul.'), 'nom': ('Matemàtiques', 'El nom.'),
                  'departament': ('Matemàtiques', 'El departament.'),
                  'hores_dia': ('2', 'Hores seguides que se\'n fan el mateix dia: 1, 2 o 3. Buit: 1 a ESO i Batxillerat '
                                     'i 2 als cicles.'),
-                 'bloc': ('ESO i Batxillerat', 'ESO i Batxillerat, o la família de cicles. Buit: el bloc triat.')},
+                 'bloc': ('ESO i Batxillerat', AJUDA_BLOC)},
     'aules': {'codi': ('A01', 'El codi de l\'aula.'), 'nom': ('Aula de 1r A', 'El nom o una descripció.')},
 }
 

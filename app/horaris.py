@@ -135,6 +135,7 @@ def crea(carpeta, institut, curs, origen='', contingut=None, amb_carrega=True):
                 db.execute('delete from sessio')
                 db.execute('delete from generat')
                 db.execute('delete from retoc')
+                db.execute('delete from carrec_fix')
                 if origen:  # les desiderates són de cada curs: no es copien d'un altre
                     db.execute('delete from desiderata')
                 if not amb_carrega:

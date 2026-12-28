@@ -59,7 +59,7 @@ def desa_regles(db, x):
 def travessa_esbarjo(db, bloc):
     """Si les sessions de més d'una hora del bloc poden tenir l'esbarjo al mig. De sèrie, només als cicles."""
     fila = db.execute('select valor from regla where clau=?', (f'esbarjo:{bloc}',)).fetchone()
-    return bloc != dades.BLOC_INICIAL if not fila or fila[0] is None else bool(fila[0])
+    return not dades.es_eso(bloc) if not fila or fila[0] is None else bool(fila[0])
 
 
 def desa_esbarjo(db, x):
@@ -135,7 +135,7 @@ def repartiments(db, files, bloc_de, hi_cap=lambda unitat, mida: True):
             if a['repartiment']:
                 parts[a['id']] = sorted(map(int, a['repartiment'].split('+')), reverse=True)
                 escrits.setdefault(a['hores'], parts[a['id']])
-        mida = min(int(de_la_materia.get(a['materia']) or (1 if bloc_de[a['grup']] == dades.BLOC_INICIAL else 2))
+        mida = min(int(de_la_materia.get(a['materia']) or (1 if dades.es_eso(bloc_de[a['grup']]) else 2))
                    for a in unitat)
         while mida > 1 and not hi_cap(unitat, mida):
             mida -= 1
@@ -434,6 +434,17 @@ def _ocupat_per_altres_blocs(db, blocs, franges):
             for recurs in [('P', p) for p in carrega._separa(profs)] + ([('A', aula)] if aula else []):
                 ocupat.setdefault(recurs, set()).add((dia, index[franja]))
     return ocupat
+
+
+def _amb_carrecs_a_ma(db, p, bloc):
+    """El problema d'un bloc, sense classe a les hores de càrrec mogudes a mà des d'un altre: van com les reunions."""
+    index = {f['num']: i for i, f in enumerate(p['franges'])}
+    docents = {x for _, _, hi_son in p['activitats'] for a in hi_son for x in carrega._separa(a['profs'])}
+    reunions = {x: list(hores) for x, hores in p.get('reunions', {}).items()}
+    for codi, dia, franja in db.execute('select codi, dia, franja from carrec_fix where bloc<>?', (bloc,)):
+        if codi in docents and franja in index:
+            reunions.setdefault(codi, []).append([dia, index[franja]])
+    return {**p, 'reunions': reunions} if reunions else p
 
 
 # --- El fitxer del FET -----------------------------------------------------------------------
@@ -760,6 +771,8 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
     inici = datetime.datetime.now()
     obligatories, preferencies = _desiderates(p)
     p = {**p, 'lliures': obligatories}
+    if bloc is not None:  # en generar-ho tot, els càrrecs es tornen a repartir
+        p = _amb_carrecs_a_ma(db, p, bloc)
     segons_prova = min(segons, SEGONS_PREFERENCIA)
     llocs = None
     if preferencies:  # primer es mira si hi cap tot el que es demana
@@ -792,9 +805,11 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
             db.execute('delete from sessio')
             db.execute('delete from generat')
             db.execute('delete from retoc')
+            db.execute('delete from carrec_fix')
         else:
             db.execute('delete from sessio where bloc=?', (bloc,))
             db.execute('delete from retoc where bloc=?', (bloc,))
+            db.execute('delete from carrec_fix where bloc=?', (bloc,))
         db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula, trimestre) '
                        'values(?,?,?,?,?,?,?,?)', sessions)
         db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',

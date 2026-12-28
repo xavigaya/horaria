@@ -1,12 +1,13 @@
 """Les hores sense grup: reunions, guàrdies i càrrecs.
 
 Les reunions tenen dia i hora fixos i el generador les respecta. Les guàrdies i les hores de càrrec no es desen:
-es reparteixen cada vegada a partir de l'horari generat, entre les hores lliures de cada docent.
+es reparteixen cada vegada a partir de l'horari generat, entre les hores lliures de cada docent. Només es desen les
+hores de càrrec que s'han mogut a mà (`carrec_fix`).
 """
 from collections import Counter
 
 from . import carrecs, carrega, dades, desiderates
-from .dades import BLOC_INICIAL, Error
+from .dades import Error, es_eso
 
 DIES = 5
 MAXIM_PER_DEFECTE = 5  # guàrdies d'un docent a la setmana
@@ -120,7 +121,7 @@ def _ajust(db, clau, per_defecte):
 
 def demanades(db, bloc):
     """Docents de guàrdia que es volen a cada hora en què el bloc té classe."""
-    return _ajust(db, f'guardia:{bloc}', 4 if bloc == BLOC_INICIAL else 2)
+    return _ajust(db, f'guardia:{bloc}', 4 if es_eso(bloc) else 2)
 
 
 def maxim(db):
@@ -163,6 +164,9 @@ def reparteix(db):
         for dia, franja in hores:
             reunit.setdefault((p, dia), set()).add(posicio[franja])
 
+    # Tampoc a l'hora d'un càrrec posat a mà. No compta com a reunió: les seves hores ja són a `carrecs_dins`.
+    amb_carrec = {(p, dia, posicio[franja]) for (p, _), hores in carrecs_fixats(db).items() for _, dia, franja in hores}
+
     # A les hores demanades: si són obligatòries, cap guàrdia; si no, només quan no hi ha ningú més.
     vetades = desiderates.caselles_demanades(db, nomes_obligatories=True)
     voldria = desiderates.caselles_demanades(db)
@@ -180,7 +184,7 @@ def reparteix(db):
              for p in set().union(*del_bloc.values())}
     # Primer ESO i Batxillerat, que tenen un mínim; després els cicles. Dins de cada part, una guàrdia per hora
     # a cada volta: si no n'hi ha prou, les que falten queden repartides.
-    for part in (sorted(h for h in cal if h[0] == BLOC_INICIAL), sorted(h for h in cal if h[0] != BLOC_INICIAL)):
+    for part in (sorted(h for h in cal if es_eso(h[0])), sorted(h for h in cal if not es_eso(h[0]))):
         for en_demanades in (False, True):  # les hores demanades, només per al que encara falti
             canvis = True
             while canvis:
@@ -194,7 +198,7 @@ def reparteix(db):
                         seves = ocupat.get((p, dia))
                         if (seves and i not in seves and fetes[p] < limit[p]
                                 and min(seves) - 1 <= i <= max(seves) + 1
-                                and hora not in vetades.get(p, ()) and i not in reunit.get((p, dia), ())
+                                and hora not in vetades.get(p, ()) and i not in reunit.get((p, dia), ()) and (p, dia, i) not in amb_carrec
                                 and (en_demanades or hora not in voldria.get(p, ()))):
                             entremig = min(seves) < i < max(seves)  # millor omplir un forat que allargar el dia
                             opcions.append((not entremig, fetes[p], p))
@@ -212,12 +216,23 @@ def reparteix(db):
 
 # --- Càrrecs ---------------------------------------------------------------------------------
 
+def carrecs_fixats(db):
+    """Les hores de càrrec posades a mà: {(docent, càrrec): [(id, dia, franja)]}, tantes com hores té com a molt."""
+    nums = {f['num'] for f in _classes(db)}  # una franja esborrada ja no compta
+    fixats = {}
+    for ident, codi, nom, dia, franja in db.execute('select id, codi, nom, dia, franja from carrec_fix order by id'):
+        if franja in nums:
+            fixats.setdefault((codi, nom), []).append((ident, dia, franja))
+    return {(c['codi'], c['nom']): fixats[c['codi'], c['nom']][:c['hores']]
+            for c in carrecs.tots(db) if (c['codi'], c['nom']) in fixats}
+
+
 def collocacio(db, guardies=None):
     """Posa les hores de càrrec en hores lliures de l'horari generat, després de les guàrdies.
 
     Retorna (posades, sense_lloc): les posades són (dia, franja, docent, càrrec) i `sense_lloc`, les hores que
     no han cabut enlloc. Primer s'omplen forats, després hores just abans o després de les que ja té, i només
-    si no hi ha més remei un dia sense classe o una hora que ha demanat lliure.
+    si no hi ha més remei un dia sense classe o una hora que ha demanat lliure. Les mogudes a mà van on s'han posat.
     """
     classes = _classes(db)
     posicio = {f['num']: i for i, f in enumerate(classes)}
@@ -237,12 +252,19 @@ def collocacio(db, guardies=None):
     vetades = desiderates.caselles_demanades(db, nomes_obligatories=True)
     voldria = desiderates.caselles_demanades(db)
 
+    fixats = carrecs_fixats(db)
+    for (p, _), hores in fixats.items():
+        for _, dia, franja in hores:
+            feina.setdefault((p, dia), set()).add(posicio[franja])
+
     posades, sense_lloc = [], 0
     for carrec in carrecs.tots(db):
         p = carrec['codi']
         if p in amb_classe and p not in amb_horari:
             continue  # encara no s'ha generat cap bloc on faci classe
-        for _ in range(carrec['hores']):
+        fixes_seves = fixats.get((p, carrec['nom']), [])
+        posades += [(dia, franja, p, carrec['nom']) for _, dia, franja in fixes_seves]
+        for _ in range(carrec['hores'] - len(fixes_seves)):
             opcions = []
             for dia in range(DIES):
                 seves = feina.get((p, dia), set())

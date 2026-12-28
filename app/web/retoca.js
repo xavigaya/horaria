@@ -1,9 +1,10 @@
-// El pas 5: moure classes a mà. Fa servir les funcions d'app.js i genera.js.
+// El pas 5: moure classes i hores de càrrec a mà. Fa servir les funcions d'app.js i genera.js.
 let retoc;  // la graella que es veu
 let triada;  // la classe triada i on pot anar
 let peticioRetoc = 0;
 
 const AJUDA_RETOC = 'Clica una classe i després l\'hora on la vols. Si el grup ja hi té classe, s\'intercanvien.';
+const AJUDA_CARRECS = ' Els càrrecs es mouen igual.';
 
 async function llegeixRetoca(codiVolgut) {
   const aquesta = ++peticioRetoc;
@@ -33,7 +34,7 @@ async function llegeixRetoca(codiVolgut) {
 
 function pintaRetoc() {
   $('desfes').disabled = !retoc.desfer;
-  $('ajuda-retoc').textContent = !triada ? AJUDA_RETOC
+  $('ajuda-retoc').textContent = !triada ? AJUDA_RETOC + ($('vista-retoc').value === 'docent' ? AJUDA_CARRECS : ' Els càrrecs es mouen a «Per docent».')
     : `Mous ${triada.classe}${triada.durada > 1 ? ` (${triada.durada} h)` : ''}. Verd: cap problema. `
       + 'Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.';
   $('detall-retoc').replaceChildren();

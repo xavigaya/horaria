@@ -1,7 +1,7 @@
 """Les hores de càrrec: tutoria, coordinacions, biblioteca, guàrdia TIC…
 
-Cada fila és un càrrec d'un docent, amb les hores setmanals i d'on surten. El dia i l'hora no es trien: el
-programa les posa en hores lliures de l'horari generat (vegeu `sense_grup.collocacio`).
+Cada fila és un càrrec d'un docent, amb les hores setmanals i d'on surten. El programa les posa en hores lliures de
+l'horari generat (vegeu `sense_grup.collocacio`); després es poden moure a «Retoca», i queden a `carrec_fix`.
 """
 from collections import Counter
 
@@ -68,6 +68,11 @@ def _del_mateix_nom(db, codi, nom):
             if altre.casefold() == nom.casefold()]
 
 
+def _neteja_fixats(db):
+    db.execute('delete from carrec_fix where not exists '
+               '(select 1 from carrec c where c.codi=carrec_fix.codi and c.nom=carrec_fix.nom)')
+
+
 def desa(db, x):
     """Crea un càrrec o, si porta `id`, el canvia."""
     fila = _revisa(x, _codis(db))
@@ -77,13 +82,19 @@ def desa(db, x):
     with db:
         if not ident:
             db.execute('insert into carrec(codi, nom, hores, tipus) values(?,?,?,?)', fila)
-        elif not db.execute('update carrec set codi=?, nom=?, hores=?, tipus=? where id=?', (*fila, ident)).rowcount:
+            return
+        abans = db.execute('select codi, nom from carrec where id=?', (ident,)).fetchone()
+        if not db.execute('update carrec set codi=?, nom=?, hores=?, tipus=? where id=?', (*fila, ident)).rowcount:
             raise Error('Aquest càrrec ja no existeix.')
+        if abans[0] == fila[0]:  # amb un altre nom, les hores mogudes a mà es queden on eren
+            db.execute('update carrec_fix set nom=? where codi=? and nom=?', (fila[1], *abans))
+        _neteja_fixats(db)
 
 
 def esborra(db, ident):
     with db:
         db.execute('delete from carrec where id=?', (ident,))
+        _neteja_fixats(db)
 
 
 def importa_excel(db, contingut):
@@ -129,6 +140,7 @@ def importa_files(db, files):
             for ident in _del_mateix_nom(db, bona[0], bona[1]):
                 substituits += db.execute('delete from carrec where id=?', (ident,)).rowcount
             db.execute('insert into carrec(codi, nom, hores, tipus) values(?,?,?,?)', bona)
+        _neteja_fixats(db)
     return {'importades': len(bones), 'substituides': substituits}
 
 
