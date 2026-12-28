@@ -3,7 +3,7 @@ import re
 
 from .dades import Error, desdoblaments, es_eso
 from .idiomes import marca, t
-from .importa import _capcalera, _cella, _text, llegeix, plantilla_amb_exemple
+from .importa import _capcalera, _cella, _text, accepta, capcalera_de, llegeix, plantilla_amb_exemple
 
 HORES_DOCENT = 18  # hores lectives setmanals d'una jornada completa
 DIES = 5
@@ -25,22 +25,22 @@ TRIMESTRES = {'': 0, '0': 0, '1': 1, '1r': 1, '2': 2, '2n': 2, '3': 3, '3r': 3}
 NOM_TRIMESTRE = marca({1: '1r', 2: '2n', 3: '3r'})
 # Columnes de la plantilla: títol, exemple i explicació.
 PLANTILLA = [
-    ('Grup', '1ESOA', 'El codi o el nom del grup, tal com és al programa.'),
-    ('Matèria', 'MAT', 'El codi de la matèria o mòdul.'),
-    ('Professor', 'P001', 'El codi. Si n\'hi ha més d\'un (codocència), separa\'ls amb comes. Buit si no se sap.'),
-    ('Hores', '3', 'Hores setmanals.'),
-    ('Repartiment', '2+1', 'Com es reparteixen les hores. Buit: totes d\'una hora.'),
-    ('Alhora', 'OPT1', 'Les files amb la mateixa etiqueta van a la mateixa hora (optatives, desdoblaments). '
-                       'Normalment es deixa buit.'),
-    ('Aula', 'A01', 'El codi de l\'aula. Buit: la del grup, si la fila no va «Alhora».'),
-    ('Trimestre', '1', '1, 2 o 3 si la matèria només es fa un trimestre. Buit: tot el curs. Les files que es '
-                       'relleven han de tenir la mateixa etiqueta a «Alhora».'),
+    (marca('Grup'), '1ESOA', marca('El codi o el nom del grup, tal com és al programa.')),
+    (marca('Matèria'), 'MAT', marca('El codi de la matèria o mòdul.')),
+    (marca('Professor'), 'P001', marca('El codi. Si n\'hi ha més d\'un (codocència), separa\'ls amb comes. Buit si no se sap.')),
+    (marca('Hores'), '3', marca('Hores setmanals.')),
+    (marca('Repartiment'), '2+1', marca('Com es reparteixen les hores. Buit: totes d\'una hora.')),
+    (marca('Alhora'), 'OPT1', marca('Les files amb la mateixa etiqueta van a la mateixa hora (optatives, desdoblaments). '
+                       'Normalment es deixa buit.')),
+    (marca('Aula'), 'A01', marca('El codi de l\'aula. Buit: la del grup, si la fila no va «Alhora».')),
+    (marca('Trimestre'), '1', marca('1, 2 o 3 si la matèria només es fa un trimestre. Buit: tot el curs. Les files que es '
+                       'relleven han de tenir la mateixa etiqueta a «Alhora».')),
 ]
 TITOLS = [titol for titol, _, _ in PLANTILLA]
-INSTRUCCIONS = [
+INSTRUCCIONS = marca([
     'Una fila per cada matèria i grup.',
     'En importar, se substitueix la càrrega de les parelles grup i matèria que surten al fitxer.',
-]
+])
 
 
 def _enter(valor, nom, minim, maxim):
@@ -209,7 +209,7 @@ def importa(db, contingut):
 
 def importa_files(db, files):
     for inici, fila in enumerate(files[:10]):
-        capcalera = [_capcalera(x) for x in fila]
+        capcalera = capcalera_de(fila)
         posicions = {camp: capcalera.index(nom) for camp, noms in COLUMNES.items()
                      for nom in reversed(noms) if nom in capcalera}
         if {'grup', 'materia', 'hores'} <= posicions.keys():
@@ -248,7 +248,7 @@ def importa_files(db, files):
 
 
 def plantilla():
-    return plantilla_amb_exemple('Càrrega', PLANTILLA, INSTRUCCIONS)
+    return plantilla_amb_exemple(marca('Càrrega'), PLANTILLA, INSTRUCCIONS)
 
 
 # --- Quadre d'hores ---------------------------------------------------------------------------
@@ -380,19 +380,19 @@ def _escriu_grup(db, fila):
 
 # Les mateixes columnes que la descàrrega d'«Hores per grup».
 PLANTILLA_GRUPS = [
-    ('Grup', '1ESOA', 'El codi o el nom del grup, tal com és al programa.'),
-    ('Torn', 'Matí', 'Matí, Tarda o Tot el dia.'),
-    ('Horari', '08:00–14:30', 'La primera i l\'última hora en què pot fer classe, com a les franges.'),
-    ('Comença a primera', 'Sí', 'Sí o No: si comença cada dia a la primera hora.'),
-    ('Aula', 'A01', 'El codi de l\'aula del grup.'),
-    ('Previstes', '30', 'Hores setmanals previstes.'),
-    ('Desdoblament de', '', 'Si el grup és una part d\'un altre, el codi o el nom del grup sencer. Si té alumnes de més '
-                            'd\'un, separa\'ls amb comes. Per treure-ho, escriu-hi «Cap».'),
+    (marca('Grup'), '1ESOA', marca('El codi o el nom del grup, tal com és al programa.')),
+    (marca('Torn'), marca('Matí'), marca('Matí, Tarda o Tot el dia.')),
+    (marca('Horari'), '08:00–14:30', marca('La primera i l\'última hora en què pot fer classe, com a les franges.')),
+    (marca('Comença a primera'), marca('Sí'), marca('Sí o No: si comença cada dia a la primera hora.')),
+    (marca('Aula'), 'A01', marca('El codi de l\'aula del grup.')),
+    (marca('Previstes'), '30', marca('Hores setmanals previstes.')),
+    (marca('Desdoblament de'), '', marca('Si el grup és una part d\'un altre, el codi o el nom del grup sencer. Si té alumnes de més '
+                            'd\'un, separa\'ls amb comes. Per treure-ho, escriu-hi «Cap».')),
 ]
-INSTRUCCIONS_GRUPS = [
+INSTRUCCIONS_GRUPS = marca([
     'Una fila per grup. Només cal la columna «Grup» i les que vulguis canviar.',
     'Una cel·la buida no canvia res.',
-]
+])
 COLUMNES_GRUPS = {
     'codi': ('grup', 'codi grup'), 'hores': ('previstes', 'hores previstes', 'hores setmanals', 'hores'),
     'torn': ('torn',), 'horari': ('horari',), 'primera': ('comenca a primera',), 'aula': ('aula', 'codi aula'),
@@ -400,17 +400,24 @@ COLUMNES_GRUPS = {
 }
 
 
+NOMS_TORN = marca({'mati': 'Matí', 'tarda': 'Tarda', 'tot': 'Tot el dia'})
+# El que s'accepta a les cel·les, en qualsevol idioma.
+TORNS_ESCRITS = {'tot': 'tot', **accepta({nom: torn for torn, nom in NOMS_TORN.items()})}
+SI_NO = accepta({marca('Sí'): '1', marca('No'): '0'})
+CAP = accepta({marca('Cap'): ''})
+
+
 def plantilla_grups():
-    return plantilla_amb_exemple('Hores per grup', PLANTILLA_GRUPS, INSTRUCCIONS_GRUPS)
+    return plantilla_amb_exemple(marca('Hores per grup'), PLANTILLA_GRUPS, INSTRUCCIONS_GRUPS)
 
 
 def _fila_de_grup(x, actual, codis, classes):
     """El que diu una fila, completat amb el que el grup ja té."""
-    torns = {'mati': 'mati', 'tarda': 'tarda', 'tot': 'tot', 'tot el dia': 'tot'}
-    torn = torns.get(_capcalera(x['torn'])) if x.get('torn') else actual['torn']
+    torn = TORNS_ESCRITS.get(_capcalera(x['torn'])) if x.get('torn') else actual['torn']
     if not torn:
         raise Error(t('A «Torn» hi ha d\'anar Matí, Tarda o Tot el dia.'))
-    primera = {'si': '1', 'no': '0', '': '1' if actual['primera'] else '0'}.get(_capcalera(x.get('primera', '')))
+    escrit = _capcalera(x.get('primera', ''))
+    primera = SI_NO.get(escrit) if escrit else '1' if actual['primera'] else '0'
     if primera is None:
         raise Error(t('A «Comença a primera» hi ha d\'anar Sí o No.'))
 
@@ -431,7 +438,7 @@ def _fila_de_grup(x, actual, codis, classes):
 
     aula = x.get('aula') or actual['aula']
     origens = x.get('origens') or None  # buit: no canvia res
-    if origens and _capcalera(origens) == 'cap':
+    if origens and _capcalera(origens) in CAP:
         origens = ''
     return {'codi': actual['codi'], 'hores': x.get('hores') or actual['previstes'], 'torn': torn,
             'aula': codis['aules'].get(aula.casefold(), aula), 'desde': desde, 'fins': fins, 'primera': primera,
@@ -442,7 +449,7 @@ def importa_grups(db, contingut):
     """Importa les hores per grup. O hi entra tot, o no es canvia res."""
     files = llegeix(contingut)
     for inici, fila in enumerate(files[:10]):
-        capcalera = [_capcalera(x) for x in fila]
+        capcalera = capcalera_de(fila)
         posicions = {camp: capcalera.index(nom) for camp, noms in COLUMNES_GRUPS.items()
                      for nom in reversed(noms) if nom in capcalera}
         if 'codi' in posicions and len(posicions) > 1:

@@ -8,7 +8,7 @@ import openpyxl
 
 from test_dades import Base
 
-from app import carrecs, carrega, dades, desiderates, exporta, genera, horaris, retocs, sense_grup
+from app import carrecs, carrega, dades, desiderates, exporta, genera, horaris, idiomes, retocs, sense_grup
 
 BLOC = 'ESO i Batxillerat'
 CICLES = 'CF Inventats'
@@ -158,6 +158,10 @@ class ProvesGenera(Escola):
         self.assertEqual(tot['Horari'].max_row - 1, len(self.sessions()) + len(guardies))
         self.assertEqual(openpyxl.load_workbook(io.BytesIO(exporta.horari(self.db, BLOC, 'guardia'))).sheetnames,
                          ['Guàrdies'])
+        self.addCleanup(idiomes.posa, 'ca')
+        idiomes.posa('es')
+        guardia = openpyxl.load_workbook(io.BytesIO(exporta.horari(self.db, BLOC, 'guardia')))
+        self.assertEqual((guardia.sheetnames, guardia.active['B1'].value), (['Guardias'], 'Lunes'))
 
     def docent_de(self, codi, departament):
         with self.db:
@@ -874,6 +878,43 @@ class ProvesDesiderates(Escola):
         with closing(dades.obre(self.cami.parent / 'nou.db')) as nou:
             exporta.importa_tot(nou, exporta.excel(self.db, 'tot'))
             self.assertEqual(regles(nou), regles(self.db))
+
+    def test_un_excel_fet_en_un_idioma_s_importa_en_qualsevol_altre(self):
+        self.addCleanup(idiomes.posa, 'ca')
+        self.demana('P1', hores=[[0, 1]], obliga_hores=True, lliure_dia=2, lliure_part='tarda', sense_primera='mati')
+        carrecs.desa(self.db, {'codi': 'P2', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'permanencia'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1B', 'torn': 'tot', 'primera': '1', 'hores': '20'})
+        sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '6', 'tots': True})
+        genera.desa_regles(self.db, {'forats': '5', 'minim': '2'})
+        genera.desa_esbarjo(self.db, {'bloc': BLOC, 'travessa': True})
+        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1], [3, 2]]})
+
+        def contingut(db):
+            llibre = openpyxl.load_workbook(io.BytesIO(exporta.excel(db, 'tot')))
+            return {f.title: [list(x) for x in f.iter_rows(values_only=True)] for f in llibre.worksheets}
+
+        original = contingut(self.db)
+        for fet, obert in (('es', 'ca'), ('en', 'fr'), ('fr', 'en'), ('ca', 'es')):
+            with self.subTest(fet=fet, obert=obert):
+                idiomes.posa(fet)
+                fitxers = {llista: exporta.excel(self.db, llista) for llista in ('tot', 'hores-grups', 'desiderates')}
+                plantilles = [(carrega.plantilla(), carrega.importa), (carrecs.plantilla(), carrecs.importa_excel),
+                              (carrega.plantilla_grups(), carrega.importa_grups)]
+                idiomes.posa(obert)
+                with closing(dades.obre(self.cami.parent / f'{fet}-{obert}.db')) as nou:
+                    exporta.importa_tot(nou, fitxers['tot'])
+                    carrega.importa_grups(nou, fitxers['hores-grups'])
+                    desiderates.importa_excel(nou, fitxers['desiderates'])
+                    for plantilla, importa_la in plantilles:  # només porten l'exemple
+                        self.assertEqual(importa_la(nou, plantilla)['importades'], 0)
+                    idiomes.posa('ca')
+                    self.assertEqual(contingut(nou), original)
+
+    def test_formulari_en_un_altre_idioma(self):
+        full = [['Codi', 'Free hours [Monday]', 'Día libre'], ['P1', '8:40', 'martes']]
+        self.assertEqual(desiderates.importa_files(self.db, full)['importades'], 1)
+        d = desiderates.totes(self.db)['P1']
+        self.assertEqual((d['hores'], d['lliure_dia']), ([[0, 1]], 1))
 
     def test_la_descarrega_completa_les_recupera(self):
         desiderates.desa_limit(self.db, {'limit': '6'})

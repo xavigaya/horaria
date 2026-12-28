@@ -5,6 +5,7 @@ Per afegir-ne un de nou només cal el seu fitxer i una línia a IDIOMES.
 """
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 
 IDIOMES = {'ca': 'Català', 'es': 'Castellano', 'en': 'English', 'fr': 'Français'}
@@ -64,6 +65,12 @@ def textos(codi):
     if codi == 'ca':
         return {}
     return json.loads((CARPETA / f'{codi}.json').read_text(encoding='utf-8'))
+
+
+@lru_cache
+def en_tots(text):
+    """Com es diu en cada idioma, el català primer. Per reconèixer els fitxers fets en un altre idioma."""
+    return tuple(textos(codi).get(text, text) for codi in IDIOMES)
 
 
 def per_a_la_pantalla(carpeta):

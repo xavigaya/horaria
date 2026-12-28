@@ -114,6 +114,15 @@ def _detall(camps):
     return ', '.join(parts)
 
 
+# Com es diu cada vista al nom del fitxer.
+VISTES = marca({'grup': 'Grups', 'docent': 'Docents', 'aula': 'Aules', 'guardia': 'Guàrdies'})
+
+
+def _nom(*parts):
+    """El nom d'un Excel per descarregar, en l'idioma triat."""
+    return '-'.join(filter(None, map(horaris.pla, parts))) + '.xlsx'
+
+
 def _temps(segons):
     if segons < 60:
         return f'{segons:.1f} s'.replace('.', ',')
@@ -213,13 +222,13 @@ class Peticio(BaseHTTPRequestHandler):
             self._apunta(ruta, parametres)
             taula = parametres.get('taula')
             if taula == 'carrega':
-                return self._descarrega(carrega.plantilla(), 'plantilla-carrega.xlsx', EXCEL)
+                return self._descarrega(carrega.plantilla(), _nom(t('Plantilla'), t('Càrrega')), EXCEL)
             if taula == 'hores-grups':
-                return self._descarrega(carrega.plantilla_grups(), 'plantilla-hores-grups.xlsx', EXCEL)
+                return self._descarrega(carrega.plantilla_grups(), _nom(t('Plantilla'), t('Hores per grup')), EXCEL)
             if taula == 'carrecs':
-                return self._descarrega(carrecs.plantilla(), 'plantilla-carrecs.xlsx', EXCEL)
+                return self._descarrega(carrecs.plantilla(), _nom(t('Plantilla'), t('Càrrecs')), EXCEL)
             if taula in dades.CAMPS:
-                return self._descarrega(importa.plantilla(taula), f'plantilla-{taula}.xlsx', EXCEL)
+                return self._descarrega(importa.plantilla(taula), _nom(t('Plantilla'), t(importa.LLISTES[taula])), EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
                         '/api/desiderates', '/api/retoca', '/api/ieduca', '/exporta-ieduca',
                         '/copia', '/exporta', '/exporta-horari', '/exporta-problemes'):
@@ -245,21 +254,21 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/api/graella':
                 return self._json(genera.graella(db, bloc, vista, codi))
             if ruta == '/exporta-horari':
-                nom = f'{horaris.nom_descarrega(cami)}_horari_{vista if vista in genera.VISTES else ""}.xlsx'
+                nom = f'{horaris.nom_descarrega(cami)}_{_nom(t("Horari"), t(VISTES[vista]) if vista in VISTES else "")}'
                 return self._descarrega(exporta.horari(db, bloc, vista, codi), nom, EXCEL)
             if ruta == '/api/ieduca':
                 return self._json(ieduca.estat(db))
             if ruta == '/exporta-ieduca':
                 return self._descarrega(ieduca.excel(db), f'{horaris.nom_descarrega(cami)}_ieduca.xlsx', EXCEL)
             if ruta == '/exporta-problemes':
-                nom = f'{horaris.nom_descarrega(cami)}_problemes.xlsx'
+                nom = f'{horaris.nom_descarrega(cami)}_{_nom(t("Problemes pendents"))}'
                 return self._descarrega(exporta.problemes(db, bloc), nom, EXCEL)
             if ruta == '/copia':
                 return self._descarrega(db.serialize(), f'{horaris.nom_descarrega(cami)}.db',
                                         'application/octet-stream')
             llista = parametres.get('llista', '')
             cos = exporta.excel(db, llista)
-            return self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{llista}.xlsx', EXCEL)
+            return self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
 
     def do_POST(self):
         # La capçalera X-Horaria impedeix que una altra pàgina oberta al navegador canviï les dades.
@@ -290,7 +299,7 @@ class Peticio(BaseHTTPRequestHandler):
             return self._json({})
         if ruta == '/api/registre/exporta':
             excel = registre.excel(carpeta, json.loads(cos or b'{}').get('claus'))
-            return self._descarrega(excel, 'registre-horaria.xlsx', EXCEL)
+            return self._descarrega(excel, _nom(t('Registre'), 'Horaria'), EXCEL)
         if ruta == '/api/horari/importa':
             self._apunta(ruta, {k: v for k, v in parametres.items() if k not in ('h', 'sencer')})
             if parametres.get('sencer'):
@@ -317,7 +326,7 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/api/exporta':  # només les files que es veuen a la pantalla
                 llista = parametres.get('llista', '')
                 excel = exporta.excel(db, llista, json.loads(cos or b'{}').get('claus'))
-                return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{llista}.xlsx', EXCEL)
+                return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
             if ruta == '/api/genera':
                 self.server.generant += 1
             try:

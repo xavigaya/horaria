@@ -2,7 +2,7 @@
 import re
 import sqlite3
 
-from .idiomes import t
+from .idiomes import marca, t
 
 # Els camps de cada llista. El primer és sempre el codi, que no es pot repetir.
 CAMPS = {
@@ -11,13 +11,10 @@ CAMPS = {
     'materies': ('codi', 'nom', 'departament', 'hores_dia', 'bloc'),
     'aules': ('codi', 'nom'),
 }
-# Els camps que a la pantalla i a l'Excel es diuen diferent que a dins.
-TITOLS = {'hores_dia': 'Hores al dia'}
+# Com es diuen els camps a la pantalla i a l'Excel.
+TITOLS = marca({'codi': 'Codi', 'nom': 'Nom', 'departament': 'Departament', 'bloc': 'Bloc',
+                'hores_dia': 'Hores al dia'})
 HORES_DIA = ('', '1', '2', '3')  # quantes hores seguides d'una matèria; buit: el que toqui al bloc
-
-
-def titol(camp):
-    return TITOLS.get(camp, camp.capitalize())
 AMB_BLOC = tuple(t for t, camps in CAMPS.items() if 'bloc' in camps)
 
 # Taules de la càrrega lectiva. `profs` pot tenir més d'un codi, separats per comes.

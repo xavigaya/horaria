@@ -13,17 +13,18 @@ PERMANENCIA = 6  # hores de permanència al centre d'una jornada completa
 # D'on surten les hores d'un càrrec.
 TIPUS = marca({'lectiva': 'Lectiva', 'permanencia': 'Permanència', 'apart': 'A part'})
 PLANTILLA = [
-    ('Docent', 'P001', 'El codi del docent.'),
-    ('Càrrec', 'Tutoria', 'Tutoria, cap de departament, biblioteca, guàrdia TIC…'),
-    ('Hores', '1', 'Hores setmanals.'),
-    ('Compta com', 'Lectiva', 'Lectiva (resta de les 18 hores de classe), Permanència (dins les 6 hores de '
-                              'permanència) o A part (no resta d\'enlloc, com les de direcció).'),
+    (marca('Docent'), 'P001', marca('El codi del docent.')),
+    (marca('Càrrec'), marca('Tutoria'), marca('Tutoria, cap de departament, biblioteca, guàrdia TIC…')),
+    (marca('Hores'), '1', marca('Hores setmanals.')),
+    (marca('Compta com'), marca('Lectiva'), marca('Lectiva (resta de les 18 hores de classe), Permanència (dins les 6 hores de '
+                              'permanència) o A part (no resta d\'enlloc, com les de direcció).')),
 ]
+_TIPUS_ESCRIT = importa.accepta({etiqueta: clau for clau, etiqueta in TIPUS.items()})
 TITOLS = [titol for titol, _, _ in PLANTILLA]
-INSTRUCCIONS = [
+INSTRUCCIONS = marca([
     'Una fila per cada docent i càrrec.',
     'En importar, si un docent ja té aquell càrrec, se substitueix.',
-]
+])
 
 
 def maxim_permanencia(previstes):
@@ -54,7 +55,7 @@ def _revisa(x, codis):
     if not nom:
         raise Error(t('Posa el nom del càrrec.'))
     escrit = importa._capcalera(x.get('tipus'))
-    tipus = next((t for t, etiqueta in TIPUS.items() if escrit in (t, importa._capcalera(etiqueta))), None)
+    tipus = escrit if escrit in TIPUS else _TIPUS_ESCRIT.get(escrit)
     if not tipus:
         raise Error(t('A «Compta com» hi ha d\'anar Lectiva, Permanència o A part.'))
     return codis[codi.casefold()], nom, carrega._enter(x.get('hores'), t('Hores'), 1, 30), tipus
@@ -107,7 +108,7 @@ def importa_files(db, files):
     columnes = {'codi': ('docent', 'professor', 'codi docent', 'codi professor', 'codi'),
                 'nom': ('carrec',), 'hores': ('hores',), 'tipus': ('compta com', 'tipus')}
     for inici, fila in enumerate(files[:10]):
-        capcalera = [importa._capcalera(x) for x in fila]
+        capcalera = importa.capcalera_de(fila)
         posicions = {camp: capcalera.index(nom) for camp, noms in columnes.items()
                      for nom in reversed(noms) if nom in capcalera}
         if len(posicions) == len(columnes):
@@ -146,4 +147,4 @@ def importa_files(db, files):
 
 
 def plantilla():
-    return importa.plantilla_amb_exemple('Càrrecs', PLANTILLA, INSTRUCCIONS)
+    return importa.plantilla_amb_exemple(marca('Càrrecs'), PLANTILLA, INSTRUCCIONS)

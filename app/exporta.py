@@ -6,43 +6,42 @@ from openpyxl.styles import Alignment
 
 from . import carrecs, carrega, dades, desiderates, genera, importa, retocs, sense_grup
 from .dades import CAMPS, Error
-from .idiomes import t
+from .idiomes import marca, t
 
 # Clau de cada llista → nom del full.
-FULLS = {
-    'professorat': 'Professorat', 'grups': 'Grups', 'materies': 'Matèries', 'aules': 'Aules',
+FULLS = {**importa.LLISTES, **marca({
     'assignacions': 'Assignacions', 'carrecs': 'Càrrecs', 'hores-grups': 'Hores per grup', 'hores-docents': 'Hores per docent',
     'franges': 'Franges', 'blocs': 'Blocs', 'desiderates': 'Desiderates', 'regles': 'Regles',
-}
+})}
 # El nom de cada regla al full «Regles».
-FORATS = 'Hores lliures entre classes d\'un docent, màxim per setmana'
-MINIM = 'Hores de classe d\'un docent el dia que en té, mínim'
-GUARDIES = 'Docents de guàrdia a cada hora'
-MAXIM = 'Guàrdies d\'un docent a la setmana, màxim'
-ESBARJO = 'Sessions llargues amb l\'esbarjo al mig'
-LIMIT = 'Hores lliures que pot demanar cada docent, màxim'
-REUNIO = 'Reunió de departament'
-VETADA = 'Hora en què una matèria no es pot fer'
-FIXA = 'Reunió fixa'
-TOTS = 'Tot el professorat'
-NOMS_TORN = {'mati': 'Matí', 'tarda': 'Tarda', 'tot': 'Tot el dia'}
+FORATS = marca('Hores lliures entre classes d\'un docent, màxim per setmana')
+MINIM = marca('Hores de classe d\'un docent el dia que en té, mínim')
+GUARDIES = marca('Docents de guàrdia a cada hora')
+MAXIM = marca('Guàrdies d\'un docent a la setmana, màxim')
+ESBARJO = marca('Sessions llargues amb l\'esbarjo al mig')
+LIMIT = marca('Hores lliures que pot demanar cada docent, màxim')
+REUNIO = marca('Reunió de departament')
+VETADA = marca('Hora en què una matèria no es pot fer')
+FIXA = marca('Reunió fixa')
+TOTS = marca('Tot el professorat')
+REGLES = (FORATS, MINIM, GUARDIES, MAXIM, ESBARJO, LIMIT, REUNIO, VETADA, FIXA)
 
 
 def _estat(assignades, previstes, disponibles=None):
     if disponibles is not None and assignades > disponibles:
-        return 'No hi caben'
+        return t('No hi caben')
     if previstes is None:
         return ''
     if assignades < previstes:
-        return f'Falten {previstes - assignades}'
-    return f'Sobren {assignades - previstes}' if assignades > previstes else 'Quadra'
+        return t('Falten {0}', previstes - assignades)
+    return t('Sobren {0}', assignades - previstes) if assignades > previstes else t('Quadra')
 
 
 def _taules(db):
     """Per a cada llista, les capçaleres i les files."""
     llistes, feina = dades.tot(db), carrega.tot(db)
-    taules = {t: ([dades.titol(c) for c in camps],[[f[c] or '' for c in camps] for f in llistes[t]])
-              for t, camps in CAMPS.items()}
+    taules = {taula: ([dades.TITOLS[c] for c in camps], [[f[c] or '' for c in camps] for f in llistes[taula]])
+              for taula, camps in CAMPS.items()}
     noms = genera.noms_docents(db)
     nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
     # Les columnes de noms són només per llegir-les: en tornar a importar, manen els codis.
@@ -52,12 +51,12 @@ def _taules(db):
          a['trimestre'] or '', genera.noms_de(a['profs'], noms)]
         for a in feina['assignacions']])
     taules['carrecs'] = ([*carrecs.TITOLS, 'Nom del professorat'], [
-        [c['codi'], c['nom'], c['hores'], carrecs.TIPUS[c['tipus']], genera.noms_de(c['codi'], noms)]
+        [c['codi'], c['nom'], c['hores'], t(carrecs.TIPUS[c['tipus']]), genera.noms_de(c['codi'], noms)]
         for c in feina['carrecs']])
     taules['hores-grups'] = (['Grup', 'Nom', 'Bloc', 'Torn', 'Horari', 'Comença a primera', 'Aula', 'Assignades', 'Previstes', 'Caben', 'Estat',
                                'Desdoblament de'], [
-        [g['codi'], g['nom'] or '', g['bloc'], NOMS_TORN[g['torn']], f'{g["inici"]}–{g["final"]}',
-         'Sí' if g['primera'] else 'No', g['aula'], g['assignades'], g['previstes'],
+        [g['codi'], g['nom'] or '', g['bloc'], t(carrega.NOMS_TORN[g['torn']]), f'{g["inici"]}–{g["final"]}',
+         t('Sí') if g['primera'] else t('No'), g['aula'], g['assignades'], g['previstes'],
          g['disponibles'], _estat(g['assignades'], g['previstes'], g['disponibles']),
          ', '.join(g['origens'])]
         for g in feina['quadre']['grups']])
@@ -68,16 +67,16 @@ def _taules(db):
          d['permanencia'], d['maxim_permanencia']]
         for d in feina['quadre']['docents']])
     taules['franges'] = (['Número', 'Inici', 'Final', 'Tipus'], [
-        [f['num'], f['inici'], f['final'], f['tipus']] for f in feina['franges']])
+        [f['num'], f['inici'], f['final'], t('Classe') if f['tipus'] == 'classe' else t('Esbarjo')] for f in feina['franges']])
     taules['blocs'] = (['Bloc'], [[b] for b in llistes['blocs']])
     taules['desiderates'] = (list(desiderates.TITOLS), desiderates.files(db))
     regles = _regles(db)
     # Les reunions fixes porten, a més, les hores que duren; a «Valor», qui hi va.
     regles = [f + [''] for f in regles] + [
-        [FIXA, '', r['nom'], genera.DIES[r['dia']], next(x['inici'] for x in feina['franges'] if x['num'] == r['franja']),
-         TOTS if r['tots'] else ', '.join(r['docents']), r['durada']] for r in sense_grup.fixes(db)]
+        [t(FIXA), '', r['nom'], t(genera.DIES[r['dia']]), next(x['inici'] for x in feina['franges'] if x['num'] == r['franja']),
+         t(TOTS) if r['tots'] else ', '.join(r['docents']), r['durada']] for r in sense_grup.fixes(db)]
     taules['regles'] = (['Regla', 'Bloc', 'Matèria o departament', 'Dia', 'Inici', 'Valor', 'Hores', 'Nom de la matèria'],
-                        [f + [nom_materia.get(f[2], f[2]) if f[0] == VETADA else ''] for f in regles])
+                        [f + [nom_materia.get(f[2], f[2]) if f[0] == t(VETADA) else ''] for f in regles])
     return taules
 
 
@@ -88,15 +87,15 @@ def _regles(db):
     inicis = {f['num']: f['inici'] for f in carrega.franges(db)}
     materies = {c for c, in db.execute('select codi from materies')}
     departaments = sense_grup.departaments(db)
-    files = [[FORATS, '', '', '', '', generals['forats']],
-             [MINIM, '', '', '', '', generals['minim']],
-             [MAXIM, '', '', '', '', sense_grup.maxim(db)],
-             [LIMIT, '', '', '', '', desiderates.limit(db)]]
-    files += [[GUARDIES, b, '', '', '', sense_grup.demanades(db, b)] for b in blocs]
-    files += [[ESBARJO, b, '', '', '', 'Sí' if genera.travessa_esbarjo(db, b) else 'No'] for b in blocs]
-    files += [[REUNIO, '', r['departament'], genera.DIES[r['dia']], inicis[r['franja']], '']
+    files = [[t(FORATS), '', '', '', '', generals['forats']],
+             [t(MINIM), '', '', '', '', generals['minim']],
+             [t(MAXIM), '', '', '', '', sense_grup.maxim(db)],
+             [t(LIMIT), '', '', '', '', desiderates.limit(db)]]
+    files += [[t(GUARDIES), b, '', '', '', sense_grup.demanades(db, b)] for b in blocs]
+    files += [[t(ESBARJO), b, '', '', '', t('Sí') if genera.travessa_esbarjo(db, b) else t('No')] for b in blocs]
+    files += [[t(REUNIO), '', r['departament'], t(genera.DIES[r['dia']]), inicis[r['franja']], '']
               for r in sense_grup.reunions(db) if r['departament'] in departaments]
-    files += [[VETADA, '', materia, genera.DIES[dia], inicis[franja], '']
+    files += [[t(VETADA), '', materia, t(genera.DIES[dia]), inicis[franja], '']
               for materia, hores in sorted(genera.vetades(db).items()) if materia in materies
               for dia, franja in sorted(hores)]
     return files
@@ -104,11 +103,15 @@ def _regles(db):
 
 def _restaura_regles(db, files):
     num_de = {f['inici']: f['num'] for f in carrega.franges(db)}
+    dies = importa.accepta({dia: i for i, dia in enumerate(genera.DIES)})
+    noms = importa.accepta({nom: nom for nom in REGLES})
+    files = [{**f, 'Regla': noms.get(importa._capcalera(f['Regla']))} for f in files]
 
     def quan(f):
-        if f['Dia'] not in genera.DIES or f['Inici'] not in num_de:
+        dia = dies.get(importa._capcalera(f['Dia']))
+        if dia is None or f['Inici'] not in num_de:
             raise Error(t('Full «Regles»: «{0} {1}» no és cap hora de la setmana.', f["Dia"], f["Inici"]))
-        return genera.DIES.index(f['Dia']), num_de[f['Inici']]
+        return dia, num_de[f['Inici']]
 
     valors = {f['Regla']: f['Valor'] for f in files}  # les que en tenen un de sol
     genera.desa_regles(db, {'forats': valors.get(FORATS, ''), 'minim': valors.get(MINIM, '')})
@@ -119,14 +122,14 @@ def _restaura_regles(db, files):
         if f['Regla'] == GUARDIES:
             sense_grup.desa_guardies(db, {'bloc': f['Bloc'], 'docents': f['Valor'], 'maxim': valors.get(MAXIM, '')})
         elif f['Regla'] == ESBARJO:
-            genera.desa_esbarjo(db, {'bloc': f['Bloc'], 'travessa': f['Valor'] == 'Sí'})
+            genera.desa_esbarjo(db, {'bloc': f['Bloc'], 'travessa': carrega.SI_NO.get(importa._capcalera(f['Valor'])) == '1'})
         elif f['Regla'] == REUNIO:
             dia, franja = quan(f)
             sense_grup.desa_reunio(db, {'departament': f['Matèria o departament'], 'dia': str(dia),
                                         'franja': str(franja)})
         elif f['Regla'] == FIXA:
             dia, franja = quan(f)
-            tots = f['Valor'] == TOTS
+            tots = importa._capcalera(f['Valor']) in importa.accepta({TOTS: ''})
             sense_grup.desa_fixa(db, {'nom': f['Matèria o departament'], 'dia': dia, 'franja': franja,
                                       'durada': f.get('Hores', ''), 'tots': tots,
                                       'docents': [] if tots else carrega._separa(f['Valor'])})
@@ -158,11 +161,11 @@ def excel(db, llista, claus=None):
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
     for clau in (FULLS if llista == 'tot' else [llista]):
-        importa.escriu_full(llibre.create_sheet(FULLS[clau]), *taules[clau])
+        importa.escriu_full(llibre.create_sheet(t(FULLS[clau])), [t(x) for x in taules[clau][0]], taules[clau][1])
     if llista == 'tot':
         titols, sessions = genera.llista_de_sessions(db)
         if sessions:
-            importa.escriu_full(llibre.create_sheet('Horari'), titols, sessions)
+            importa.escriu_full(llibre.create_sheet(t('Horari')), [t(x) for x in titols], sessions)
     return importa.desa_llibre(llibre)
 
 
@@ -172,7 +175,7 @@ def problemes(db, bloc):
     files = [[', '.join(map(h.g, p['grups'])), ', '.join(p['docents']), p['text']] for p in h.pendents()]
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
-    importa.escriu_full(llibre.create_sheet('Problemes pendents'), ['Grups', 'Docents', 'Problema'], files)
+    importa.escriu_full(llibre.create_sheet(t('Problemes pendents')), [t('Grups'), t('Docents'), t('Problema')], files)
     return importa.desa_llibre(llibre)
 
 
@@ -188,18 +191,18 @@ def horari(db, bloc, vista, codi=''):
     noms = genera.noms_docents(db) if vista == 'docent' else {}
     nom_grup = carrega.noms(db, 'grups') if vista == 'grup' else {}
     for un in sorted(triats, key=lambda c: nom_grup.get(c, c).casefold()):
-        titol = f'{un} {noms[un]}' if un in noms else nom_grup.get(un, un)
+        titol = t(un) if vista == 'guardia' else f'{un} {noms[un]}' if un in noms else nom_grup.get(un, un)
         full = llibre.create_sheet(re.sub(r'[\\/*?:\[\]]', '-', titol)[:31])
         files = []
         for f in genera.graella(db, bloc, vista, un)['files']:
             franja = f['franja']
             hora = f'{franja["inici"]}–{franja["final"]}'
             if franja['tipus'] != 'classe':
-                files.append([hora] + ['Esbarjo'] * len(genera.DIES))
+                files.append([hora] + [t('Esbarjo')] * len(genera.DIES))
             else:
                 files.append([hora] + ['\n'.join(' / '.join(x for x in entrada if x) for entrada in casella)
                                        for casella in f['caselles']])
-        importa.escriu_full(full, ['Hora', *genera.DIES], files)
+        importa.escriu_full(full, [t('Hora'), *map(t, genera.DIES)], files)
         full.column_dimensions['A'].width = 14
         for fila in full.iter_rows(min_row=2):
             for cella in fila:
@@ -210,46 +213,52 @@ def horari(db, bloc, vista, codi=''):
 def importa_tot(db, contingut):
     """Carrega una descàrrega completa dins d'un horari nou i buit."""
     llibre = importa.obre_excel(contingut)
-    fulls = {f.title: [list(x) for x in f.iter_rows(values_only=True)] for f in llibre.worksheets}
-    if not all(FULLS[t] in fulls for t in CAMPS):
+    # Pot ser fet en un altre idioma: els fulls i les columnes es busquen amb els noms de tots.
+    clau_de = importa.accepta({nom: clau for clau, nom in FULLS.items()})
+    fulls = {clau_de.get(importa._capcalera(f.title)): [list(x) for x in f.iter_rows(values_only=True)]
+             for f in llibre.worksheets}
+    if not all(taula in fulls for taula in CAMPS):
         raise Error(t('Aquest Excel no és una descàrrega completa d\'Horaria («Descarrega-ho tot»).'))
+
+    catala = importa.accepta({titol: titol for titol in importa.TITOLS_EXCEL})
 
     def files(clau):
         """Les files d'un full, com a diccionaris segons la capçalera."""
-        full = fulls.get(FULLS[clau]) or [[]]
-        return [{t: importa._text(v) for t, v in zip(full[0], fila)} for fila in full[1:]]
+        full = fulls.get(clau) or [[]]
+        titols = [catala.get(importa._capcalera(titol), titol) for titol in full[0]]
+        return [{titol: importa._text(v) for titol, v in zip(titols, fila)} for fila in full[1:]]
 
-    if FULLS['blocs'] in fulls:
+    if 'blocs' in fulls:
         noms = [f['Bloc'] for f in files('blocs') if f.get('Bloc')]
         with db:
             db.execute('delete from bloc')
             db.executemany('insert or ignore into bloc values(?)', [(n,) for n in noms])
     for taula in CAMPS:
-        importa.importa_files(db, taula, fulls[FULLS[taula]])
+        importa.importa_files(db, taula, fulls[taula])
 
-    if FULLS['franges'] in fulls:
+    if 'franges' in fulls:
+        tipus = importa.accepta({'Classe': 'classe', 'Esbarjo': 'esbarjo'})
         with db:
             db.execute('delete from franja')
         for f in files('franges'):
             carrega.desa_franja(db, {'num': f['Número'], 'inici': f['Inici'], 'final': f['Final'],
-                                     'tipus': f['Tipus']}, 'nova')
-    if FULLS['assignacions'] in fulls:
-        carrega.importa_files(db, fulls[FULLS['assignacions']])
-    if FULLS['carrecs'] in fulls:
-        carrecs.importa_files(db, fulls[FULLS['carrecs']])
-    torns = {nom: clau for clau, nom in NOMS_TORN.items()}
+                                     'tipus': tipus.get(importa._capcalera(f['Tipus']))}, 'nova')
+    if 'assignacions' in fulls:
+        carrega.importa_files(db, fulls['assignacions'])
+    if 'carrecs' in fulls:
+        carrecs.importa_files(db, fulls['carrecs'])
     inicis = {f['inici']: f['num'] for f in carrega.franges(db)}
     finals = {f['final']: f['num'] for f in carrega.franges(db)}
     for f in files('hores-grups'):
         inici, _, final = f.get('Horari', '').partition('–')
         carrega.desa_previsio(db, {'tipus': 'grup', 'codi': f['Grup'], 'hores': f['Previstes'],
-                                   'torn': torns.get(f['Torn']), 'aula': f.get('Aula', ''),
+                                   'torn': carrega.TORNS_ESCRITS.get(importa._capcalera(f['Torn'])), 'aula': f.get('Aula', ''),
                                    'desde': inicis.get(inici, ''), 'fins': finals.get(final, ''),
-                                   'primera': {'Sí': '1', 'No': '0'}.get(f.get('Comença a primera'), ''),
+                                   'primera': carrega.SI_NO.get(importa._capcalera(f.get('Comença a primera')), ''),
                                    'origens': f.get('Desdoblament de', '')})
     for f in files('hores-docents'):
         carrega.desa_previsio(db, {'tipus': 'docent', 'codi': f['Docent'], 'hores': f['Previstes']})
-    if FULLS['desiderates'] in fulls:
-        desiderates.restaura(db, fulls[FULLS['desiderates']])
-    if FULLS['regles'] in fulls:
+    if 'desiderates' in fulls:
+        desiderates.restaura(db, fulls['desiderates'])
+    if 'regles' in fulls:
         _restaura_regles(db, files('regles'))

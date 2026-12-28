@@ -69,9 +69,14 @@ def _revisa(carpeta, institut, curs, excepte=None):
     return institut, curs
 
 
+def pla(text):
+    """El text en minúscules, sense accents ni espais, per a un nom de fitxer."""
+    text = unicodedata.normalize('NFKD', text.replace('œ', 'oe')).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', '-', text).strip('-')
+
+
 def _nom_de_fitxer(institut, curs):
-    pla = unicodedata.normalize('NFKD', institut).encode('ascii', 'ignore').decode().lower()
-    return f'{re.sub(r"[^a-z0-9]+", "-", pla).strip("-") or "horari"}_{curs}'
+    return f'{pla(institut) or "horari"}_{curs}'
 
 
 def nom_descarrega(fitxer):

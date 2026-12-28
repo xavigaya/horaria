@@ -1,14 +1,15 @@
 """Llegeix fitxers (Excel .xlsx o llistats HTML d'iEduca) i escriu les plantilles Excel."""
 import io
 import unicodedata
+from functools import lru_cache
 from html.parser import HTMLParser
 
 import openpyxl
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 
-from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, desa, titol as titol_de
-from .idiomes import t
+from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, desa
+from .idiomes import en_tots, marca, t
 
 # Noms de columna que s'accepten per al codi, per ordre de preferència.
 COLUMNES_CODI = {
@@ -18,23 +19,40 @@ COLUMNES_CODI = {
     'aules': ('codi aula', 'codi'),
 }
 
+# El nom de cada llista, que és el del full.
+LLISTES = marca({'professorat': 'Professorat', 'grups': 'Grups', 'materies': 'Matèries', 'aules': 'Aules'})
+# Tots els títols de columna que el programa escriu i els que reconeix, en qualsevol idioma. «Docent», abans que
+# «Professor»: en algun idioma es diuen igual.
+TITOLS_EXCEL = marca((
+    'Codi', 'Nom', 'Departament', 'Bloc', 'Hores al dia', 'Grup', 'Matèria', 'Docent', 'Professor', 'Hores',
+    'Repartiment', 'Alhora', 'Aula', 'Trimestre', 'Càrrec', 'Compta com', 'Nom del grup', 'Nom de la matèria',
+    'Nom del professorat', 'Torn', 'Horari', 'Comença a primera', 'Assignades', 'Previstes', 'Caben', 'Estat',
+    'Desdoblament de', 'Classe', 'Càrrecs lectius', 'Reunions', 'Altres de permanència', 'Guàrdies', 'Permanència',
+    'Màxim', 'Número', 'Inici', 'Final', 'Tipus', 'Regla', 'Matèria o departament', 'Dia', 'Valor',
+    'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dia lliure', 'Part lliure', 'Sense primera hora',
+    'Sense última hora', 'Hores obligatòries', 'Lliure obligatori', 'Primera i última obligatòries', 'Compliment',
+    'Nom i cognoms', 'Cognoms'))
+
 # Fila d'exemple i explicació de cada columna de les plantilles.
-EXEMPLE = 'Exemple:'
-AJUDA_BLOC = ('Un departament (Informàtica) o un grup d\'estudis que comparteixen horaris i professorat (ESO i '
-              'Batxillerat). Si no existeix, es crea. Buit: el bloc triat.')
+EXEMPLE = marca('Exemple:')
+AJUDA_BLOC = marca('Un departament (Informàtica) o un grup d\'estudis que comparteixen horaris i professorat (ESO i '
+                   'Batxillerat). Si no existeix, es crea. Buit: el bloc triat.')
 AJUDES = {
-    'professorat': {'codi': ('P001', 'El codi del docent. Si ja hi és, se n\'actualitzen el nom i el departament.'),
-                    'nom': ('Maria Puig Soler', 'Nom i cognoms del docent. Sense DNI.'),
-                    'departament': ('Matemàtiques', 'El departament. Es pot deixar buit.')},
-    'grups': {'codi': ('1ESOA', 'El codi del grup.'), 'nom': ('1r d\'ESO A', 'El nom del grup.'),
+    'professorat': {'codi': ('P001', marca('El codi del docent. Si ja hi és, se n\'actualitzen el nom i el departament.')),
+                    'nom': ('Maria Puig Soler', marca('Nom i cognoms del docent. Sense DNI.')),
+                    'departament': (marca('Matemàtiques'), marca('El departament. Es pot deixar buit.'))},
+    'grups': {'codi': ('1ESOA', marca('El codi del grup.')), 'nom': (marca('1r d\'ESO A'), marca('El nom del grup.')),
               'bloc': ('ESO i Batxillerat', AJUDA_BLOC)},
-    'materies': {'codi': ('MAT', 'El codi de la matèria o mòdul.'), 'nom': ('Matemàtiques', 'El nom.'),
-                 'departament': ('Matemàtiques', 'El departament.'),
-                 'hores_dia': ('2', 'Hores seguides que se\'n fan el mateix dia: 1, 2 o 3. Buit: 1 a ESO i Batxillerat '
-                                    'i 2 als cicles.'),
+    'materies': {'codi': ('MAT', marca('El codi de la matèria o mòdul.')), 'nom': (marca('Matemàtiques'), marca('El nom.')),
+                 'departament': (marca('Matemàtiques'), marca('El departament.')),
+                 'hores_dia': ('2', marca('Hores seguides que se\'n fan el mateix dia: 1, 2 o 3. Buit: 1 a ESO i Batxillerat '
+                                    'i 2 als cicles.')),
                  'bloc': ('ESO i Batxillerat', AJUDA_BLOC)},
-    'aules': {'codi': ('A01', 'El codi de l\'aula.'), 'nom': ('Aula de 1r A', 'El nom o una descripció.')},
+    'aules': {'codi': ('A01', marca('El codi de l\'aula.')), 'nom': (marca('Aula de 1r A'), marca('El nom o una descripció.'))},
 }
+
+
+_EXEMPLES = tuple(e.replace('\u00a0', ' ') for e in en_tots(EXEMPLE))
 
 
 def _text(valor):
@@ -48,7 +66,7 @@ def _text(valor):
 def _cella(valor):
     """El text d'una cel·la importada. El que és només un exemple de la plantilla es considera buit."""
     text = _text(valor)
-    return '' if text.startswith(EXEMPLE) else text
+    return '' if text.replace('\u00a0', ' ').startswith(_EXEMPLES) else text
 
 
 def _capcalera(valor):
@@ -56,6 +74,25 @@ def _capcalera(valor):
     text = unicodedata.normalize('NFKD', _text(valor))
     text = ''.join(c for c in text if not unicodedata.combining(c))
     return ' '.join(text.lower().split())
+
+
+def accepta(valors):
+    """{com s'escriu, en qualsevol idioma: valor}, a partir de {com es diu en català: valor}. Si xoquen, mana el català."""
+    resultat = {}
+    for idioma in reversed(range(len(en_tots('')))):
+        for nom in reversed(valors):
+            resultat[_capcalera(en_tots(nom)[idioma])] = valors[nom]
+    return resultat
+
+
+@lru_cache
+def _titols_coneguts():
+    return accepta({titol: _capcalera(titol) for titol in TITOLS_EXCEL})
+
+
+def capcalera_de(fila):
+    """Els títols d'una fila, com `_capcalera`. Els que el programa escriu en un altre idioma, passats al català."""
+    return [_titols_coneguts().get(x, x) for x in map(_capcalera, fila)]
 
 
 class _TaulaHTML(HTMLParser):
@@ -119,12 +156,12 @@ def importa(db, taula, contingut, bloc=''):
 
 def importa_files(db, taula, files, bloc=''):
     for inici, fila in enumerate(files[:10]):
-        capcalera = [_capcalera(x) for x in fila]
+        capcalera = capcalera_de(fila)
         columna_codi = next((c for c in COLUMNES_CODI[taula] if c in capcalera), None)
         if columna_codi:
             break
     else:
-        raise Error(t('No trobo la columna del codi. S\'ha de dir «{0}».', COLUMNES_CODI[taula][-1].capitalize()))
+        raise Error(t('No trobo la columna del codi. S\'ha de dir «{0}».', t('Codi')))
 
     # Només es llegeixen els camps que desem: la resta (DNI…) es descarta aquí.
     posicions = {'codi': capcalera.index(columna_codi)}
@@ -132,7 +169,7 @@ def importa_files(db, taula, files, bloc=''):
         if taula == 'professorat' and camp == 'nom':
             continue
         for i, titol in enumerate(capcalera):
-            if titol in (camp, _capcalera(TITOLS.get(camp, camp))) or (camp == 'nom' and titol.startswith('nom')):
+            if titol in (camp, _capcalera(TITOLS[camp])) or (camp == 'nom' and titol.startswith('nom')):
                 posicions[camp] = i
                 break
     nom_docent = _columnes_nom_docent(capcalera) if taula == 'professorat' else []
@@ -146,6 +183,8 @@ def importa_files(db, taula, files, bloc=''):
             if not valors['codi']:
                 resultat['saltada'] += any(_cella(x) for x in fila)
                 continue
+            if _capcalera(valors.get('hores_dia', '')) in PER_DEFECTE:
+                valors['hores_dia'] = ''
             valors['codi'] = next((c for c, in db.execute(f'select codi from {taula}')
                                    if c.casefold() == valors['codi'].casefold()), valors['codi'])
             existeix = db.execute(f'select 1 from {taula} where codi=?', (valors['codi'],)).fetchone()
@@ -159,6 +198,9 @@ def importa_files(db, taula, files, bloc=''):
                     valors['bloc'] = bloc
             resultat[desa(db, taula, valors)] += 1
     return resultat
+
+
+PER_DEFECTE = accepta({marca('per defecte'): ''})
 
 
 def escriu_full(full, titols, files):
@@ -185,23 +227,24 @@ def desa_llibre(llibre):
 def plantilla_amb_exemple(titol, columnes, instruccions=()):
     """Plantilla amb les capçaleres, una fila d'exemple i l'explicació de cada columna.
 
-    `columnes` és una llista de (títol, exemple, explicació).
+    `columnes` és una llista de (títol, exemple, explicació), en català: aquí es tradueixen.
     """
+    columnes = [[t(x) for x in columna] for columna in columnes]
     llibre = openpyxl.Workbook()
     full = llibre.active
-    full.title = titol
-    escriu_full(full, [t for t, _, _ in columnes], [[f'{EXEMPLE} {e}' for _, e, _ in columnes]])
+    full.title = t(titol)
+    escriu_full(full, [nom for nom, _, _ in columnes], [[f'{t(EXEMPLE)} {e}' for _, e, _ in columnes]])
     for cella, (_, _, explicacio) in zip(full[1], columnes):
         cella.comment = Comment(explicacio, 'Horaria')
     for cella in full[2]:
         cella.font = Font(italic=True, color='808080')
-    ajuda = llibre.create_sheet('Instruccions')
+    ajuda = llibre.create_sheet(t('Instruccions'))
     ajuda.column_dimensions['A'].width = 110
-    for text in ('La fila 2 és només un exemple: el programa no la importa. Escriu-hi a sobre o a sota.',
-                 *(f'{t}: {explicacio}' for t, _, explicacio in columnes), *instruccions):
+    for text in (t('La fila 2 és només un exemple: el programa no la importa. Escriu-hi a sobre o a sota.'),
+                 *(t('{0}: {1}', nom, explicacio) for nom, _, explicacio in columnes), *map(t, instruccions)):
         ajuda.append([text])
     return desa_llibre(llibre)
 
 
 def plantilla(taula):
-    return plantilla_amb_exemple(taula, [(titol_de(c), *AJUDES[taula][c]) for c in CAMPS[taula]])
+    return plantilla_amb_exemple(LLISTES[taula], [(TITOLS[c], *AJUDES[taula][c]) for c in CAMPS[taula]])

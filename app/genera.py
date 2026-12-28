@@ -952,21 +952,21 @@ def llista_de_sessions(db):
         'trimestre': 0}
     if totes:
         guardies = sense_grup.reparteix(db)[0]
-        totes += [sense(b, d, f, 'Guàrdia', p) for b, d, f, p in guardies]
+        totes += [sense(b, d, f, t('Guàrdia'), p) for b, d, f, p in guardies]
         totes += [sense('', d, f, carrec, p) for d, f, p, carrec in sense_grup.collocacio(db, guardies)[0]]
         for r in sense_grup.reunions(db):
             docents = [p for p, in db.execute('select codi from professorat where departament=? order by codi',
                                               (r['departament'],))]
-            totes.append(sense('', r['dia'], r['franja'], f'Reunió de departament {r["departament"]}',
+            totes.append(sense('', r['dia'], r['franja'], t('Reunió de departament {0}', r['departament']),
                                ', '.join(docents)))
         totes += [sense('', r['dia'], franja, r['nom'],
-                        'Tot el professorat' if r['tots'] else ', '.join(r['docents']))
+                        t('Tot el professorat') if r['tots'] else ', '.join(r['docents']))
                   for r in sense_grup.fixes(db) for franja in r['franges']]
     sessions = sorted((s for s in totes if s['franja'] in franges),
                       key=lambda s: (s['bloc'], s['dia'], franges[s['franja']][0], s['grup'], s['trimestre']))
     noms = noms_docents(db)
     return (['Bloc', 'Dia', 'Inici', 'Final', 'Grup', 'Matèria', 'Professor', 'Aula', 'Nom del professorat',
              'Trimestre'],
-            [[s['bloc'], DIES[s['dia']], franges[s['franja']][1]['inici'], franges[s['franja']][1]['final'],
+            [[s['bloc'], t(DIES[s['dia']]), franges[s['franja']][1]['inici'], franges[s['franja']][1]['final'],
               s['grup'], s['materia'], s['profs'], s['aula'], noms_de(s['profs'], noms), s['trimestre'] or '']
              for s in sessions])

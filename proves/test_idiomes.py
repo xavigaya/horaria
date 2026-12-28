@@ -6,7 +6,7 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import idiomes
+from app import exporta, idiomes, importa
 from app.dades import Error
 
 APP = Path(idiomes.__file__).parent
@@ -106,7 +106,7 @@ def textos_del_motor():
             elif nom == 'marca':
                 que = node.args[0]
                 valors = que.values if isinstance(que, ast.Dict) else getattr(que, 'elts', [que])
-                trobats |= {v.value for v in valors}
+                trobats |= {v.value for v in valors if isinstance(v, ast.Constant)}
     return trobats
 
 
@@ -128,6 +128,22 @@ class ProvesIdiomes(unittest.TestCase):
                 if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', '')) == 'Error':
                     directes = [a for a in node.args if isinstance(a, (ast.Constant, ast.JoinedStr))]
                     self.assertEqual(directes, [], f'{fitxer.name}:{node.lineno}')
+
+    def test_els_excel_es_poden_reconeixer_en_tots_els_idiomes(self):
+        for codi in idiomes.IDIOMES:
+            idiomes.posa(codi)
+            self.addCleanup(idiomes.posa, 'ca')
+            for noms in (exporta.FULLS.values(), exporta.REGLES, importa.TITOLS_EXCEL):
+                traduits = [importa._capcalera(idiomes.t(nom)) for nom in noms if nom != 'Professor']
+                self.assertEqual(len(set(traduits)), len(traduits), codi)  # si es digués igual, no se sabria quin és
+            for nom in (*exporta.FULLS.values(), 'Horari', 'Problemes pendents', 'Instruccions'):
+                self.assertLessEqual(len(idiomes.t(nom)), 31)  # el màxim d'un full d'Excel
+        # El mateix títol no pot voler dir coses diferents en dos idiomes.
+        for noms in (exporta.FULLS.values(), exporta.REGLES, importa.TITOLS_EXCEL):
+            vol_dir = importa.accepta({nom: nom for nom in noms})
+            for nom in noms:
+                for escrit in idiomes.en_tots(nom):
+                    self.assertIn(vol_dir[importa._capcalera(escrit)], (nom, 'Docent') if nom == 'Professor' else (nom,))
 
     def test_les_traduccions_conserven_valors_etiquetes_i_espais(self):
         peces = lambda text: sorted(re.findall(r'\{\d+\}|</?\w+[^>]*>', text))

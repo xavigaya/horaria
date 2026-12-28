@@ -8,7 +8,7 @@ import re
 
 from . import carrega, importa
 from .dades import Error
-from .idiomes import marca, t
+from .idiomes import en_tots, marca, t
 
 DIES = marca(('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'))
 PARTS = marca({'mati': 'Matí', 'tarda': 'Tarda', 'dia': 'Tot el dia'})
@@ -20,7 +20,7 @@ CAMPS = ('hores', 'lliure_dia', 'lliure_part', 'sense_primera', 'sense_ultima',
 # Columnes de l'Excel. El «Nom» i el «Compliment» són només per llegir.
 TITOLS = ('Codi', 'Nom', *DIES, 'Dia lliure', 'Part lliure', 'Sense primera hora', 'Sense última hora',
           'Hores obligatòries', 'Lliure obligatori', 'Primera i última obligatòries', 'Compliment')
-INSTRUCCIONS = (
+INSTRUCCIONS = marca((
     'Una fila per docent. Deixa la fila buida si no demana res: el programa no hi canvia res.',
     'Dilluns a Divendres: les hores que es volen lliures, amb l\'hora en què comencen i separades per comes. '
     'Per exemple: 8:40, 9:35',
@@ -28,7 +28,7 @@ INSTRUCCIONS = (
     'Sense primera hora i Sense última hora: Matí o Tarda.',
     'Les columnes «obligatòries» són per a la direcció: Sí si s\'ha de complir sempre.',
     'No s\'hi han de posar mai els motius.',
-)
+))
 
 
 # --- Desar i llegir --------------------------------------------------------------------------
@@ -191,7 +191,7 @@ def files(db):
     inicis = {f['num']: f['inici'] for f in ara['franges']}
 
     def si(valor):
-        return 'Sí' if valor else ''
+        return t('Sí') if valor else ''
 
     resultat = []
     for docent in ara['docents']:
@@ -199,10 +199,10 @@ def files(db):
         fila = [docent['codi'], docent['nom']]
         if d:
             fila += [', '.join(inicis[n] for dia, n in d['hores'] if dia == i and n in inicis) for i in range(len(DIES))]
-            fila += [DIES[d['lliure_dia']] if d['lliure_dia'] is not None else '', PARTS.get(d['lliure_part'], ''),
-                     VORES.get(d['sense_primera'], ''), VORES.get(d['sense_ultima'], ''),
+            fila += [t(DIES[d['lliure_dia']]) if d['lliure_dia'] is not None else '', t(PARTS.get(d['lliure_part'], '')),
+                     t(VORES.get(d['sense_primera'], '')), t(VORES.get(d['sense_ultima'], '')),
                      si(d['obliga_hores']), si(d['obliga_lliure']), si(d['obliga_vores']),
-                     '' if fallen is None else 'No: ' + ', '.join(fallen) if fallen else 'Tot']
+                     '' if fallen is None else t('No: {0}', ', '.join(fallen)) if fallen else t('Tot')]
         else:
             fila += [''] * (len(TITOLS) - 2)
         resultat.append(fila)
@@ -215,11 +215,12 @@ def importa_excel(db, contingut):
 
 
 def importa_files(db, full, maxim=None):
+    dies_escrits = [[importa._capcalera(nom) for nom in en_tots(dia)] for dia in DIES]
     for inici, fila in enumerate(full[:10]):
-        capcalera = [importa._capcalera(x) for x in fila]
+        capcalera = importa.capcalera_de(fila)
         # També serveixen les columnes d'un formulari, com «Hores lliures [Dilluns]».
-        dies = {i: n for n, dia in enumerate(DIES) for i, t in enumerate(capcalera)
-                if t == dia.lower() or f'[{dia.lower()}]' in t}
+        dies = {i: n for n, dia in enumerate(DIES) for i, titol in enumerate(capcalera)
+                if titol == dia.lower() or any(f'[{nom}]' in titol for nom in dies_escrits[n])}
         if 'codi' in capcalera and dies:
             break
     else:
@@ -236,10 +237,10 @@ def importa_files(db, full, maxim=None):
     codis = {c.casefold(): c for c, in db.execute('select codi from professorat')}
     num_de = {f['inici']: f['num'] for f in _classes(db)}
     abans = totes(db)
-    dia_de = {'': None, **{importa._capcalera(d): i for i, d in enumerate(DIES)}}
-    part_de = {'mati': 'mati', 'tarda': 'tarda', 'tot el dia': 'dia', 'dia': 'dia', '': ''}
-    vora_de = {'mati': 'mati', 'tarda': 'tarda', '': '', 'no': ''}
-    si_no = {'si': True, 'x': True, '1': True, 'no': False, '0': False, '': False}
+    dia_de = {'': None, **importa.accepta({d: i for i, d in enumerate(DIES)})}
+    part_de = {'dia': 'dia', '': '', **importa.accepta({nom: part for part, nom in PARTS.items()})}
+    vora_de = {'': '', **importa.accepta({'No': '', **{nom: vora for vora, nom in VORES.items()}})}
+    si_no = {'x': True, '1': True, '0': False, '': False, **importa.accepta({'Sí': True, 'No': False})}
 
     bones, errors, vistes = [], [], set()
     for numero, fila in enumerate(full[inici + 1:], inici + 2):
