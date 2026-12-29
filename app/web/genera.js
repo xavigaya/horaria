@@ -443,9 +443,7 @@ $('travessa').onchange = () => desa('/api/esbarjo', {bloc: $('bloc').value, trav
 $('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/guardies',
   {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
-async function generaHorari(tots) {
-  const quantes = Number($('quantes-propostes').value);
-  const bloc = $('bloc').value;
+async function generaHorari(tots, bloc, quantes) {
   const obert = horari;
   generants.add(obert);
   aparcaPropostes();
@@ -478,29 +476,31 @@ async function generaHorari(tots) {
 }
 // Tornar a generar esborra els retocs fets a mà: abans es demana.
 async function demanaGenerar(tots) {
-  const retocats = generacio.retocats.filter(b => tots || b === $('bloc').value);
+  const bloc = $('bloc').value;  // es genera el que hi havia triat en clicar, encara que canviï mentre es comprova
+  const quantes = Number($('quantes-propostes').value);
+  const retocats = generacio.retocats.filter(b => tots || b === bloc);
   // Amb més d'una proposta no se substitueix l'horari, però sí les propostes que hi havia.
-  if ($('quantes-propostes').value !== '1') {
+  if (quantes !== 1) {
     const obert = horari;
-    const retocsDesats = await demana(adreca('/api/propostes/retocats', tots ? {} : {bloc: $('bloc').value}));
+    const retocsDesats = await demana(adreca('/api/propostes/retocats', tots ? {} : {bloc}));
     if (horari !== obert || generants.has(obert)) return;  // mentrestant s'ha canviat d'horari o s'ha clicat dos cops
-    if (!retocsDesats.length) return generaHorari(tots);
+    if (!retocsDesats.length) return generaHorari(tots, bloc, quantes);
     return dialeg({
       titol: t`Es perdran els retocs`,
       text: t`Una de les propostes que hi ha guarda els retocs fets a mà a l'horari de ${retocsDesats.join(', ')}. Si en generes de noves, es perden. Abans es desa una còpia de seguretat.`,
       boto: t`Torna a generar`,
       perill: true,
-      fes: async () => { generaHorari(tots); return t`Generant…`; },
+      fes: async () => { generaHorari(tots, bloc, quantes); return t`Generant…`; },
     });
   }
-  if (!retocats.length) return generaHorari(tots);
+  if (!retocats.length) return generaHorari(tots, bloc, quantes);
   dialeg({
     titol: t`Es perdran els retocs`,
     text: t`Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden.
       Les classes fixades es queden on són. Abans es desa una còpia de seguretat.`,
     boto: t`Torna a generar`,
     perill: true,
-    fes: async () => { generaHorari(tots); return t`Generant…`; },
+    fes: async () => { generaHorari(tots, bloc, quantes); return t`Generant…`; },
   });
 }
 $('genera').onclick = () => demanaGenerar(false).catch(error => avisa(error.message, true));
