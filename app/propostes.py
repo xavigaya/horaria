@@ -51,6 +51,18 @@ def _blocs(horari):
     return [g[0] for g in horari['generat']]
 
 
+def _origen(horari):
+    """Amb quines dades i opcions es va fer cada bloc. Dos horaris iguals poden no estar igual d'al dia."""
+    return sorted([bloc, sense_forats, empremta] for bloc, _, sense_forats, empremta, _ in horari['generat'])
+
+
+def _empremta(db, bloc):
+    try:
+        return plantejament.empremta(plantejament.problema(db, bloc))
+    except Error:  # ja no es podria generar: per exemple, s'han tret totes les seves assignacions
+        return None
+
+
 def _sense(d_ara, horari):
     """Els blocs que ara tenen horari i, amb aquest, es quedarien sense."""
     return [b for b in _blocs(d_ara) if b not in _blocs(horari)]
@@ -79,10 +91,10 @@ def llista(db, bloc, empremta):
         return None
     abast = horaris[0]['bloc']
     d_ara = anterior.d_ara(db, abast)
-    ara = _signatura(d_ara)
-    empremtes = {b: plantejament.empremta(plantejament.problema(db, b)) for b in blocs}
+    ara = _signatura(d_ara), _origen(d_ara)
+    empremtes = {b: _empremta(db, b) for b in blocs}
     return {'blocs': blocs, 'valides': files[-1][3] == empremta(db, abast),
-            'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': _signatura(h) == ara,
+            'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': (_signatura(h), _origen(h)) == ara,
                        'sense': _sense(d_ara, h), 'falten': [b for b in blocs if b not in _blocs(h)],
                        'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades
                       for f, h, resum in zip(files, horaris, _resums(db, horaris))]}

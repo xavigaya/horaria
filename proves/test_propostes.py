@@ -8,7 +8,7 @@ from unittest import mock
 import openpyxl
 from test_genera import BLOC, CICLES, Escola
 
-from app import dades, desiderates, exporta, genera, horaris, motor, propostes, retocs, sense_grup, vistes
+from app import anterior, dades, desiderates, exporta, genera, horaris, motor, plantejament, propostes, retocs, sense_grup, vistes
 
 
 @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
@@ -97,6 +97,27 @@ class ProvesPropostes(Escola):
         ll = self.llista()
         self.assertTrue(ll['valides'])
         self.assertEqual([f['antiga'] for f in ll['files']], [True, False, False])
+
+    def test_un_bloc_que_ja_no_te_assignacions_no_atura_la_consulta(self):
+        genera.genera(self.db)
+        with self.db:
+            self.db.execute('delete from carrega where grup in (select codi from grups where bloc=?)', (CICLES,))
+        genera.genera(self.db, None, quantes=2)
+        files = self.llista()['files']
+        self.assertEqual([(f['antiga'], f['sense']) for f in files], [(True, []), (False, [CICLES]), (False, [CICLES])])
+        self.tria(files[1]['id'], [CICLES])
+
+    def test_el_mateix_horari_fet_amb_les_dades_d_ara_es_pot_posar(self):
+        genera.genera(self.db, BLOC)
+        with self.db:
+            self.db.execute("update generat set empremta='antiga' where bloc=?", (BLOC,))
+            nou = anterior.d_ara(self.db, BLOC)
+            nou['generat'] = [[*g[:3], plantejament.empremta(plantejament.problema(self.db, BLOC)), 0] for g in nou['generat']]
+            propostes.desa(self.db, BLOC, [nou], genera.empremta(self.db, BLOC))
+        vella, nova = self.llista()['files']
+        self.assertEqual((vella['en_us'], nova['en_us']), (True, False))
+        self.tria(nova['id'])
+        self.assertFalse(vistes.estat(self.db, BLOC)['generat']['canviat'])
 
     def test_un_carrec_mogut_a_ma_tambe_fa_que_sigui_un_altre_horari(self):
         genera.genera(self.db, BLOC)
