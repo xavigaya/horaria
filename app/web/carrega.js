@@ -326,9 +326,12 @@ function formulariFranja(f) {
 }
 
 function esborraFranja(f) {
+  const usos = feina.usos_franja[f.num];
+  const avis = usos ? t`Atenció, s'hi fa servir:` + `\n${usos.map(u => `· ${u}`).join('\n')}\n`
+    + t`Deixarà de comptar, però no s'esborra: torna si crees una altra franja amb el número ${f.num}.` + '\n\n' : '';
   dialeg({
     titol: t`Esborrar la franja ${f.num}?`,
-    text: t`${f.inici}–${f.final}. Abans es desa una còpia de seguretat.`,
+    text: avis + t`${f.inici}–${f.final}. Abans es desa una còpia de seguretat.`,
     boto: t`Esborra`,
     perill: true,
     fes: () => canviaFeina('/api/franja/esborra', {num: f.num}, t`S'ha esborrat la franja.`),

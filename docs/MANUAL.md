@@ -162,6 +162,8 @@ Són les hores del dia, de dilluns a divendres, iguals per a tots els blocs. Cad
 
 El programa ja en porta unes de partida: revisa que siguin les del teu centre.
 
+En esborrar una franja, el programa diu què s'hi fa servir (classes, desiderates, reunions…). Això deixa de comptar, però no s'esborra: torna si crees una altra franja amb el mateix número.
+
 ### Assignacions
 
 ![Pestanya Assignacions](img/03-carrega.png)
@@ -485,6 +487,10 @@ Ves a **Còpies de seguretat** i recupera la d'abans del canvi. A «Retoca» pot
 ### Diu que uns codis només es diferencien per les majúscules
 
 L'horari es va fer amb una versió antiga, que deixava crear codis com `P1` i `p1`. El programa no els ajunta mai pel seu compte. Si són la mateixa persona, grup, matèria o aula, passa les classes a un dels dos i esborra l'altre. Mentrestant, cada classe va al codi escrit exactament igual.
+
+### Diu que un codi no existeix però encara surt en algun lloc
+
+Ve d'una versió antiga o d'un fitxer modificat fora del programa. L'avís de «Dades» diu on surt. Corregeix-ho allà. Si no ho trobes a la pantalla, crea el codi amb el mateix nom i esborra'l: així se'n van les restes.
 
 ### No trobo el programa obert
 

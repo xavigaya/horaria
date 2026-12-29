@@ -91,6 +91,31 @@ def esborra_franja(db, num):
         db.execute('delete from franja where num=?', (num,))
 
 
+def usos_de_les_franges(db):
+    """{número de franja: on es fa servir}, per dir-ho abans d'esborrar-la.
+
+    En esborrar una franja, tot això no s'esborra: queda amagat, i torna si es recrea el número.
+    """
+    from . import desiderates, genera, sense_grup  # aquí dins: fan servir aquest mòdul
+
+    demanades = [{franja for _, franja in d['hores']} for d in desiderates.totes(db).values()]
+    a_certes_hores = [{franja for _, franja in hores} for hores in genera.vetades(db).values()]
+    recomptes = (  # on surt, i les franges de cada cosa que hi surt
+        (t('Horari generat'), [{f} for f, in db.execute('select franja from sessio')]),
+        (t('Desiderates'), demanades),
+        (t('Reunions'), [{r['franja']} for r in sense_grup.reunions(db)] + [set(r['franges']) for r in sense_grup.fixes(db)]),
+        (t('Matèries a certes hores'), a_certes_hores),
+        (t('Hores de càrrec posades a mà'), [{f} for f, in db.execute('select franja from carrec_fix')]),
+        (t('Grups que hi comencen o acaben'), [set(f) for f in db.execute('select desde, fins from grup_config')]),
+    )
+    usos = {}
+    for f in franges(db):
+        linies = [f'{on}: {quants}' for on, coses in recomptes if (quants := sum(f['num'] in c for c in coses))]
+        if linies:
+            usos[f['num']] = linies
+    return usos
+
+
 def hores_del_grup(classes, torn, desde=None, fins=None):
     """Les franges en què un grup pot tenir classe: les del seu torn, retallades si s'ha demanat."""
     inicis = {f['num']: f['inici'] for f in classes}
@@ -555,4 +580,4 @@ def tot(db):
     from . import carrecs  # aquí dins: fa servir aquest mòdul
 
     return {'assignacions': assignacions(db), 'franges': franges(db), 'quadre': quadre(db),
-            'carrecs': carrecs.tots(db)}
+            'carrecs': carrecs.tots(db), 'usos_franja': usos_de_les_franges(db)}

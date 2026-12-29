@@ -17,7 +17,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Donats per bons.
 - **Fase 9: idiomes** (català, castellà, anglès i francès). Primera part programada, pendent que la provis.
 - **Manual d'utilització, llicència AGPL-3.0 i repositori públic** (29/12/2026). El manual és a [docs/MANUAL.md](docs/MANUAL.md).
-- **Revisió del codi** (29/12/2026). Corregit: horaris generats amb dades que han canviat, còpies malmeses, codis que només es diferencien per les majúscules, recuperació dels codis d'iEduca i restriccions que quedaven en esborrar. Va en el codi, encara no en cap instal·lador. Les millores d'estructura estan pendents de decidir.
+- **Revisió del codi** (29/12/2026). Corregit: horaris generats amb dades que han canviat, còpies malmeses, codis que només es diferencien per les majúscules, recuperació dels codis d'iEduca i restriccions que quedaven en esborrar. Va en el codi, encara no en cap instal·lador. Afegit després: la base de dades mateixa rebutja codis repetits, s'avisa dels codis que falten i del que queda amagat en esborrar una franja. Pendent de decidir: partir `genera.py` i ajuntar validacions.
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria

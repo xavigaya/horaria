@@ -7,7 +7,7 @@ import urllib.request
 
 from test_dades import Base, excel
 
-from app import carrega, dades, exporta, servidor
+from app import carrega, dades, desiderates, exporta, genera, sense_grup, servidor
 
 BLOC = 'ESO i Batxillerat'
 
@@ -32,6 +32,35 @@ class ProvesFranges(Base):
         self.db.close()
         self.db = dades.obre(self.cami)
         self.assertEqual(len(carrega.franges(self.db)), 15)
+
+    def test_es_diu_que_quedara_amagat_en_esborrar_una_franja(self):
+        dades.afegeix_bloc(self.db, 'ESO')
+        with self.db:
+            for codi in ('P1', 'P2'):
+                dades.desa(self.db, 'professorat', {'codi': codi, 'departament': 'Mates'}, 'nova')
+            dades.desa(self.db, 'materies', {'codi': 'MAT', 'bloc': 'ESO'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': '1A', 'bloc': 'ESO'}, 'nova')
+        self.assertEqual(carrega.tot(self.db)['usos_franja'], {})
+        for codi in ('P1', 'P2'):
+            desiderates.desa(self.db, {'codi': codi, 'hores': [[0, 2], [1, 2]]})
+        sense_grup.desa_reunio(self.db, {'departament': 'Mates', 'dia': '0', 'franja': '2'})
+        sense_grup.desa_fixa(self.db, {'nom': 'Llarga', 'dia': '1', 'franja': '1', 'durada': '2', 'docents': ['P1']})
+        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 2], [1, 2]]})
+        with self.db:
+            self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P1', 'Tutoria', 0, 2, 'ESO')")
+            self.db.execute("insert into sessio(bloc, dia, franja, grup, materia, profs, aula) values('ESO', 0, 2, '1A', 'MAT', 'P1', '')")
+            self.db.execute("insert into grup_config(codi, desde, fins) values('1A', 2, 4)")
+        usos = carrega.tot(self.db)['usos_franja']
+        self.assertEqual(usos[2], ['Horari generat: 1', 'Desiderates: 2', 'Reunions: 2', 'Matèries a certes hores: 1',
+                                   'Hores de càrrec posades a mà: 1', 'Grups que hi comencen o acaben: 1'])
+        self.assertEqual((usos[1], usos[4]), (['Reunions: 1'], ['Grups que hi comencen o acaben: 1']))
+
+        abans = [x for x in self.db.iterdump() if 'INTO "franja"' not in x]  # i és veritat que tot torna
+        franja = next(f for f in carrega.franges(self.db) if f['num'] == 2)
+        carrega.esborra_franja(self.db, 2)
+        self.assertEqual([x for x in self.db.iterdump() if 'INTO "franja"' not in x], abans)
+        carrega.desa_franja(self.db, franja, 'nova')
+        self.assertEqual(carrega.tot(self.db)['usos_franja'], usos)
 
     def test_dues_franges_no_es_poden_trepitjar(self):
         with self.assertRaisesRegex(dades.Error, 'trepitja'):
