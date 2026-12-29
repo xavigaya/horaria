@@ -57,8 +57,11 @@ def _primera_copia_bona(fitxer):
     return None
 
 
-def tots(carpeta):
-    """Els horaris que hi ha, i els malmesos: els que no es poden llegir però tenen alguna còpia bona."""
+def tots(carpeta, amb_malmesos=True):
+    """Els horaris que hi ha, i els malmesos: els que no es poden llegir però tenen alguna còpia bona.
+
+    Buscar-la pot ser lent: sense `amb_malmesos`, no es fa.
+    """
     bons, malmesos = [], []
     for fitxer in sorted(carpeta.glob('*.db')):
         if not _ID.match(fitxer.stem):
@@ -71,14 +74,14 @@ def tots(carpeta):
             horari = None
         if horari:
             bons.append(horari)
-        elif de_la_copia := _primera_copia_bona(fitxer):
+        elif amb_malmesos and (de_la_copia := _primera_copia_bona(fitxer)):
             malmesos.append({'id': fitxer.stem, 'institut': de_la_copia['institut'] or fitxer.stem,
                              'curs': de_la_copia['curs'], 'malmes': True})
     return sorted(bons, key=lambda h: (h['curs'], h['institut'].casefold()), reverse=True), malmesos
 
 
 def llista(carpeta):
-    return tots(carpeta)[0]
+    return tots(carpeta, amb_malmesos=False)[0]
 
 
 def _revisa(carpeta, institut, curs, excepte=None):
@@ -89,7 +92,8 @@ def _revisa(carpeta, institut, curs, excepte=None):
     anys = re.fullmatch(r'(\d{4})-(\d{4})', curs)
     if not anys or int(anys[2]) != int(anys[1]) + 1:
         raise Error(t('El curs s\'escriu així: 2027-2028.'))
-    for h in llista(carpeta):
+    bons, malmesos = tots(carpeta)  # un de malmès es pot recuperar: el seu nom no es pot repetir
+    for h in bons + malmesos:
         if h['id'] != excepte and h['curs'] == curs and h['institut'].casefold() == institut.casefold():
             raise Error(t('Ja hi ha un horari de «{0}» per al curs {1}.', h["institut"], curs))
     return institut, curs

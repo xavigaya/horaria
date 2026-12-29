@@ -446,6 +446,18 @@ class ProvesServidorCopies(Base):
             self.assertEqual(json.loads(self.llegeix('/api/horaris')), [])
         self.assertEqual(llegeix.call_count, 1)
 
+    def test_el_nom_d_un_horari_malmes_continua_ocupat(self):
+        carpeta = self.cami.parent
+        horaris.anomena(carpeta, 'prova', 'Institut Inventat', '2026-2027')
+        self.db.close()
+        copies.fes(self.cami, 'manual')
+        self.cami.write_bytes(b'dolent' * 500)
+        with self.assertRaisesRegex(dades.Error, 'Ja hi ha un horari'):
+            horaris.crea(carpeta, 'institut inventat', '2026-2027')
+        with mock.patch.object(copies, 'malmesa') as malmesa:  # si només calen els bons, no es miren les còpies
+            self.assertEqual(horaris.llista(carpeta), [])
+        malmesa.assert_not_called()
+
     def test_una_copia_amb_una_data_impossible_no_fa_nosa(self):
         nom = copies.fes(self.cami, 'manual')
         (copies.carpeta(self.cami) / '20261301-080000-000000-manual.db').write_bytes(b'')
