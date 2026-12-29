@@ -123,11 +123,46 @@ class ProvesMajuscules(Base):
 
     def antiga(self):
         """Una base de dades d'abans, amb codis que només es diferencien per les majúscules."""
+        self.sense_proteccio()
         with self.db:
             for codi in ('P1', 'p1', 'P2'):
                 self.db.execute("insert into professorat values(?,?,'Mates')", (codi, f'Nom de {codi}'))
             self.db.executemany('insert into grups values(?,?,?)', [('1A', 'Primer A', self.BLOC), ('1a', 'Primer a', self.BLOC)])
             self.db.execute("insert into materies(codi, nom, departament, bloc) values('MAT', '', '', ?)", (self.BLOC,))
+
+    def sense_proteccio(self):
+        for taula in dades.CAMPS:
+            self.db.execute(f'drop trigger if exists codi_unic_{taula}')
+
+    def test_la_base_de_dades_mateixa_ho_impedeix(self):
+        for taula in dades.CAMPS:
+            with self.subTest(taula=taula):
+                with self.db:
+                    self.db.execute(f"insert into {taula}(codi, nom) values('X1', 'Bo')")
+                # `insert or replace` és el que fan les versions anteriors: no ha de substituir l'altre
+                for ordre in ('insert', 'insert or replace', 'insert or ignore'):
+                    with self.assertRaisesRegex(sqlite3.IntegrityError, 'majúscules'), self.db:
+                        self.db.execute(f"{ordre} into {taula}(codi, nom) values('x1', 'Dolent')")
+                with self.db:
+                    self.db.execute(f"insert or replace into {taula}(codi, nom) values('X1', 'Canviat')")
+                self.assertEqual(self.db.execute(f'select codi, nom from {taula}').fetchall(), [('X1', 'Canviat')])
+
+    def test_la_proteccio_espera_que_no_hi_hagi_conflictes(self):
+        def protegides():
+            return {n for n, in self.db.execute("select name from sqlite_master where type='trigger'")}
+
+        self.antiga()
+        self.db.close()
+        self.db = dades.obre(self.cami)
+        self.assertEqual(protegides(), {'codi_unic_materies', 'codi_unic_aules'})
+        with self.db:  # mentrestant, es poden continuar editant tots dos
+            dades.desa(self.db, 'professorat', {'codi': 'p1', 'nom': 'Canviat'}, 'edita')
+        for taula, codi in (('professorat', 'p1'), ('grups', '1a')):
+            dades.esborra(self.db, taula, codi)
+        self.db.close()
+        self.db = dades.obre(self.cami)
+        self.assertEqual(len(protegides()), 4)
+        self.assertEqual(self.codis('professorat'), ['P1', 'P2'])
 
     def test_a_ma_no_es_pot_crear_un_codi_ambigu(self):
         for taula in dades.CAMPS:
@@ -192,12 +227,15 @@ class ProvesMajuscules(Base):
     def test_es_diu_quins_xoquen_i_no_es_toca_res(self):
         self.assertEqual(dades.tot(self.db)['ambigus'], [])
         self.antiga()
-        abans = '\n'.join(self.db.iterdump())
+        def files():
+            return [x for x in self.db.iterdump() if x.startswith('INSERT')]
+
+        abans = files()
         self.db.close()
         self.db = dades.obre(self.cami)  # en obrir-la tampoc no es fusiona ni es reanomena res
         self.assertEqual(dades.tot(self.db)['ambigus'],
                          [{'taula': 'professorat', 'codis': ['P1', 'p1']}, {'taula': 'grups', 'codis': ['1A', '1a']}])
-        self.assertEqual('\n'.join(self.db.iterdump()), abans)
+        self.assertEqual(files(), abans)
 
     def test_un_nom_de_grup_repetit_continua_demanant_el_codi(self):
         with self.db:

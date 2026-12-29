@@ -90,6 +90,7 @@ def obre(cami):
         if not db.execute("select 1 from sqlite_master where name='franja'").fetchone():
             db.execute('create table franja(num integer primary key, inici text, final text, tipus text)')
             db.executemany('insert into franja values(?,?,?,?)', FRANGES_INICIALS)
+        _protegeix_codis(db)
     return db
 
 
@@ -137,6 +138,21 @@ class Codis:
 
 def codis(db, taula):
     return Codis(c for c, in db.execute(f'select codi from {taula} order by codi'))
+
+
+def _protegeix_codis(db):
+    """Fa que la base de dades mateixa rebutgi un «p1» si ja hi ha «P1», vingui d'on vingui.
+
+    Una llista que ja té conflictes es deixa com està: es protegeix el primer cop que s'obri sense cap. SQLite només
+    entén les majúscules sense accents; de la resta («Ç1» i «ç1») se n'ocupa `Codis`. És un disparador i no un índex
+    únic perquè les versions anteriors desen amb `insert or replace`, que amb un índex esborraria l'altre codi.
+    """
+    fets = {n for n, in db.execute("select name from sqlite_master where type='trigger'")}
+    for taula in CAMPS:
+        if f'codi_unic_{taula}' not in fets and not codis(db, taula).ambigus():
+            db.execute(f'create trigger if not exists codi_unic_{taula} before insert on {taula} '
+                       f'when exists(select 1 from {taula} where codi=new.codi collate nocase and codi<>new.codi) '
+                       "begin select raise(abort, 'Aquest codi ja hi és amb altres majúscules'); end")
 
 
 def _oblida(db, taula, codi):
