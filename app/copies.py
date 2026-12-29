@@ -61,6 +61,10 @@ def _sencera(db):
             and db.execute("select 1 from sqlite_master where type='table' and name='bloc'").fetchone() is not None)
 
 
+def _es_corrupcio(error):
+    return (getattr(error, 'sqlite_errorcode', None) or 0) & 0xff in _CORRUPTE
+
+
 def _corrupta(cami, copia=False):
     """Si les dades d'un horari o d'una còpia estan espatllades de debò.
 
@@ -70,7 +74,7 @@ def _corrupta(cami, copia=False):
         with closing(_connecta(cami, copia=copia)) as db:
             return not _sencera(db)
     except sqlite3.Error as e:
-        if (getattr(e, 'sqlite_errorcode', None) or 0) & 0xff in _CORRUPTE:
+        if _es_corrupcio(e):
             return True
         raise
 
@@ -179,11 +183,13 @@ def _retira_les_velles(cami):
 def _escriu(memoria, cami):
     """Substitueix les dades d'un horari, d'un sol cop: si falla a mig fer, es queden com estaven."""
     try:
-        if _corrupta(cami):
-            _substitueix(memoria, cami)
-        else:
+        try:
             with closing(sqlite3.connect(cami, timeout=0)) as desti:
                 _aboca(memoria, desti)
+        except sqlite3.Error as e:
+            if not _es_corrupcio(e):
+                raise
+            _substitueix(memoria, cami)
     except (sqlite3.Error, OSError) as e:  # TimeoutError és un OSError
         raise _no_s_ha_pogut() from e
 
@@ -191,20 +197,17 @@ def _escriu(memoria, cami):
 def _substitueix(memoria, cami):
     """Posa un fitxer nou al lloc d'un de malmès: SQLite no pot escriure sobre un que no entén.
 
-    El malmès ja és a les còpies, amb el seu diari. El diari no pot quedar al costat del fitxer nou: l'espatllaria.
+    El malmès ja és a les còpies, amb el seu diari. Aquí SQLite ja ha provat d'obrir-lo per escriure: si tenia un
+    diari, l'ha processat; i ningú més no hi pot tenir res a mig desar, perquè tampoc no l'entendria.
     """
+    if not os.access(cami, os.W_OK):  # canviar-lo per un altre se saltaria el permís
+        raise PermissionError(cami)
     with tempfile.TemporaryDirectory(dir=cami.parent, prefix='recupera-') as temporal:
-        nou, diari = Path(temporal) / 'nou.db', _diari(cami)
+        nou = Path(temporal) / 'nou.db'
         with closing(sqlite3.connect(nou)) as desti:
             _aboca(memoria, desti)
         shutil.copymode(cami, nou)
-        apartat = diari.exists() and diari.rename(Path(temporal) / 'diari')
-        try:
-            os.replace(nou, cami)
-        except OSError:
-            if apartat:
-                apartat.rename(diari)
-            raise
+        os.replace(nou, cami)
 
 
 def _no_s_ha_pogut():

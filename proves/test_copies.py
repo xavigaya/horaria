@@ -228,7 +228,8 @@ class ProvesCopiesMalmeses(Base):
         self.addCleanup(patch.stop)
         with mock.patch.object(copies.os, 'replace', side_effect=[None, OSError]), self.assertRaises(dades.Error):
             copies.recupera(self.cami, bona)
-        self.assertEqual(diari.read_bytes(), b'un diari que no serveix')  # si falla, tot queda al seu lloc
+        self.assertEqual(self.cami.read_bytes(), b'aixo no es cap base de dades' * 100)
+        diari.write_bytes(b'un diari que no serveix')
         for f in copies.carpeta(self.cami).glob('*recuperar*'):
             f.unlink()
         copies.recupera(self.cami, bona)
@@ -250,6 +251,24 @@ class ProvesCopiesMalmeses(Base):
             copies.recupera(self.cami, nom)
         self.assertEqual((self.fitxer(nom).read_bytes(), self.fitxer(nom + '-journal').read_bytes()), contingut)
         copies.recupera(self.cami, bona)
+
+    def test_en_substituir_es_respecten_els_bloquejos_i_els_permisos(self):
+        nom = copies.fes(self.cami, 'manual')
+        self.db.close()
+        self.cami.write_bytes(b'')  # buit: es pot obrir, però no és cap horari
+        with closing(sqlite3.connect(self.cami)) as altra:
+            altra.execute('begin immediate')
+            with mock.patch.object(copies, 'ESPERA', .3), self.assertRaisesRegex(dades.Error, 'no s\'han canviat'):
+                copies.recupera(self.cami, nom)
+        self.assertEqual(self.cami.read_bytes(), b'')
+        dolent = b'aixo no es cap base de dades' * 100
+        self.cami.write_bytes(dolent)
+        self.cami.chmod(0o444)
+        if os.access(self.cami, os.W_OK):
+            self.skipTest('aquest usuari pot escriure a tot arreu')
+        with self.assertRaisesRegex(dades.Error, 'no s\'han canviat'):
+            copies.recupera(self.cami, nom)
+        self.assertEqual(self.cami.read_bytes(), dolent)
 
     def test_recuperar_no_toca_els_fitxers_d_un_altre(self):
         nom = copies.fes(self.cami, 'manual')
