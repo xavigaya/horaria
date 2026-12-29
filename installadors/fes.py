@@ -52,7 +52,10 @@ Priority: optional
 Description: Creador d'horaris per a l'institut
  Funciona a l'ordinador, sense enviar dades enlloc. Inclou el motor FET {FET}.
 """
-LLICENCIES = f"""Horaria inclou aquests programes lliures, sense modificar-los:
+LLICENCIES = f"""Horaria, © 2026 els autors d'Horaria. Llicència AGPL-3.0 (fitxer LICENSE), sense cap garantia.
+Codi font: https://github.com/xavigaya/horaria
+
+Horaria inclou aquests programes lliures, sense modificar-los:
 
 - FET {FET}, de Liviu Lalescu i Volker Dirr. Llicència AGPL-3.0 (fitxer COPYING).
   Codi font: {FET_WEB}/fet-{FET}.tar.xz
@@ -103,6 +106,7 @@ def linux():
             elif nom.endswith('/COPYING'):
                 (doc / 'COPYING').write_bytes(t.extractfile(m).read())
     (doc / 'copyright').write_text(LLICENCIES)
+    shutil.copy(AQUI.parent / 'LICENSE', doc)
     shutil.copy(AQUI / 'horaria.sh', deb / 'usr/bin/horaria')
     shutil.copy(AQUI / 'horaria.desktop', deb / 'usr/share/applications')
     shutil.copy(AQUI / 'horaria.svg', deb / 'usr/share/icons/hicolor/scalable/apps')
@@ -143,6 +147,7 @@ def windows():
     falten = [x for x in FET_WINDOWS if not (motor / x).exists()]
     if falten:
         sys.exit(f'Al FET de Windows hi falta: {", ".join(falten)}')
+    shutil.copy(AQUI.parent / 'LICENSE', win)
     (win / 'LLICENCIES.txt').write_text(LLICENCIES, encoding='utf-8-sig', newline='\r\n')
     ordre, entorn = makensis()
     subprocess.run([ordre, '-V2', f'-DVERSIO={VERSIO}', f'-DORIGEN={win}',

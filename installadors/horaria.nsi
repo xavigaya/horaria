@@ -80,6 +80,7 @@ Section Uninstall
   Delete "$INSTDIR\horaria.pyw"
   Delete "$INSTDIR\horaria.ico"
   Delete "$INSTDIR\LLICENCIES.txt"
+  Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\Desinstalla.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Horaria.lnk"
