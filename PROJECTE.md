@@ -17,7 +17,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Donats per bons.
 - **Fase 9: idiomes** (català, castellà, anglès i francès). Primera part programada, pendent que la provis.
 - **Manual d'utilització, llicència AGPL-3.0 i repositori públic** (29/12/2026). El manual és a [docs/MANUAL.md](docs/MANUAL.md).
-- **Revisió del codi** (29/12/2026). Corregit: horaris generats amb dades que han canviat, còpies malmeses, codis que només es diferencien per les majúscules, recuperació dels codis d'iEduca i restriccions que quedaven en esborrar. Va en el codi, encara no en cap instal·lador. Afegit després: la base de dades mateixa rebutja codis repetits, s'avisa dels codis que falten i del que queda amagat en esborrar una franja. Pendent de decidir: partir `genera.py` i ajuntar validacions.
+- **Revisió del codi** (29/12/2026). Corregit: horaris generats amb dades que han canviat, còpies malmeses, codis que només es diferencien per les majúscules, recuperació dels codis d'iEduca i restriccions que quedaven en esborrar. Va als instal·ladors de la versió 0.10.1. Codex n'ha revisat el codi, i se n'han corregit els avisos. Afegit després: la base de dades mateixa rebutja codis repetits, s'avisa dels codis que falten i del que queda amagat en esborrar una franja. Pendent de decidir: partir `genera.py` i ajuntar validacions.
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria
@@ -50,7 +50,7 @@ L'idioma es tria a «Institut i curs», a dalt a la dreta, i es recorda en aques
 | 9.1 | Totes les pantalles, botons, finestres i ajudes | Programada, pendent de provar |
 | 9.2 | Missatges d'error i avisos del programa, i el Registre | Programada, pendent de provar |
 | 9.3 | Excel: plantilles i descàrregues en l'idioma triat. Els fitxers d'un altre idioma es poden importar igual | Programada, pendent de provar |
-| 9.4 | Guia i instal·ladors (versió 0.10.0) | Programada, pendent de provar a Windows |
+| 9.4 | Guia i instal·ladors (versió 0.10.0) | Programada. La 0.10.1 hi afegeix la revisió del codi |
 
 El que escriu el centre (noms de grups, matèries, docents, blocs) no es tradueix.
 
