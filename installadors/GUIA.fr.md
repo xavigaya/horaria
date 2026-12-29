@@ -6,7 +6,7 @@ Il n'y a rien d'autre à installer. Le moteur qui génère les emplois du temps 
 
 ## Windows 10 ou 11 (64 bits)
 
-1. Ouvrez `Horaria-0.12.0-Windows.exe`.
+1. Ouvrez `Horaria-0.12.1-Windows.exe`.
 2. Si « Windows a protégé votre ordinateur » s'affiche, cliquez sur **Informations complémentaires** puis **Exécuter quand même**. Ce message apparaît car le programme n'est pas signé.
 3. Suivez les étapes. Il n'est pas nécessaire d'être administrateur.
 4. Ouvrez **Horaria** depuis le bureau ou le menu Démarrer. Il s'ouvre dans le navigateur.
@@ -14,7 +14,7 @@ Il n'y a rien d'autre à installer. Le moteur qui génère les emplois du temps 
 ## Linux (Debian 12, Ubuntu 24.04 ou plus récents)
 
 1. Ouvrez un terminal dans le dossier où se trouve le fichier.
-2. Tapez `sudo apt install ./horaria_0.12.0_amd64.deb`. Une connexion internet est nécessaire s'il manque un composant du système.
+2. Tapez `sudo apt install ./horaria_0.12.1_amd64.deb`. Une connexion internet est nécessaire s'il manque un composant du système.
 3. Ouvrez **Horaria** depuis le menu des applications.
 
 ## Changer la langue
