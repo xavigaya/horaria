@@ -100,7 +100,9 @@ def llista(db, bloc, empremta):
     d_ara = anterior.d_ara(db, abast)
     ara = _signatura(d_ara), _origen(d_ara)
     empremtes = {b: _empremta(db, b) for b in blocs}
-    return {'blocs': generats, 'clau': _clau(d_ara), 'valides': files[-1][3] == empremta(db, abast),
+    # Els blocs amb retocs a mà que només són en una d'aquestes propostes: se n'avisa abans de generar-ne de noves.
+    retocats = sorted({g[0] for h in horaris if _signatura(h) != ara[0] for g in h['generat'] if g[4]})
+    return {'blocs': generats, 'retocats': retocats, 'clau': _clau(d_ara), 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': (_signatura(h), _origen(h)) == ara,
                        'es_perd': _es_perd(d_ara, h, horaris), 'falten': [b for b in generats if b not in _blocs(h)],
                        'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades

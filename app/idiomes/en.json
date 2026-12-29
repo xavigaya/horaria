@@ -845,6 +845,7 @@
 "Un fitxer descarregat d'Horaria": "A file downloaded from Horaria",
 "Una cel·la buida no canvia res.": "An empty cell changes nothing.",
 "Una còpia de: {0}": "A copy of: {0}",
+"Una de les propostes que hi ha guarda els retocs fets a mà a l'horari de {0}. Si en generes de noves, es perden. Abans es desa una còpia de seguretat.": "One of the existing proposals holds the adjustments made by hand to the timetable of {0}. If you generate new ones, they are lost. A backup is saved first.",
 "Una fila per cada docent i càrrec.": "One row for each teacher and role.",
 "Una fila per cada matèria i grup.": "One row for each subject and group.",
 "Una fila per docent. Deixa la fila buida si no demana res: el programa no hi canvia res.": "One row per teacher. Leave the row empty if they request nothing: the program changes nothing.",

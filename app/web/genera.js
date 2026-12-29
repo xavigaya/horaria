@@ -68,6 +68,7 @@ function pintaComprovacio() {
 // Els horaris per triar, amb el millor de cada columna destacat. El primer pot ser el que ja hi havia.
 const COLUMNES_PROPOSTA = ['incompleixen', 'buides', 'guardies', 'problemes'];
 let propostesDe = '';
+let retocsDesats = [];  // els blocs amb retocs que només guarda una proposta
 // Mentre se'n llegeixen d'altres o es genera, de les que es veuen no se'n pot posar cap: poden ser d'un altre bloc.
 function aparcaPropostes() {
   const de = `${horari} ${$('bloc').value}`;
@@ -81,6 +82,7 @@ async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada u
 }
 function pintaPropostes(propostes) {
   $('propostes').hidden = !propostes;
+  retocsDesats = propostes?.retocats || [];
   if (!propostes) return;
   const {files, blocs, valides, clau} = propostes;
   $('propostes-titol').textContent = t`Propostes d'horari (${files.length})`;
@@ -479,8 +481,18 @@ async function generaHorari(tots) {
 // Tornar a generar esborra els retocs fets a mà: abans es demana.
 function demanaGenerar(tots) {
   const retocats = generacio.retocats.filter(b => tots || b === $('bloc').value);
-  // Amb més d'una proposta no se substitueix res: ja es triarà.
-  if (!retocats.length || $('quantes-propostes').value !== '1') return generaHorari(tots);
+  // Amb més d'una proposta no se substitueix l'horari, però sí les propostes que hi havia.
+  if ($('quantes-propostes').value !== '1') {
+    if (!retocsDesats.length) return generaHorari(tots);
+    return dialeg({
+      titol: t`Es perdran els retocs`,
+      text: t`Una de les propostes que hi ha guarda els retocs fets a mà a l'horari de ${retocsDesats.join(', ')}. Si en generes de noves, es perden. Abans es desa una còpia de seguretat.`,
+      boto: t`Torna a generar`,
+      perill: true,
+      fes: async () => { generaHorari(tots); return t`Generant…`; },
+    });
+  }
+  if (!retocats.length) return generaHorari(tots);
   dialeg({
     titol: t`Es perdran els retocs`,
     text: t`Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden.

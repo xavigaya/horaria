@@ -122,7 +122,10 @@ class ProvesPropostes(Escola):
         with self.db:
             self.db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
         genera.genera(self.db, BLOC, quantes=2)  # els retocs ja són a la llista: s'hi pot tornar
-        self.assertEqual(self.llista()['files'][1]['es_perd']['retocats'], [])
+        ll = self.llista()
+        self.assertEqual((ll['files'][1]['es_perd']['retocats'], ll['retocats']), ([], []))
+        self.tria(ll['files'][1]['id'])  # ara els retocs només els guarda la primera de la llista
+        self.assertEqual(self.llista()['retocats'], [BLOC])
 
     def test_cada_bloc_conserva_les_seves(self):
         genera.genera(self.db, BLOC, quantes=2)
