@@ -27,9 +27,20 @@ class Control:
 
     def __init__(self):
         self.inici, self.fase, self._atura = time.monotonic(), '', threading.Event()
+        self._pany, self._acabada = threading.Lock(), False
 
     def atura(self):
-        self._atura.set()
+        """Demana l'aturada. Retorna si hi ha estat a temps: si el resultat ja es dona per bo, no."""
+        with self._pany:
+            if not self._acabada:
+                self._atura.set()
+            return not self._acabada
+
+    def acaba(self):
+        """Dona el resultat per bo: a partir d'aquí ja no es pot aturar. Si ja s'havia aturat, és un error."""
+        with self._pany:
+            self.comprova()
+            self._acabada = True
 
     def comprova(self):
         if self._atura.is_set():

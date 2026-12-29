@@ -195,5 +195,6 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
         db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
                        [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), plantejament.empremta(plantejament.problema(db, b)))
                         for b in blocs])
+        control.acaba()  # l'últim de tot: si s'ha aturat, es desfà el que s'acaba d'escriure
     return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
             'blocs': blocs, 'repetides': bool(p.get('dies_flexibles')), 'incompleixen': desiderates.sense_complir(db, p.get('desiderates', {}))}

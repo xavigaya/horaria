@@ -372,11 +372,10 @@ class Peticio(BaseHTTPRequestHandler):
             return self._json({})
         if ruta == '/api/genera/atura':
             control = self.server.generacio(cami)
-            if control:
-                control.atura()
-            else:
+            aturada = bool(control and control.atura())
+            if not aturada:
                 self.nota = None  # ja havia acabat
-            return self._json({})
+            return self._json({'aturada': aturada})
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/exporta':  # només les files que es veuen a la pantalla
                 llista = parametres.get('llista', '')

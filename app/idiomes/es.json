@@ -489,6 +489,7 @@
 "Instruccions": "Instrucciones",
 "Ja hi ha un horari de «{0}» per al curs {1}.": "Ya hay un horario de «{0}» para el curso {1}.",
 "Ja hi ha una franja amb el número {0}.": "Ya hay una franja con el número {0}.",
+"Ja no s'ha pogut aturar: la generació ja havia acabat.": "Ya no se ha podido parar: la generación ya había terminado.",
 "Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.": "Ya puedes cerrar esta pestaña. Para volver, abre Horaria desde el menú de programas.",
 "Ja s'està generant aquest horari. Espera que acabi.": "Este horario ya se está generando. Espera a que termine.",
 "Jornada completa: 18. Dos terços: 12. Mitja: 9. Les reduccions per càrrec no es resten aquí: posa-les a «Càrrecs».": "Jornada completa: 18. Dos tercios: 12. Media: 9. Las reducciones por cargo no se restan aquí: ponlas en «Cargos».",

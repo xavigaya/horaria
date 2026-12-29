@@ -92,7 +92,8 @@ async function reprenSeguiment(ident, bloc) {
 $('atura').onclick = async () => {
   $('atura').disabled = true;
   try {
-    await envia('/api/genera/atura', '{}');
+    const {aturada} = await envia('/api/genera/atura', '{}');
+    if (!aturada) avisa(t`Ja no s'ha pogut aturar: la generació ja havia acabat.`);
   } catch (error) {
     $('atura').disabled = false;  // no s'ha pogut demanar: s'ha de poder tornar a provar
     avisa(error.message, true);

@@ -89,12 +89,12 @@ class ProvesServidor(unittest.TestCase):
                     return json.load(e)
 
         self.assertFalse(demana('/api/generant')['generant'])
-        self.assertEqual(demana('/api/genera/atura', b'{}'), {})  # si no se'n fa cap, no passa res
+        self.assertEqual(demana('/api/genera/atura', b'{}'), {'aturada': False})  # si no se'n fa cap, no passa res
         with mock.patch.object(genera, 'genera', genera_lent), ThreadPoolExecutor(1) as fils:
             generacio = fils.submit(demana, '/api/genera', b'{"tots": true}')
             self.assertTrue(comencat.wait(5))
             self.assertEqual(demana('/api/generant'), {'generant': True, 'fase': 'Buscant un horari', 'segons': 0})
-            demana('/api/genera/atura', b'{}')
+            self.assertEqual(demana('/api/genera/atura', b'{}'), {'aturada': True})
             self.assertIn('Has aturat', generacio.result(timeout=5)['error'])
         self.assertFalse(demana('/api/generant')['generant'])
 

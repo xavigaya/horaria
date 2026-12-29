@@ -927,6 +927,23 @@ class ProvesAtura(Escola):
 
         self.atura(surt_i_s_atura, control)
 
+    def test_aturar_mentre_es_desa_ho_desfa_o_diu_que_no_hi_es_a_temps(self):
+        control, empremta = motor.Control(), plantejament.empremta
+        desat = lambda: [self.db.execute(f'select * from {x}').fetchall() for x in ('sessio', 'generat', 'retoc')]
+        abans, respostes = desat(), []
+
+        def atura_escrivint(p):  # es crida quan les sessions noves ja són escrites, abans de donar-les per bones
+            respostes.append(control.atura())
+            return empremta(p)
+
+        with mock.patch.object(plantejament, 'empremta', atura_escrivint):
+            self.atura(motor.col_loca, control)
+        self.assertEqual((respostes, desat()), ([True], abans))
+
+        control = motor.Control()
+        genera.genera(self.db, BLOC, True, 5, control)
+        self.assertFalse(control.atura())  # ja està desat: no es pot dir que s'ha aturat
+
 
 class ProvesComprovacio(Escola):
     def punts(self):

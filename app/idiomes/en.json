@@ -489,6 +489,7 @@
 "Instruccions": "Instructions",
 "Ja hi ha un horari de «{0}» per al curs {1}.": "There is already a timetable for “{0}” for the year {1}.",
 "Ja hi ha una franja amb el número {0}.": "There is already a time slot with number {0}.",
+"Ja no s'ha pogut aturar: la generació ja havia acabat.": "Too late to stop: the generation had already finished.",
 "Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.": "You can now close this tab. To come back, open Horaria from the programs menu.",
 "Ja s'està generant aquest horari. Espera que acabi.": "This timetable is already being generated. Wait until it finishes.",
 "Jornada completa: 18. Dos terços: 12. Mitja: 9. Les reduccions per càrrec no es resten aquí: posa-les a «Càrrecs».": "Full time: 18. Two thirds: 12. Half: 9. Reductions for roles are not subtracted here: enter them in “Roles”.",

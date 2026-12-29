@@ -489,6 +489,7 @@
 "Instruccions": "Instructions",
 "Ja hi ha un horari de «{0}» per al curs {1}.": "Il y a déjà un emploi du temps de « {0} » pour l'année {1}.",
 "Ja hi ha una franja amb el número {0}.": "Il y a déjà un créneau avec le numéro {0}.",
+"Ja no s'ha pogut aturar: la generació ja havia acabat.": "Trop tard pour arrêter : la génération était déjà terminée.",
 "Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.": "Vous pouvez fermer cet onglet. Pour revenir, ouvrez Horaria depuis le menu des programmes.",
 "Ja s'està generant aquest horari. Espera que acabi.": "Cet emploi du temps est déjà en cours de génération. Attendez qu'elle se termine.",
 "Jornada completa: 18. Dos terços: 12. Mitja: 9. Les reduccions per càrrec no es resten aquí: posa-les a «Càrrecs».": "Temps plein : 18. Deux tiers : 12. Mi-temps : 9. Les décharges pour fonction ne se déduisent pas ici : indiquez-les dans « Fonctions ».",
