@@ -238,6 +238,17 @@ class ProvesCopiesMalmeses(Base):
         [guardat] = copies.carpeta(self.cami).glob('*recuperar.db-journal')
         self.assertEqual(guardat.read_bytes(), b'un diari que no serveix')
 
+    def test_una_copia_ocupada_no_es_malmesa_pero_tampoc_no_s_esborra(self):
+        self.omple()
+        nom = copies.fes(self.cami, 'importar')
+        self.aula('NOVA')
+        with mock.patch.object(copies, 'ESPERA', .05), closing(sqlite3.connect(self.fitxer(nom))) as altra:
+            altra.execute('begin exclusive')
+            self.assertEqual([c['malmesa'] for c in copies.estat(self.cami)], [False])
+            with mock.patch.object(copies, 'MAXIM_AUTOMATIQUES', 0):
+                copies.fes(self.cami, 'importar')
+        self.assertEqual([c['nom'] for c in copies.llista(self.cami)], [nom])
+
     def test_mirar_una_copia_amb_diari_no_la_modifica(self):
         self.omple()
         bona = copies.fes(self.cami, 'manual')

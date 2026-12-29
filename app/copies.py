@@ -79,12 +79,15 @@ def _corrupta(cami, copia=False):
         raise
 
 
-def malmesa(copia):
-    """Si una còpia no serveix, perquè està espatllada o perquè no es pot llegir. Una que no serveix no s'esborra mai."""
+def malmesa(copia, si_ocupada=True):
+    """Si una còpia no serveix, perquè està espatllada o perquè no es pot llegir. Una que no serveix no s'esborra mai.
+
+    D'una que té agafada un altre programa no se sap: es retorna `si_ocupada`.
+    """
     try:
         return _corrupta(copia, copia=True)
-    except sqlite3.Error:
-        return True
+    except sqlite3.Error as e:
+        return si_ocupada if _agafat(e) else True
 
 
 def _diari(fitxer):
@@ -98,7 +101,7 @@ def _bytes(fitxer):
 
 def estat(cami):
     """La llista per a la pantalla: també diu quines còpies estan malmeses."""
-    return [{**c, 'malmesa': malmesa(carpeta(cami) / c['nom'])} for c in llista(cami)]
+    return [{**c, 'malmesa': malmesa(carpeta(cami) / c['nom'], si_ocupada=False)} for c in llista(cami)]
 
 
 def _contingut(cami):
