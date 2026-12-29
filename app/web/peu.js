@@ -18,6 +18,9 @@ async function pintaRecordatori() {
     : t`Fa ${dies} dies que no deses una còpia fora d'aquest ordinador`;
 }
 
+// El manual és a GitHub en tots els idiomes: MANUAL.md en català, MANUAL.es.md en castellà…
+if (IDIOMA !== 'ca') $('peu-manual').href = $('peu-manual').href.replace('MANUAL.md', `MANUAL.${IDIOMA}.md`);
+
 $('peu-versio').onclick = () => $('quant-a').showModal();
 $('tanca-quant-a').onclick = () => $('quant-a').close();
 // En descarregar-ho tot, el recordatori ja no fa falta: es torna a mirar quan el fitxer ha tingut temps d'arribar.

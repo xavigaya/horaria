@@ -2,7 +2,7 @@
 
 Creador d'horaris per a l'institut. Funciona a l'ordinador, sense enviar dades enlloc.
 
-**[Manual d'utilització](docs/MANUAL.md)**, pas a pas i amb captures.
+**[Manual d'utilització](docs/MANUAL.md)**, pas a pas i amb captures: [català](docs/MANUAL.md) · [castellano](docs/MANUAL.es.md) · [English](docs/MANUAL.en.md) · [français](docs/MANUAL.fr.md).
 
 Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md).
 

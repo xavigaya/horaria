@@ -1,5 +1,7 @@
 # Manual d'Horaria
 
+Català · [Castellano](MANUAL.es.md) · [English](MANUAL.en.md) · [Français](MANUAL.fr.md)
+
 Horaria crea els horaris d'un institut: tu hi poses qui fa què, i el programa col·loca les classes sense que cap docent, grup ni aula sigui a dos llocs alhora. Funciona al teu ordinador i les dades no en surten.
 
 Per instal·lar-lo, mira la [guia d'instal·lació](../installadors/GUIA.md). Les captures d'aquest manual són d'un institut inventat.
@@ -57,6 +59,8 @@ A baix a l'esquerra n'hi ha quatre més: **Descarrega-ho tot (Excel)**, **Còpie
 ### La línia de baix de tot
 
 Hi ha la versió del programa, la llicència, el motor d'horaris (amb un enllaç a la seva web) i els enllaços a aquest manual i al codi font (els enllaços necessiten internet). Clica **Horaria** i el número de versió per veure'n més detalls i copiar la versió, que va bé per informar d'un error.
+
+![Finestra amb els detalls del programa](img/15-quant-a.png)
 
 A la dreta hi pot sortir un recordatori de desar una [còpia fora de l'ordinador](#11-còpies-de-seguretat).
 
@@ -286,6 +290,8 @@ Després de generar, la columna **Compliment** diu què no s'ha pogut complir de
 ![Pantalla Genera, amb l'horari d'un grup](img/08-genera.png)
 
 ### Comprovació abans de generar
+
+![Comprovació abans de generar, desplegada](img/14-comprovacio.png)
 
 Clica **Comprovació abans de generar** per veure, en una sola llista, el que potser t'has deixat al bloc triat: grups amb hores que no quadren o sense assignacions, classes sense docent o sense aula, i docents amb més o menys hores de les previstes. Clica un títol per anar on s'arregla.
 
@@ -533,6 +539,7 @@ Si trobes un error, el pots explicar a la pàgina d'[incidències de GitHub](htt
 | **Desdoblament** | Grup format per una part dels alumnes d'un altre |
 | **Desiderata** | El que un docent demana per al seu horari |
 | **Franja** | Cada hora del dia, de classe o d'esbarjo |
+| **Guàrdia** | Hora en què un docent està disponible per substituir un company absent |
 | **Permanència** | Hores al centre que no són de classe: guàrdies, reunions i alguns càrrecs |
 | **Repartiment** | Com es parteixen les hores d'una matèria durant la setmana |
 | **Sessió** | Una classe seguida, d'una hora o més |

@@ -83,7 +83,8 @@ NOMS_DE_CAMP = marca({
     'torn': 'torn', 'durada': 'durada', 'docents': 'docents', 'franja': 'franja', 'tots': 'tots', 'curs': 'curs',
     'trimestre': 'trimestre', 'tipus': 'tipus', 'resultat': 'resultat', 'idioma': 'idioma', 'segons': 'segons',
     'taula': 'taula', 'llista': 'llista', 'fitxer': 'fitxer', 'repartiment': 'repartiment', 'alhora': 'alhora',
-    'inici': 'inici', 'final': 'final', 'valor': 'valor', 'institut': 'institut', 'origen': 'origen',
+    'inici': 'inici', 'final': 'final', 'valor': 'valor', 'blocs': 'blocs',
+    'repetides': 'sessions repetides', 'incompleixen': 'desiderates sense complir', 'institut': 'institut', 'origen': 'origen',
 })
 
 
