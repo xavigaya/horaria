@@ -26,6 +26,7 @@ def _llegeix(carpeta):
     return desat if isinstance(desat, dict) else {}
 
 
+_mirant = threading.Lock()  # es mira un sol cop encara que hi hagi dues pestanyes
 _desant = threading.Lock()  # el servidor atén diverses peticions alhora
 
 
@@ -56,15 +57,28 @@ def estat(carpeta, ara_mateix=False):
         return {'avisa': False, 'comprovat': False, 'nova': ''}
     versio, avui = str(desat.get('versio') or ''), datetime.date.today().isoformat()
     if ara_mateix or desat.get('quan') != avui:
-        trobada = ultima()
-        if trobada:  # sense connexió, val la que ja se sabia i es torna a mirar la propera vegada
-            versio = trobada
-            # Si mentre es mirava s'ha desactivat, no es torna a activar.
-            with _desant:
-                if _llegeix(carpeta).get('avisa') is True:
-                    _desa(carpeta, {'avisa': True, 'quan': avui, 'versio': versio})
-        elif ara_mateix:
-            versio = ''
+        with _mirant:
+            desat = _llegeix(carpeta)  # potser una altra pestanya ho acaba de mirar
+            if not ara_mateix and desat.get('quan') == avui:
+                return _diu(str(desat.get('versio') or ''))
+            return _mira(carpeta, avui, versio, ara_mateix)
+    return _diu(versio)
+
+
+def _mira(carpeta, avui, versio, ara_mateix):
+    trobada = ultima()
+    if trobada:  # sense connexió, val la que ja se sabia i es torna a mirar la propera vegada
+        versio = trobada
+        # Si mentre es mirava s'ha desactivat, no es torna a activar.
+        with _desant:
+            if _llegeix(carpeta).get('avisa') is True:
+                _desa(carpeta, {'avisa': True, 'quan': avui, 'versio': versio})
+    elif ara_mateix:
+        versio = ''
+    return _diu(versio)
+
+
+def _diu(versio):
     bona = bool(_VERSIO.fullmatch(versio))
     return {'avisa': True, 'comprovat': bona, 'nova': versio if bona and _numeros(versio) > _numeros(VERSIO) else ''}
 

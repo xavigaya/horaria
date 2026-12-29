@@ -44,7 +44,7 @@ def estat(db, bloc):
     retocats = [b for b, in db.execute('select bloc from generat where retocat order by bloc')]
     return {'retocats': retocats, 'disponible': bool(motor.troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
             'comprovacio': comprova.punts(db, bloc),
-            'fixades': fixades.quantes(db, bloc), 'canvis': anterior.canvis(db, bloc) if fila else None,
+            'fixades': fixades.quantes(db, bloc), 'canvis': anterior.canvis(db, bloc),
             'regles': regles.regles(db), 'travessa': regles.travessa_esbarjo(db, bloc),
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},

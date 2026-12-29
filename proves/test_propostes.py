@@ -141,7 +141,12 @@ class ProvesPropostes(Escola):
         files = self.llista()['files']
         self.assertEqual([(f['antiga'], f['falten'], f['es_perd']['sense']) for f in files],
                          [(True, [], []), (False, [], [CICLES]), (False, [], [CICLES])])
+        d_abans = self.sessions()
         self.tria(files[1]['id'])
+        canvis = vistes.estat(self.db, CICLES)['canvis']  # des del bloc que s'ha quedat sense, també s'hi pot tornar
+        self.assertEqual(canvis['sense'], [])
+        anterior.torna(self.db, canvis['clau'])
+        self.assertEqual(self.sessions(), d_abans)
 
     def test_el_mateix_horari_fet_amb_les_dades_d_ara_es_pot_posar(self):
         genera.genera(self.db, BLOC)
