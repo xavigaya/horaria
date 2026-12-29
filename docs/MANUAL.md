@@ -138,6 +138,8 @@ Tret de les matèries trimestrals, tot això es pot canviar després. Un bloc no
 
 El **codi** identifica cada cosa i no es pot repetir. Les majúscules no compten: `P1` i `p1` són el mateix codi. Si has d'exportar a iEduca, fes servir els mateixos codis que hi ha allà.
 
+En esborrar una matèria, un docent o un bloc, s'esborren també les seves restriccions (hores que no es poden fer, reunions on anava, regles del bloc). Si després tornes a fer servir el codi, comença de zero.
+
 Cada llista es pot omplir amb **+** o important un fitxer (vegeu [Importar fitxers d'Excel](#10-importar-fitxers-dexcel)).
 
 ### Cercar, ordenar i filtrar

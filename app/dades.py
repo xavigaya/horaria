@@ -139,6 +139,24 @@ def codis(db, taula):
     return Codis(c for c, in db.execute(f'select codi from {taula} order by codi'))
 
 
+def _oblida(db, taula, codi):
+    """Treu les restriccions que parlen d'un codi que ja no hi és.
+
+    Es crida en esborrar-lo i també en crear-lo: les versions antigues del programa en deixaven restes, i un codi
+    reutilitzat les heretava. Qui la crida confirma els canvis (`with db`).
+    """
+    if taula == 'bloc':
+        db.execute('delete from regla where clau in (?,?)', (f'esbarjo:{codi}', f'guardia:{codi}'))
+    elif taula == 'materies':
+        db.execute('delete from materia_vetada where materia=?', (codi,))
+    elif taula == 'professorat':
+        for ident, docents in db.execute('select id, docents from reunio_fixa').fetchall():
+            hi_van = (docents or '').split(', ')
+            if codi in hi_van:  # la reunió es conserva, encara que es quedi sense ningú
+                db.execute('update reunio_fixa set docents=? where id=?',
+                           (', '.join(d for d in hi_van if d != codi), ident))
+
+
 def afegeix_bloc(db, nom):
     nom = _net(nom)
     if not nom:
@@ -146,6 +164,7 @@ def afegeix_bloc(db, nom):
     if nom.casefold() in (b.casefold() for b in blocs(db)):
         raise Error(t('El bloc «{0}» ja existeix.', nom))
     with db:
+        _oblida(db, 'bloc', nom)
         db.execute('insert into bloc values(?)', (nom,))
 
 
@@ -159,6 +178,7 @@ def esborra_bloc(db, nom):
         db.execute('delete from generat where bloc=?', (nom,))
         db.execute('delete from retoc where bloc=?', (nom,))
         db.execute('delete from carrec_fix where bloc=?', (nom,))
+        _oblida(db, 'bloc', nom)
 
 
 def desa(db, taula, fila, mode='fusiona'):
@@ -194,6 +214,8 @@ def desa(db, taula, fila, mode='fusiona'):
         valors['hores_dia'] = ''
     if valors.get('hores_dia', '') not in HORES_DIA:
         raise Error(t('«{0}»: les hores al dia han de ser 1, 2 o 3 (o buit, per defecte).', valors["codi"]))
+    if not actual:
+        _oblida(db, taula, valors['codi'])
     marques = ','.join('?' * len(camps))
     db.execute(f'insert or replace into {taula}({",".join(camps)}) values({marques})', [valors[c] for c in camps])
     return 'actualitzada' if actual else 'nova'
@@ -223,6 +245,7 @@ def esborra(db, taula, codi):
         raise Error(t('«{0}» es fa servir a la càrrega. Treu-ho abans d\'allà.', codi))
     with db:
         db.execute(f'delete from {taula} where codi=?', (codi,))
+        _oblida(db, taula, codi)
         if taula == 'professorat':
             db.execute('delete from prof_hores where codi=?', (codi,))
             db.execute('delete from desiderata where codi=?', (codi,))

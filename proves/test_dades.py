@@ -1,6 +1,7 @@
 """Proves amb dades inventades. S'executen amb: python3 -m unittest discover proves"""
 import io
 import json
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import openpyxl
 
-from app import carrecs, carrega, dades, desiderates, importa, servidor
+from app import carrecs, carrega, dades, desiderates, genera, importa, sense_grup, servidor
 
 
 def excel(*files):
@@ -204,6 +205,95 @@ class ProvesMajuscules(Base):
             self.db.execute("insert into materies(codi, nom, departament, bloc) values('MAT', '', '', ?)", (self.BLOC,))
         with self.assertRaisesRegex(dades.Error, 'G1, G2'):
             carrega.desa(self.db, {'grup': 'primer', 'materia': 'MAT', 'profs': '', 'hores': '1'})
+
+
+class ProvesReferencies(Base):
+    """El que s'esborra no deixa restriccions amagades que tornin si es reutilitza el codi."""
+    BLOC = 'ESO i Batxillerat'
+
+    def setUp(self):
+        super().setUp()
+        with self.db:
+            for codi in ('P1', 'P2'):
+                dades.desa(self.db, 'professorat', {'codi': codi, 'departament': 'Mates'}, 'nova')
+            for codi in ('MAT', 'LLE'):
+                self.materia(codi)
+
+    def materia(self, codi):
+        dades.desa(self.db, 'materies', {'codi': codi, 'bloc': self.BLOC}, 'nova')
+
+    def test_una_materia_nova_amb_un_codi_reutilitzat_no_te_hores_vetades(self):
+        for codi in ('MAT', 'LLE'):
+            genera.desa_vetades(self.db, {'materia': codi, 'vetades': [[0, 1], [1, 2]]})
+        dades.esborra(self.db, 'materies', 'MAT')
+        self.assertEqual({m for m, in self.db.execute('select materia from materia_vetada')}, {'LLE'})
+        with self.db:
+            self.materia('MAT')
+        self.assertEqual(list(genera.vetades(self.db)), ['LLE'])
+
+    def test_les_restes_d_una_versio_antiga_tampoc_no_tornen(self):
+        with self.db:
+            self.db.execute("insert into materia_vetada values('MUS', 0, 1), ('ANG', 0, 1), ('MAT', 0, 1)")
+            self.materia('MUS')
+            self.db.execute("insert into reunio_fixa(nom, dia, franja, durada, tots, docents) values('Equip', 0, 1, 1, 0, 'P1, P9')")
+            self.db.execute("insert into regla values('guardia:CF Antic', 9)")
+            dades.desa(self.db, 'professorat', {'codi': 'P9'}, 'nova')
+        dades.afegeix_bloc(self.db, 'CF Antic')
+        self.assertEqual(sense_grup.fixes(self.db)[0]['docents'], ['P1'])
+        self.assertEqual(sense_grup.demanades(self.db, 'CF Antic'), 2)
+        importa.importa(self.db, 'materies', excel(('Codi', 'Nom'), ('ANG', 'Anglès'), ('MAT', 'Mates')), self.BLOC)
+        self.assertEqual(genera.vetades(self.db), {'MAT': {(0, 1)}})  # les de la que ja hi era es conserven
+
+    def test_si_no_es_pot_esborrar_no_es_perd_res(self):
+        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1]]})
+        self.db.execute("create trigger no_es_pot before delete on materies begin select raise(abort, 'prova'); end")
+        with self.assertRaises(sqlite3.IntegrityError):
+            dades.esborra(self.db, 'materies', 'MAT')
+        self.assertEqual(genera.vetades(self.db), {'MAT': {(0, 1)}})
+
+    def test_un_docent_nou_no_hereta_les_reunions_de_l_anterior(self):
+        sense_grup.desa_fixa(self.db, {'nom': 'Equip', 'dia': '0', 'franja': '1', 'docents': ['P1', 'P2']})
+        sense_grup.desa_fixa(self.db, {'nom': 'Sola', 'dia': '1', 'franja': '1', 'docents': ['P1']})
+        sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '1', 'tots': True})
+        dades.esborra(self.db, 'professorat', 'P1')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P1'}, 'nova')
+        self.assertEqual({r['nom']: r['docents'] for r in sense_grup.fixes(self.db)},
+                         {'Equip': ['P2'], 'Sola': [], 'Claustre': ['P1', 'P2']})  # cap reunió no s'esborra
+
+    def test_un_docent_nou_no_hereta_res_mes(self):
+        carrega.desa_previsio(self.db, {'tipus': 'docent', 'codi': 'P1', 'hores': '9'})
+        carrecs.desa(self.db, {'codi': 'P1', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'lectiva'})
+        desiderates.desa(self.db, {'codi': 'P1', 'hores': [[0, 1]]})
+        with self.db:
+            self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P1', 'Tutoria', 0, 1, 'x')")
+        dades.esborra(self.db, 'professorat', 'P1')
+        for taula in ('prof_hores', 'carrec', 'desiderata', 'carrec_fix'):
+            self.assertEqual(self.db.execute(f'select count(*) from {taula}').fetchone()[0], 0, taula)
+
+    def test_un_bloc_nou_no_hereta_les_regles_de_l_anterior(self):
+        dades.afegeix_bloc(self.db, 'CF Inventats')
+        dades.afegeix_bloc(self.db, 'CF Altres')
+        for bloc in ('CF Inventats', 'CF Altres'):
+            genera.desa_esbarjo(self.db, {'bloc': bloc, 'travessa': False})
+            sense_grup.desa_guardies(self.db, {'bloc': bloc, 'docents': '7', 'maxim': '3'})
+        dades.esborra_bloc(self.db, 'CF Inventats')
+        dades.afegeix_bloc(self.db, 'CF Inventats')
+        self.assertEqual((genera.travessa_esbarjo(self.db, 'CF Inventats'), sense_grup.demanades(self.db, 'CF Inventats')), (True, 2))
+        self.assertEqual((genera.travessa_esbarjo(self.db, 'CF Altres'), sense_grup.demanades(self.db, 'CF Altres')), (False, 7))
+        self.assertEqual(sense_grup.maxim(self.db), 3)
+
+    def test_un_grup_i_una_aula_tampoc(self):
+        with self.db:
+            for codi in ('1A', '1D'):
+                dades.desa(self.db, 'grups', {'codi': codi, 'bloc': self.BLOC}, 'nova')
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'tarda', 'hores': '12'})
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1D', 'torn': 'mati', 'origens': '1A'})
+        dades.esborra(self.db, 'grups', '1A')
+        with self.db:
+            dades.desa(self.db, 'grups', {'codi': '1A', 'bloc': self.BLOC}, 'nova')
+        grups = {g['codi']: (g['torn'], g['previstes'], g['origens']) for g in carrega.quadre(self.db)['grups']}
+        self.assertEqual(grups, {'1A': ('mati', None, []), '1D': ('mati', None, [])})
 
 
 class ProvesServidor(Base):
