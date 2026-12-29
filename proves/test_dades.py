@@ -380,6 +380,14 @@ class ProvesCodisQueFalten(Base):
             {'taula': 'aules', 'codi': 'A9', 'on': ['Assignacions', 'Hores per grup']}])
         self.assertEqual(list(self.db.iterdump()), abans)
 
+    def test_un_codi_amb_coma_no_es_una_llista(self):
+        with self.db:
+            dades.desa(self.db, 'materies', {'codi': 'MAT,1', 'bloc': 'ESO'}, 'nova')
+            dades.desa(self.db, 'aules', {'codi': 'A,1'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': '1,A', 'bloc': 'ESO'}, 'nova')
+        carrega.desa(self.db, {'grup': '1,A', 'materia': 'MAT,1', 'profs': '', 'hores': '1', 'aula': 'A,1'})
+        self.assertEqual(dades.tot(self.db)['falten'], [])
+
     def test_l_horari_ja_generat_es_historic_i_no_avisa(self):
         with self.db:
             self.db.execute("insert into sessio(bloc, dia, franja, grup, materia, profs, aula) "

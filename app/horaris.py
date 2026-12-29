@@ -6,7 +6,7 @@ import unicodedata
 from contextlib import closing
 from pathlib import Path
 
-from . import dades, exporta
+from . import copies, dades, exporta
 from .dades import Error
 from .idiomes import t
 
@@ -56,6 +56,26 @@ def llista(carpeta):
             if horari:
                 horaris.append(horari)
     return sorted(horaris, key=lambda h: (h['curs'], h['institut'].casefold()), reverse=True)
+
+
+def malmesos(carpeta):
+    """Els horaris que ja no es poden llegir però tenen alguna còpia bona, amb el nom que hi consta."""
+    trobats = []
+    for fitxer in sorted(carpeta.glob('*.db')):
+        if not _ID.match(fitxer.stem):
+            continue
+        try:
+            if _llegeix(fitxer):
+                continue
+        except sqlite3.Error as e:
+            if not copies.es_corrupcio(e):
+                continue
+        bona = next((c for c in copies.estat(fitxer) if not c['malmesa']), None)
+        if bona:
+            de_la_copia = _llegeix(copies.carpeta(fitxer) / bona['nom'])
+            trobats.append({'id': fitxer.stem, 'institut': de_la_copia['institut'] or fitxer.stem,
+                            'curs': de_la_copia['curs'], 'malmes': True})
+    return trobats
 
 
 def _revisa(carpeta, institut, curs, excepte=None):

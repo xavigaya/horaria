@@ -236,7 +236,7 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/qui':  # per saber si Horaria ja està obert, i amb quines dades
             return self._json({'programa': 'Horaria', 'carpeta': str(self.server.carpeta.resolve())})
         if ruta == '/api/horaris':
-            return self._json(horaris.llista(self.server.carpeta))
+            return self._json(horaris.llista(self.server.carpeta) + horaris.malmesos(self.server.carpeta))
         if ruta == '/api/registre':
             return self._json({'files': registre.llegeix(self.server.carpeta)})
         if ruta == '/plantilla':

@@ -354,6 +354,7 @@ function recupera(copia) {
     boto: t`Recupera`,
     fes: async () => {
       await envia('/api/recupera', JSON.stringify({nom: copia.nom}));
+      await demanaHoraris();  // si era malmès, ara ja es pot fer servir tot
       await carrega();
       await pintaCopies();
       return t`Dades recuperades.`;

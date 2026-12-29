@@ -401,6 +401,27 @@ class ProvesServidorCopies(Base):
         self.envia('/api/recupera?h=prova', {'nom': nom})
         self.assertEqual([a['codi'] for a in json.loads(self.llegeix('/api/dades?h=prova'))['aules']], ['A1'])
 
+    def test_un_horari_illegible_surt_a_la_llista_si_te_copies(self):
+        carpeta = self.cami.parent
+        horaris.anomena(carpeta, 'prova', 'Institut Inventat', '2026-2027')
+        self.db.close()
+        copies.fes(self.cami, 'manual')
+        (carpeta / 'sense-copies.db').write_bytes(b'un altre fitxer')
+        for contingut in (b'aixo no es cap base de dades' * 100, b''):
+            self.cami.write_bytes(contingut)
+            [horari] = json.loads(self.llegeix('/api/horaris'))
+            self.assertEqual(horari, {'id': 'prova', 'institut': 'Institut Inventat', 'curs': '2026-2027', 'malmes': True})
+            self.assertEqual(self.cami.read_bytes(), contingut)  # mirar-ho no canvia res
+        [copia, *_] = [c for c in json.loads(self.llegeix('/api/copies?h=prova')) if not c['malmesa']]
+        self.envia('/api/recupera?h=prova', {'nom': copia['nom']})
+        [horari] = json.loads(self.llegeix('/api/horaris'))
+        self.assertEqual((horari['institut'], horari.get('malmes')), ('Institut Inventat', None))
+
+    def test_un_horari_ocupat_no_es_malmes(self):
+        copies.fes(self.cami, 'manual')
+        with mock.patch.object(horaris, '_llegeix', side_effect=sqlite3.OperationalError('ocupat')):
+            self.assertEqual(json.loads(self.llegeix('/api/horaris')), [])
+
     def test_la_llista_diu_quines_estan_malmeses(self):
         self.envia('/api/copia?h=prova', {})
         [copia] = json.loads(self.llegeix('/api/copies?h=prova'))

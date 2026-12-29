@@ -61,7 +61,8 @@ def _sencera(db):
             and db.execute("select 1 from sqlite_master where type='table' and name='bloc'").fetchone() is not None)
 
 
-def _es_corrupcio(error):
+def es_corrupcio(error):
+    """Si un error de SQLite vol dir que el fitxer està malmès, i no que ara no es pugui llegir."""
     return (getattr(error, 'sqlite_errorcode', None) or 0) & 0xff in _CORRUPTE
 
 
@@ -74,7 +75,7 @@ def _corrupta(cami, copia=False):
         with closing(_connecta(cami, copia=copia)) as db:
             return not _sencera(db)
     except sqlite3.Error as e:
-        if _es_corrupcio(e):
+        if es_corrupcio(e):
             return True
         raise
 
@@ -193,7 +194,7 @@ def _escriu(memoria, cami):
             with closing(sqlite3.connect(cami, timeout=0)) as desti:
                 _aboca(memoria, desti)
         except sqlite3.Error as e:
-            if not _es_corrupcio(e):
+            if not es_corrupcio(e):
                 raise
             _substitueix(memoria, cami)
     except (sqlite3.Error, OSError) as e:  # TimeoutError és un OSError

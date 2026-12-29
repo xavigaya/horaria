@@ -426,6 +426,8 @@ El programa en fa soles en obrir-se i abans d'importar, generar, modificar, esbo
 
 Si una còpia surt com a **Malmesa**, el seu fitxer s'ha espatllat i no es pot recuperar. Fes servir la d'abans o la de després. El programa no l'esborra, i la resta de còpies continuen servint.
 
+Si el que s'ha espatllat és l'horari mateix, a «Institut i curs» surt com a **Malmès**. Clica **Mira les còpies** i recupera'n una.
+
 > **Important:** les còpies són al mateix ordinador. Per si s'espatlla, fes servir «Descarrega les dades» de tant en tant i desa el fitxer en un altre lloc.
 
 ### Portar un horari a un altre ordinador

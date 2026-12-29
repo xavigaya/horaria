@@ -1,5 +1,6 @@
 // La tria de l'institut i el curs. Fa servir les funcions d'app.js i carrega.js.
 let horaris = [];
+let malmesos = [];  // els que no es poden llegir però tenen còpies: només se'n poden obrir les còpies
 
 const nomHorari = h => h.institut ? `${h.institut} · ${h.curs}` : t`Horari sense nom`;
 
@@ -10,16 +11,24 @@ function cursProper(avui = new Date()) {
 }
 
 async function demanaHoraris() {
-  horaris = await demana('/api/horaris');
-  const actual = horaris.find(h => h.id === horari && h.institut);
+  const tots = await demana('/api/horaris');
+  horaris = tots.filter(h => !h.malmes);
+  malmesos = tots.filter(h => h.malmes);
+  const actual = tots.find(h => h.id === horari && h.institut);
   if (!actual) horari = '';
   $('horari-institut').textContent = actual ? actual.institut : t`Cap horari obert`;
   $('horari-curs').textContent = actual ? t`Curs ${actual.curs}` : '';
   // Sense institut i curs no es pot fer res més.
-  for (const boto of document.querySelectorAll('.pas[data-vista]:not([data-vista=registre])')) boto.disabled = !actual;
-  $('descarrega-tot').hidden = !actual;
+  for (const boto of document.querySelectorAll('.pas[data-vista]:not([data-vista=registre])')) {
+    boto.disabled = !actual || (actual.malmes && boto.dataset.vista !== 'copies');
+  }
+  $('fes-copia').hidden = $('descarrega-copia').hidden = !!actual?.malmes;
+  $('descarrega-tot').hidden = !actual || !!actual.malmes;
   if (actual) $('descarrega-tot').href = adreca('/exporta', {llista: 'tot'});
 }
+
+// La pantalla per on es comença: d'un horari malmès, només se'n poden veure les còpies.
+const vistaInicial = () => !horari ? 'horaris' : malmesos.some(h => h.id === horari) ? 'copies' : 'dades';
 
 async function obreHorari(id) {
   horari = id;
@@ -31,7 +40,7 @@ async function obreHorari(id) {
   $('cerca').value = $('cerca-feina').value = '';
   $('bloc').replaceChildren();
   await demanaHoraris();
-  await mostra('dades');
+  await mostra(vistaInicial());
 }
 
 async function pintaHoraris() {
@@ -46,8 +55,13 @@ async function pintaHoraris() {
       h.institut ? ambIcona('obre', el('button', {textContent: h.id === horari ? t`Obert` : t`Obre`,
         onclick: () => obreHorari(h.id)})) : '',
     ),
+  )), ...malmesos.map(h => el('tr', {},
+    el('td', {textContent: h.institut}),
+    el('td', {textContent: h.curs}),
+    el('td', {}, el('span', {className: 'estat sobra', textContent: t`Malmès`}), ' ', t`Es pot recuperar una còpia de seguretat.`),
+    el('td', {}, ambIcona('copies', el('button', {textContent: t`Mira les còpies`, onclick: () => obreHorari(h.id)}))),
   )));
-  $('sense-horaris').hidden = horaris.length > 0;
+  $('sense-horaris').hidden = horaris.length + malmesos.length > 0;
 
   const formulari = $('nou-horari');
   $('llista-instituts').replaceChildren(
@@ -170,7 +184,7 @@ $('nou-horari').onsubmit = async e => {
 (async () => {
   try {
     await demanaHoraris();
-    await mostra(horari ? 'dades' : 'horaris');
+    await mostra(vistaInicial());
   } catch (error) {
     avisa(error.message, true);
   }

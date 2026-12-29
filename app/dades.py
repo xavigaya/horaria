@@ -306,7 +306,7 @@ def falten(db):
     No mira l'horari generat, que és històric i ja es marca com a canviat, ni les franges esborrades, que tornen
     si es recrea el número.
     """
-    llocs = (  # llista, on surt, consulta
+    llocs = (  # llista, on surt, consulta. `profs`, `docents` i `origens` tenen més d'un codi, separats per comes
         ('bloc', marca('Grups'), 'select bloc from grups'), ('bloc', marca('Matèries'), 'select bloc from materies'),
         ('professorat', marca('Assignacions'), 'select profs from carrega'),
         ('professorat', marca('Hores per docent'), 'select codi from prof_hores'),
@@ -314,7 +314,8 @@ def falten(db):
         ('professorat', marca('Desiderates'), 'select codi from desiderata'),
         ('professorat', marca('Reunions'), 'select docents from reunio_fixa where not tots'),
         ('grups', marca('Assignacions'), 'select grup from carrega'),
-        ('grups', marca('Hores per grup'), 'select codi from grup_config union select origens from grup_config'),
+        ('grups', marca('Hores per grup'), 'select codi from grup_config'),
+        ('grups', marca('Hores per grup'), 'select origens from grup_config'),
         ('materies', marca('Assignacions'), 'select materia from carrega'),
         ('materies', marca('Matèries a certes hores'), 'select materia from materia_vetada'),
         ('aules', marca('Assignacions'), 'select aula from carrega'),
@@ -324,10 +325,12 @@ def falten(db):
     existeixen['bloc'] = set(blocs(db))
     trobats = {}
     for taula, on, consulta in llocs:
-        # El nom d'un bloc pot portar comes; els codis d'una llista van separats per comes.
-        escrits = {c for f, in db.execute(consulta) for c in ([f or ''] if taula == 'bloc' else _separa(f))}
+        diversos = consulta.split()[1] in ('profs', 'docents', 'origens')
+        escrits = {c for f, in db.execute(consulta) for c in (_separa(f) if diversos else [f or ''])}
         for codi in sorted(escrits - existeixen[taula] - {''}):
-            trobats.setdefault(taula, {}).setdefault(codi, []).append(t(on))
+            surt = trobats.setdefault(taula, {}).setdefault(codi, [])
+            if t(on) not in surt:
+                surt.append(t(on))
     return [{'taula': taula, 'codi': codi, 'on': on}
             for taula, codis_ in trobats.items() for codi, on in sorted(codis_.items())]
 
