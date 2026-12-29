@@ -1,5 +1,6 @@
 """Proves de les còpies de seguretat i de l'edició, amb dades inventades."""
 import json
+import os
 import sqlite3
 import sys
 import threading
@@ -179,6 +180,73 @@ class ProvesCopiesMalmeses(Base):
                     self.assertRaisesRegex(dades.Error, 'no s\'han canviat'):
                 copies.recupera(self.cami, nom)
         self.assertEqual(self.aules(), tenia)
+
+    def a_mig_desar(self):
+        """Deixa el fitxer i el seu diari com quedarien si l'ordinador s'apagués mentre es desa."""
+        self.db.execute('pragma cache_size=1')
+        self.db.execute('begin immediate')
+        self.db.execute("update aules set nom=nom || 'a mig desar'")
+        diari = self.cami.with_name(self.cami.name + '-journal')
+        contingut = self.cami.read_bytes(), diari.read_bytes()
+        self.db.rollback()
+        self.db.close()
+        self.cami.write_bytes(contingut[0])
+        diari.write_bytes(contingut[1])
+        return diari, contingut
+
+    def test_si_ara_no_es_pot_acabar_de_desfer_no_es_perd_el_diari(self):
+        self.omple()
+        bona = copies.fes(self.cami, 'manual')
+        diari, contingut = self.a_mig_desar()
+        self.cami.chmod(0o444)  # sense permís per escriure, SQLite no pot desfer el canvi a mitges
+        if os.access(self.cami, os.W_OK):
+            self.skipTest('aquest usuari pot escriure a tot arreu')
+        with self.assertRaisesRegex(dades.Error, 'no s\'han canviat'):
+            copies.recupera(self.cami, bona)
+        self.assertEqual((self.cami.read_bytes(), diari.read_bytes()), contingut)
+        self.cami.chmod(0o644)
+        self.assertEqual(len(self.aules()), 40)  # quan es pot, es desfà sol
+
+    def test_unes_dades_irrecuperables_es_guarden_amb_el_diari(self):
+        self.omple()
+        bona = copies.fes(self.cami, 'manual')
+        self.db.close()
+        diari = self.cami.with_name(self.cami.name + '-journal')
+        self.cami.write_bytes(b'aixo no es cap base de dades' * 100)
+        diari.write_bytes(b'un diari que no serveix')
+        connecta = copies._connecta
+
+        def illegible(fitxer):  # SQLite no arriba a mirar el diari: si pogués, l'aprofitaria o el trauria
+            if fitxer != self.cami:
+                return connecta(fitxer)
+            error = sqlite3.DatabaseError('malmès')
+            error.sqlite_errorcode = sqlite3.SQLITE_CORRUPT
+            raise error
+
+        patch = mock.patch.object(copies, '_connecta', illegible)
+        patch.start()
+        self.addCleanup(patch.stop)
+        with mock.patch.object(copies.os, 'replace', side_effect=[None, OSError]), self.assertRaises(dades.Error):
+            copies.recupera(self.cami, bona)
+        self.assertEqual(diari.read_bytes(), b'un diari que no serveix')  # si falla, tot queda al seu lloc
+        for f in copies.carpeta(self.cami).glob('*recuperar*'):
+            f.unlink()
+        copies.recupera(self.cami, bona)
+        self.assertEqual(len(self.aules()), 40)
+        self.assertFalse(diari.exists())
+        [guardat] = copies.carpeta(self.cami).glob('*recuperar.db-journal')
+        self.assertEqual(guardat.read_bytes(), b'un diari que no serveix')
+
+    def test_recuperar_no_toca_els_fitxers_d_un_altre(self):
+        nom = copies.fes(self.cami, 'manual')
+        altre = self.cami.with_suffix('.part')
+        altre.write_bytes(b'es d un altre')
+        copies.recupera(self.cami, nom)
+        self.db.close()
+        self.cami.write_bytes(b'')
+        copies.recupera(self.cami, nom)
+        self.assertEqual(altre.read_bytes(), b'es d un altre')
+        self.assertEqual(sorted(f.name for f in self.cami.parent.iterdir() if f.suffix == '.part'), [altre.name])
 
     def test_un_tall_de_corrent_mentre_es_desa_no_fa_desapareixer_l_horari(self):
         horaris.anomena(self.cami.parent, 'prova', 'Institut Inventat', '2026-2027')
