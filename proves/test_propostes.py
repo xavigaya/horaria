@@ -104,7 +104,8 @@ class ProvesPropostes(Escola):
             self.db.execute('delete from carrega where grup in (select codi from grups where bloc=?)', (CICLES,))
         genera.genera(self.db, None, quantes=2)
         files = self.llista()['files']
-        self.assertEqual([(f['antiga'], f['sense']) for f in files], [(True, []), (False, [CICLES]), (False, [CICLES])])
+        self.assertEqual([(f['antiga'], f['falten'], f['sense']) for f in files],
+                         [(True, [], []), (False, [], [CICLES]), (False, [], [CICLES])])
         self.tria(files[1]['id'], [CICLES])
 
     def test_el_mateix_horari_fet_amb_les_dades_d_ara_es_pot_posar(self):

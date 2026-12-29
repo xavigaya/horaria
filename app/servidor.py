@@ -451,7 +451,7 @@ class Peticio(BaseHTTPRequestHandler):
             return anterior.torna(db, x.get('clau'))
         if ruta == '/api/proposta':
             if self.server.generacio(cami):
-                raise Error(t('Ara s\'està generant aquest horari. Espera que acabi, o atura-ho, i torna-ho a provar.'))
+                raise dades.Error(t('Ara s\'està generant aquest horari. Espera que acabi, o atura-ho, i torna-ho a provar.'))
             copies.fes(cami, 'canviar')
             return propostes.tria(db, x.get('id'), x.get('sense', []), genera.empremta)
         if ruta == '/api/genera':

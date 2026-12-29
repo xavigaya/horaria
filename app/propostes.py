@@ -89,13 +89,14 @@ def llista(db, bloc, empremta):
     blocs = sorted({b for h in horaris for b in _blocs(h)})
     if bloc not in blocs:
         return None
+    generats = sorted({b for f, h in zip(files, horaris) if not f[2] for b in _blocs(h)})  # sense els que ja no tenen classes
     abast = horaris[0]['bloc']
     d_ara = anterior.d_ara(db, abast)
     ara = _signatura(d_ara), _origen(d_ara)
     empremtes = {b: _empremta(db, b) for b in blocs}
-    return {'blocs': blocs, 'valides': files[-1][3] == empremta(db, abast),
+    return {'blocs': generats, 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': (_signatura(h), _origen(h)) == ara,
-                       'sense': _sense(d_ara, h), 'falten': [b for b in blocs if b not in _blocs(h)],
+                       'sense': _sense(d_ara, h), 'falten': [b for b in generats if b not in _blocs(h)],
                        'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades
                       for f, h, resum in zip(files, horaris, _resums(db, horaris))]}
 
