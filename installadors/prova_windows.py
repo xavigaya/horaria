@@ -132,7 +132,7 @@ def main():
         h = omple()
     pas('Genera un horari i el descarrega en Excel')
     genera(h)
-    excel = demana(f'/exporta?h={h}')
+    excel = demana(f'/exporta?h={h}&llista=tot')
     comprova(zipfile.is_zipfile(io.BytesIO(excel)), 'l\'Excel no és bo')
     tanca()
 
