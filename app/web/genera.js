@@ -443,7 +443,7 @@ $('travessa').onchange = () => desa('/api/esbarjo', {bloc: $('bloc').value, trav
 $('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/guardies',
   {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
-async function generaHorari(tots, bloc, quantes) {
+async function generaHorari(tots, bloc, quantes, confirmats = []) {
   const obert = horari;
   generants.add(obert);
   aparcaPropostes();
@@ -454,7 +454,7 @@ async function generaHorari(tots, bloc, quantes) {
   $('estat-genera').textContent = t`Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.`;
   let problema = '';
   try {
-    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked, quantes}));
+    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked, quantes, confirmats}));
     segueix(obert);
     const r = await resposta;
     const fet = r.propostes ? t`Propostes fetes en ${r.segons || t`menys d'1`} s: ${r.propostes}. L'horari no canvia fins que en posis una.`
@@ -482,7 +482,7 @@ async function demanaGenerar(tots) {
   // Amb més d'una proposta no se substitueix l'horari, però sí les propostes que hi havia.
   if (quantes !== 1) {
     const obert = horari;
-    const retocsDesats = await demana(adreca('/api/propostes/retocats', tots ? {} : {bloc}));
+    const {blocs: retocsDesats, claus} = await demana(adreca('/api/propostes/retocats', tots ? {} : {bloc}));
     if (horari !== obert || generants.has(obert)) return;  // mentrestant s'ha canviat d'horari o s'ha clicat dos cops
     if (!retocsDesats.length) return generaHorari(tots, bloc, quantes);
     return dialeg({
@@ -490,7 +490,7 @@ async function demanaGenerar(tots) {
       text: t`Una de les propostes que hi ha guarda els retocs fets a mà a l'horari de ${retocsDesats.join(', ')}. Si en generes de noves, es perden. Abans es desa una còpia de seguretat.`,
       boto: t`Torna a generar`,
       perill: true,
-      fes: async () => { generaHorari(tots, bloc, quantes); return t`Generant…`; },
+      fes: async () => { generaHorari(tots, bloc, quantes, claus); return t`Generant…`; },
     });
   }
   if (!retocats.length) return generaHorari(tots, bloc, quantes);

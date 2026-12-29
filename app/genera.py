@@ -156,10 +156,11 @@ def _una_altra(p, preferencies, tot_hi_cap, ocupat, sense_forats, segons, contro
     return llocs
 
 
-def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quantes=1):
+def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quantes=1, confirmats=()):
     """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia.
 
     Si se'n demana més d'un, no se substitueix res: es desen com a propostes, i ja se'n triarà una.
+    `confirmats` són les propostes amb retocs que se sap que es perdran (vegeu `propostes.retocats`).
     """
     if quantes not in range(1, propostes.MAXIM + 1):
         raise Error(t('Es poden generar entre 1 i {0} propostes.', propostes.MAXIM))
@@ -168,6 +169,8 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quante
         raise Error(t('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).'))
     with db:
         db.execute('begin')  # tot es llegeix del mateix moment, encara que algú estigui desant canvis
+        if quantes > 1:  # ara, per no fer esperar en va, i abans de desar, perquè pot haver canviat
+            propostes.comprova_confirmats(db, bloc, confirmats)
         entrada = _entrada(db, bloc)
     blocs, bloc_de, p, ocupat = (entrada[x] for x in ('blocs', 'bloc_de', 'problema', 'ocupat'))
     plenes = plantejament.aules_plenes(db, p, ocupat)
@@ -241,6 +244,7 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quante
         for horari in horaris:
             horari['generat'] = [(b, quan, forats, empremtes[b], 0) for b, quan, forats, _, _ in horari['generat']]
         if quantes > 1:
+            propostes.comprova_confirmats(db, bloc, confirmats)
             propostes.desa(db, bloc, horaris, empremta(db, bloc))
         else:
             anterior.posa(db, horaris[0])

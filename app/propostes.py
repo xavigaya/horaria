@@ -91,13 +91,24 @@ def desa(db, bloc, horaris, empremta):
 
 
 def retocats(db, bloc):
-    """Els blocs amb retocs fets a mà que només guarda una proposta, i que es perdrien en generar-ne de noves."""
-    perduts = set()
-    for contingut, in db.execute('select contingut from proposta ' + SOLAPADES, (bloc, bloc)).fetchall():
+    """Els retocs fets a mà que només guarda una proposta, i que es perdrien en generar-ne de noves.
+
+    Retorna de quins blocs són i quines propostes els guarden (`claus`), per saber si el que es va confirmar encara val.
+    """
+    perduts, claus = set(), []
+    for ident, contingut in db.execute('select id, contingut from proposta ' + SOLAPADES, (bloc, bloc)).fetchall():
         horari = anterior.vigent(db, json.loads(contingut))
         if _signatura(horari) != _signatura(anterior.d_ara(db, horari['bloc'])):
-            perduts |= {g[0] for g in horari['generat'] if g[4]}
-    return sorted(perduts)
+            retocats_aqui = {g[0] for g in horari['generat'] if g[4]}
+            perduts |= retocats_aqui
+            claus += [ident] if retocats_aqui else []
+    return {'blocs': sorted(perduts), 'claus': sorted(claus)}
+
+
+def comprova_confirmats(db, bloc, confirmats):
+    """Atura-ho si es perdrien uns retocs que no s'han confirmat: una altra pestanya ho pot haver canviat."""
+    if not set(retocats(db, bloc)['claus']) <= set(confirmats):
+        raise Error(t('Mentrestant l\'horari ha canviat i ja no és el que veies. Torna-ho a mirar.'))
 
 
 def llista(db, bloc, empremta):

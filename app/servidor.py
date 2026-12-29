@@ -110,7 +110,7 @@ def _detall(camps):
     parts = []
     for clau, valor in camps.items():
         # «segons» és el del generador, arrodonit: el temps ja s'apunta a part.
-        if clau in ('h', 'id', 'ids', 'claus', 'segons') or valor in (None, '', [], {}):
+        if clau in ('h', 'id', 'ids', 'claus', 'confirmats', 'segons') or valor in (None, '', [], {}):
             continue
         if isinstance(valor, bool):
             valor = t('sí') if valor else t('no')
@@ -462,7 +462,7 @@ class Peticio(BaseHTTPRequestHandler):
                 copies.fes(cami, 'generar')
                 bloc = None if x.get('tots') else x.get('bloc') or ''
                 return genera.genera(db, bloc, bool(x.get('sense_forats', True)), genera.SEGONS, control,
-                                     x.get('quantes', 1))
+                                     x.get('quantes', 1), x.get('confirmats') or ())
             finally:  # tant si surt l'horari com si no
                 if self.nota:
                     self.nota[1] += t(', temps: {0}', _temps(time.monotonic() - inici))
