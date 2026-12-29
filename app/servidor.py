@@ -463,7 +463,7 @@ def engega(carpeta, port=None):
                 return None, f'http://127.0.0.1:{p}'
             continue
         return servidor, f'http://127.0.0.1:{servidor.server_address[1]}'
-    raise SystemExit(f'No es pot obrir Horaria: el port {ports[0]} està ocupat per un altre programa.')
+    raise SystemExit(t('No es pot obrir Horaria: el port {0} està ocupat per un altre programa.', ports[0]))
 
 
 def _atura(*_):
@@ -476,15 +476,16 @@ def main():
     ap.add_argument('--port', type=int, help=f'per defecte, el primer lliure a partir del {PORT}')
     ap.add_argument('--sense-navegador', action='store_true')
     a = ap.parse_args()
+    idiomes.posa(idiomes.triat(a.dades))
     servidor, adreca = engega(a.dades, a.port)
     if not servidor:
-        print(f'Horaria ja està obert a {adreca}')
+        print(t('Horaria ja està obert a {0}', adreca))
         if not a.sense_navegador:
             webbrowser.open(adreca)
         return
     for horari in horaris.llista(servidor.carpeta):
         copies.fes(horaris.cami(servidor.carpeta, horari['id']), 'inici')
-    print(f'Horaria funciona a {adreca}  (Ctrl+C per aturar)', flush=True)
+    print(t('Horaria funciona a {0}  (Ctrl+C per aturar)', adreca), flush=True)
     registre.anota(servidor.carpeta, marca('Engega el programa'), adreca)
     signal.signal(signal.SIGTERM, _atura)  # que també quedi apuntat quan s'atura sense Ctrl+C
     if not a.sense_navegador:

@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSIO = '0.9.2'
+VERSIO = '0.10.0'
 AQUI = Path(__file__).resolve().parent
 ARREL = AQUI.parent
 DIST = ARREL / 'dist'

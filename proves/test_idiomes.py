@@ -107,7 +107,9 @@ def textos_del_motor():
                 que = node.args[0]
                 valors = que.values if isinstance(que, ast.Dict) else getattr(que, 'elts', [que])
                 trobats |= {v.value for v in valors if isinstance(v, ast.Constant)}
-    return trobats
+    # El del programa que l'obre a Windows, que no pot comptar amb `marca` si alguna cosa falla.
+    obre = ast.parse((APP.parent / 'installadors' / 'horaria.pyw').read_text(encoding='utf-8'))
+    return trobats | {x.value.value for x in obre.body if isinstance(x, ast.Assign) and ast.unparse(x.targets[0]) == 'ERROR'}
 
 
 class ProvesIdiomes(unittest.TestCase):

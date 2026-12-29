@@ -17,7 +17,20 @@ RequestExecutionLevel user
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; Surt en l'idioma del Windows; si no és cap d'aquests, en el primer.
 !insertmacro MUI_LANGUAGE "Catalan"
+!insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "French"
+
+LangString OBERT ${LANG_CATALAN} "Horaria està obert. Tanca'l amb el botó «Tanca Horaria» i torna-ho a provar."
+LangString OBERT ${LANG_SPANISH} "Horaria está abierto. Ciérralo con el botón «Cierra Horaria» y vuelve a probarlo."
+LangString OBERT ${LANG_ENGLISH} "Horaria is open. Close it with the “Close Horaria” button and try again."
+LangString OBERT ${LANG_FRENCH} "Horaria est ouvert. Fermez-le avec le bouton « Fermer Horaria » et réessayez."
+LangString BITS ${LANG_CATALAN} "Horaria necessita un Windows de 64 bits."
+LangString BITS ${LANG_SPANISH} "Horaria necesita un Windows de 64 bits."
+LangString BITS ${LANG_ENGLISH} "Horaria needs a 64-bit version of Windows."
+LangString BITS ${LANG_FRENCH} "Horaria nécessite un Windows 64 bits."
 
 ; Amb Horaria obert no es poden canviar els seus fitxers.
 !macro COMPROVA_TANCAT
@@ -26,7 +39,7 @@ RequestExecutionLevel user
   ClearErrors
   FileOpen $0 "$INSTDIR\python\pythonw.exe" a
   IfErrors 0 lliure
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Horaria està obert. Tanca'l amb el botó «Tanca Horaria» i torna-ho a provar." /SD IDCANCEL IDRETRY torna
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(OBERT)" /SD IDCANCEL IDRETRY torna
   Abort
   lliure:
   FileClose $0
@@ -42,7 +55,7 @@ RequestExecutionLevel user
 
 Section
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "Horaria necessita un Windows de 64 bits." /SD IDOK
+    MessageBox MB_ICONSTOP "$(BITS)" /SD IDOK
     Abort
   ${EndIf}
   !insertmacro COMPROVA_TANCAT

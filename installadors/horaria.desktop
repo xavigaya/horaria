@@ -2,6 +2,9 @@
 Type=Application
 Name=Horaria
 Comment=Creador d'horaris per a l'institut
+Comment[es]=Creador de horarios para el instituto
+Comment[en]=Timetable maker for schools
+Comment[fr]=Créateur d'emplois du temps pour l'établissement
 Exec=horaria
 Icon=horaria
 Terminal=false

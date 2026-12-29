@@ -6,7 +6,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md).
 
 ## Instal·lar
 
-Guia per a Windows i Linux: [installadors/GUIA.md](installadors/GUIA.md).
+Guia per a Windows i Linux: [català](installadors/GUIA.md), [castellà](installadors/GUIA.es.md), [anglès](installadors/GUIA.en.md) i [francès](installadors/GUIA.fr.md).
 Els instal·ladors es creen amb `python3 installadors/fes.py` (en un Debian o Ubuntu, amb `7z`) i queden a `dist/`, que no es puja a GitHub.
 
 ## Obrir l'aplicació sense instal·lar-la
@@ -96,6 +96,11 @@ de quina carpeta es llegeixen els horaris: un `.db` copiat allà surt a la llist
    A dalt de l'horari, plegats, hi ha els **problemes pendents** del bloc: tot el que ara no es compleix, vingui d'un retoc o no.
    Clicant-ne un s'obre l'horari afectat, amb les hores en vermell. Cada problema desapareix quan es resol, i la
    llista es pot descarregar en Excel.
+
+## Idiomes
+
+A «Institut i curs» es tria català, castellà, anglès o francès. Canvia les pantalles, els missatges, el Registre i els Excel. Es recorda en
+aquest ordinador. Un Excel fet en un idioma es pot importar en qualsevol altre. El que escriu el centre i el fitxer per a iEduca no es tradueixen.
 
 ## Noms i codis
 

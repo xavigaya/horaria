@@ -48,7 +48,7 @@ L'idioma es tria a «Institut i curs», a dalt a la dreta, i es recorda en aques
 | 9.1 | Totes les pantalles, botons, finestres i ajudes | Programada, pendent de provar |
 | 9.2 | Missatges d'error i avisos del programa, i el Registre | Programada, pendent de provar |
 | 9.3 | Excel: plantilles i descàrregues en l'idioma triat. Els fitxers d'un altre idioma es poden importar igual | Programada, pendent de provar |
-| 9.4 | Guia i instal·ladors | Per fer |
+| 9.4 | Guia i instal·ladors (versió 0.10.0) | Programada, pendent de provar a Windows |
 
 El que escriu el centre (noms de grups, matèries, docents, blocs) no es tradueix.
 

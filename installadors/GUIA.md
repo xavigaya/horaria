@@ -1,10 +1,12 @@
 # Instal·lar Horaria
 
+Català · [Castellano](GUIA.es.md) · [English](GUIA.en.md) · [Français](GUIA.fr.md)
+
 No cal instal·lar res més a part. El motor que genera els horaris (FET) ja hi va inclòs.
 
 ## Windows 10 o 11 (64 bits)
 
-1. Obre `Horaria-0.9.2-Windows.exe`.
+1. Obre `Horaria-0.10.0-Windows.exe`.
 2. Si surt «Windows ha protegit l'ordinador», clica **Més informació** i **Executa igualment**. Surt perquè el programa no està signat.
 3. Segueix els passos. No cal ser administrador.
 4. Obre **Horaria** des de l'escriptori o el menú d'inici. S'obre al navegador.
@@ -12,8 +14,12 @@ No cal instal·lar res més a part. El motor que genera els horaris (FET) ja hi 
 ## Linux (Debian 12, Ubuntu 24.04 o més nous)
 
 1. Obre un terminal a la carpeta on tens el fitxer.
-2. Escriu `sudo apt install ./horaria_0.9.2_amd64.deb`. Cal internet si falta alguna peça del sistema.
+2. Escriu `sudo apt install ./horaria_0.10.0_amd64.deb`. Cal internet si falta alguna peça del sistema.
 3. Obre **Horaria** des del menú de programes.
+
+## Canviar l'idioma
+
+A la pantalla **Institut i curs**, tria català, castellà, anglès o francès. S'hi recorda per a la propera vegada.
 
 ## Tancar el programa
 
