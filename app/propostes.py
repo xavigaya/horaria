@@ -2,6 +2,7 @@
 
 L'horari que hi havia també hi surt, com a primera de la llista: així es pot comparar i tornar-hi.
 """
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -63,6 +64,11 @@ def _empremta(db, bloc):
         return None
 
 
+def _clau(horari):
+    """Per saber si l'horari d'ara encara és el que es veia en confirmar."""
+    return hashlib.sha256(json.dumps([_signatura(horari), _origen(horari)]).encode()).hexdigest()
+
+
 def _es_perd(d_ara, horari, desats):
     """El que cal confirmar abans de posar un horari: els blocs que es quedarien sense, i els que tenen retocs no desats."""
     desat = _signatura(d_ara) in [_signatura(h) for h in desats]  # si és a la llista, s'hi pot tornar
@@ -71,42 +77,40 @@ def _es_perd(d_ara, horari, desats):
 
 
 def desa(db, bloc, horaris, empremta):
-    """Substitueix les propostes que hi havia. La primera és l'horari d'ara, si n'hi ha. Qui la crida confirma els canvis.
+    """Substitueix les propostes que hi havia d'aquest bloc, o totes si `bloc` és None. La primera és l'horari d'ara, si n'hi ha. Qui la crida confirma els canvis.
 
     Els identificadors no es repeteixen: qui encara vegi les velles a la pantalla no en pot triar una de nova per error.
     """
-    db.execute('delete from proposta')
+    db.execute('delete from proposta where ? is null or bloc is null or bloc=?', (bloc, bloc))
     d_ara = anterior.d_ara(db, bloc)
-    db.executemany('insert into proposta values(?,?,?,?)',
-                   [(secrets.token_hex(8), json.dumps(horari, ensure_ascii=False), int(horari is d_ara), empremta)
+    db.executemany('insert into proposta values(?,?,?,?,?)',
+                   [(secrets.token_hex(8), bloc, json.dumps(horari, ensure_ascii=False), int(horari is d_ara), empremta)
                     for horari in ([d_ara] if d_ara['generat'] else []) + horaris])
 
 
 def llista(db, bloc, empremta):
     """Les propostes on surt aquest bloc, o None. `empremta` diu, d'un bloc o de tots, amb quines dades es generaria ara."""
-    files = db.execute('select id, contingut, abans, empremta from proposta order by rowid').fetchall()
+    files = db.execute('select id, contingut, abans, empremta from proposta where bloc is null or bloc=? order by rowid', (bloc,)).fetchall()
     if not files:
         return None
     horaris = [json.loads(f[1]) for f in files]
     blocs = sorted({b for h in horaris for b in _blocs(h)})
-    if horaris[0]['bloc'] and bloc not in blocs:  # si es van fer per a tots, es veuen des de qualsevol
-        return None
     generats = sorted({b for f, h in zip(files, horaris) if not f[2] for b in _blocs(h)})  # sense els que ja no tenen classes
     abast = horaris[0]['bloc']
     d_ara = anterior.d_ara(db, abast)
     ara = _signatura(d_ara), _origen(d_ara)
     empremtes = {b: _empremta(db, b) for b in blocs}
-    return {'blocs': generats, 'valides': files[-1][3] == empremta(db, abast),
+    return {'blocs': generats, 'clau': _clau(d_ara), 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': (_signatura(h), _origen(h)) == ara,
                        'es_perd': _es_perd(d_ara, h, horaris), 'falten': [b for b in generats if b not in _blocs(h)],
                        'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades
                       for f, h, resum in zip(files, horaris, _resums(db, horaris))]}
 
 
-def tria(db, ident, es_perd, empremta):
+def tria(db, ident, clau, empremta):
     """Posa una proposta. L'horari que hi havia passa a ser l'anterior.
 
-    `es_perd` és el que s'ha ensenyat i confirmat que es perdria. Si ara és una altra cosa, no es fa.
+    `clau` és la de l'horari que es veia en triar-la. Si mentrestant ha canviat, no es fa: es podria perdre el que hi ha de nou.
     """
     with db:
         db.execute('begin immediate')
@@ -116,9 +120,8 @@ def tria(db, ident, es_perd, empremta):
         horari = json.loads(fila[0])
         if fila[1] != empremta(db, horari['bloc']):
             raise Error(t('Les dades han canviat des que es van fer les propostes. Torna-les a generar.'))
-        desats = [json.loads(c) for c, in db.execute('select contingut from proposta')]
         d_ara = anterior.d_ara(db, horari['bloc'])
-        if _es_perd(d_ara, horari, desats) != es_perd:
-            raise Error(t('Mentrestant l\'horari ha canviat i es perdria una altra cosa. Torna-ho a mirar.'))
+        if _clau(d_ara) != clau:
+            raise Error(t('Mentrestant l\'horari ha canviat i ja no és el que veies. Torna-ho a mirar.'))
         anterior.posa(db, horari)
     return {'blocs': _blocs(horari), 'anterior': bool(d_ara['generat'])}

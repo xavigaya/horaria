@@ -19,8 +19,10 @@ class ProvesPropostes(Escola):
     def llista(self, bloc=BLOC):
         return propostes.llista(self.db, bloc, genera.empremta)
 
-    def tria(self, ident, sense=(), retocats=()):
-        return propostes.tria(self.db, ident, {'sense': list(sense), 'retocats': list(retocats)}, genera.empremta)
+    def tria(self, ident, clau=None):
+        d_on = self.db.execute('select bloc from proposta where id=?', (ident,)).fetchone()
+        clau = clau or (self.llista(d_on[0])['clau'] if d_on else '')
+        return propostes.tria(self.db, ident, clau, genera.empremta)
 
     def test_no_canvia_res_fins_que_se_n_tria_una(self):
         self.assertIsNone(self.llista())
@@ -81,16 +83,16 @@ class ProvesPropostes(Escola):
     def test_diu_quins_blocs_es_quedarien_sense_horari(self):
         genera.genera(self.db, BLOC)
         genera.genera(self.db, None, quantes=2)
-        files = self.llista()['files']
+        files, clau = self.llista()['files'], self.llista()['clau']
         self.assertEqual([f['es_perd']['sense'] for f in files], [[], [], []])
         self.assertEqual([f['falten'] for f in files], [[CICLES], [], []])
         self.tria(files[1]['id'])  # ara també en tenen els cicles
         self.assertEqual([f['es_perd']['sense'] for f in self.llista()['files']], [[CICLES], [], []])
         d_ara = self.sessions()
-        with self.assertRaisesRegex(dades.Error, 'es perdria'):  # confirmat des d'una pantalla antiga
-            self.tria(files[0]['id'])
+        with self.assertRaisesRegex(dades.Error, 'ja no és el que veies'):  # confirmat des d'una pantalla antiga
+            self.tria(files[0]['id'], clau)
         self.assertEqual(self.sessions(), d_ara)
-        self.assertEqual(self.tria(files[0]['id'], [CICLES]), {'blocs': [BLOC], 'anterior': True})
+        self.assertEqual(self.tria(files[0]['id']), {'blocs': [BLOC], 'anterior': True})
 
     def test_l_horari_d_abans_fet_amb_unes_altres_dades_es_distingeix(self):
         genera.genera(self.db, BLOC)
@@ -104,23 +106,32 @@ class ProvesPropostes(Escola):
     def test_avisa_si_es_perden_retocs(self):
         genera.genera(self.db, BLOC)
         genera.genera(self.db, BLOC, quantes=2)
-        files = self.llista()['files']
+        files, clau = self.llista()['files'], self.llista()['clau']
         self.assertEqual(files[1]['es_perd'], {'sense': [], 'retocats': []})
         with self.db:  # es retoca després de fer les propostes
             self.db.execute("update sessio set aula='A9' where rowid=(select min(rowid) from sessio where bloc=?)", (BLOC,))
             self.db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
         retocat = self.sessions()
         self.assertEqual(self.llista()['files'][1]['es_perd']['retocats'], [BLOC])
-        with self.assertRaisesRegex(dades.Error, 'es perdria'):
-            self.tria(files[1]['id'])
+        with self.assertRaisesRegex(dades.Error, 'ja no és el que veies'):
+            self.tria(files[1]['id'], clau)
         self.assertEqual(self.sessions(), retocat)
-        self.tria(files[1]['id'], retocats=[BLOC])
+        self.tria(files[1]['id'])
 
         genera.genera(self.db, BLOC, quantes=2)
         with self.db:
             self.db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
         genera.genera(self.db, BLOC, quantes=2)  # els retocs ja són a la llista: s'hi pot tornar
         self.assertEqual(self.llista()['files'][1]['es_perd']['retocats'], [])
+
+    def test_cada_bloc_conserva_les_seves(self):
+        genera.genera(self.db, BLOC, quantes=2)
+        d_eso = self.llista()['files']
+        genera.genera(self.db, CICLES, quantes=2)
+        self.assertEqual([f['id'] for f in self.llista()['files']], [f['id'] for f in d_eso])
+        self.assertEqual(self.llista(CICLES)['blocs'], [CICLES])
+        genera.genera(self.db, None, quantes=2)  # les de tots els blocs les substitueixen totes
+        self.assertEqual(self.llista(), self.llista(CICLES))
 
     def test_un_bloc_que_ja_no_te_assignacions_no_atura_la_consulta(self):
         genera.genera(self.db)
@@ -130,7 +141,7 @@ class ProvesPropostes(Escola):
         files = self.llista()['files']
         self.assertEqual([(f['antiga'], f['falten'], f['es_perd']['sense']) for f in files],
                          [(True, [], []), (False, [], [CICLES]), (False, [], [CICLES])])
-        self.tria(files[1]['id'], [CICLES])
+        self.tria(files[1]['id'])
 
     def test_el_mateix_horari_fet_amb_les_dades_d_ara_es_pot_posar(self):
         genera.genera(self.db, BLOC)

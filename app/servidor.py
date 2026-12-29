@@ -87,7 +87,7 @@ NOMS_DE_CAMP = marca({
     'trimestre': 'trimestre', 'tipus': 'tipus', 'resultat': 'resultat', 'idioma': 'idioma', 'segons': 'segons',
     'taula': 'taula', 'llista': 'llista', 'fitxer': 'fitxer', 'repartiment': 'repartiment', 'alhora': 'alhora',
     'inici': 'inici', 'final': 'final', 'valor': 'valor', 'blocs': 'blocs', 'soltes': 'ja no hi són',
-    'quantes': 'propostes demanades', 'propostes': 'propostes fetes', 'sense': 'blocs que es queden sense horari', 'retocats': 'blocs que perden els retocs', 'avisa': 'avisa',
+    'quantes': 'propostes demanades', 'propostes': 'propostes fetes', 'avisa': 'avisa',
     'repetides': 'sessions repetides', 'incompleixen': 'desiderates sense complir', 'institut': 'institut', 'origen': 'origen',
 })
 
@@ -453,7 +453,7 @@ class Peticio(BaseHTTPRequestHandler):
             if self.server.generacio(cami):
                 raise dades.Error(t('Ara s\'està generant aquest horari. Espera que acabi, o atura-ho, i torna-ho a provar.'))
             copies.fes(cami, 'canviar')
-            return propostes.tria(db, x.get('id'), {'sense': x.get('sense', []), 'retocats': x.get('retocats', [])}, genera.empremta)
+            return propostes.tria(db, x.get('id'), x.get('clau'), genera.empremta)
         if ruta == '/api/genera':
             inici = time.monotonic()
             try:

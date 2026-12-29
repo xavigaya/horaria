@@ -82,7 +82,7 @@ async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada u
 function pintaPropostes(propostes) {
   $('propostes').hidden = !propostes;
   if (!propostes) return;
-  const {files, blocs, valides} = propostes;
+  const {files, blocs, valides, clau} = propostes;
   $('propostes-titol').textContent = t`Propostes d'horari (${files.length})`;
   $('propostes-nota').textContent = valides
     ? t`De: ${blocs.join(', ')}. A tot arreu, com menys, millor. Posa'n una i mira-la; després en pots posar una altra.`
@@ -98,25 +98,25 @@ function pintaPropostes(propostes) {
         : f.antiga ? el('div', {className: 'nota', textContent: t`No es pot comparar: es va fer amb unes altres dades`}) : ''),
     ...COLUMNES_PROPOSTA.map(c => el('td', {className: compara(f) && f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
     el('td', {}, f.en_us ? el('span', {className: 'estat be', textContent: t`És l'horari d'ara`})
-      : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => demanaPosar(f)})))));
+      : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => demanaPosar(f, clau)})))));
 }
 
-function demanaPosar({id, es_perd}) {
+function demanaPosar({id, es_perd}, clau) {
   const {sense, retocats} = es_perd;
-  if (!sense.length && !retocats.length) return posaProposta(id, es_perd).then(text => avisa(text), error => avisa(error.message, true));
+  if (!sense.length && !retocats.length) return posaProposta(id, clau).then(text => avisa(text), error => avisa(error.message, true));
   dialeg({
     titol: t`Posar aquesta proposta?`,
     text: [retocats.length ? t`Has retocat a mà l'horari de ${retocats.join(', ')}, i els retocs no són a cap proposta. Es desa una còpia de seguretat.` : '',
       sense.length ? t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.`.trim() : ''].filter(Boolean).join(' '),
     boto: t`Posa aquesta`,
     perill: true,
-    fes: () => posaProposta(id, es_perd),
+    fes: () => posaProposta(id, clau),
   });
 }
-async function posaProposta(id, es_perd) {
+async function posaProposta(id, clau) {
   for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
   try {
-    const {anterior} = await envia('/api/proposta', JSON.stringify({id, ...es_perd}));
+    const {anterior} = await envia('/api/proposta', JSON.stringify({id, clau}));
     opcionsDe = '';
     if (!anterior) return t`Proposta posada.`;
     return t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`;
