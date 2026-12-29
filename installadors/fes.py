@@ -8,11 +8,13 @@ exactament els que es van revisar (SHA-256). Si `makensis` no hi és, el baixa d
 Per posar una versió nova d'una peça, cal canviar-ne l'adreça i la suma.
 """
 import hashlib
+import http.client
 import os
 import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -67,18 +69,30 @@ Horaria inclou aquests programes lliures, sense modificar-los:
 """
 
 
+def bona(fitxer, suma):
+    return fitxer.exists() and hashlib.sha256(fitxer.read_bytes()).hexdigest() == suma
+
+
 def baixa(noms=tuple(BAIXA)):
+    """Baixa el que falta. Una baixada que no és exactament la verificada no es fa servir mai: es torna a provar."""
     PECES.mkdir(parents=True, exist_ok=True)
     for nom in noms:
         adreca, suma = BAIXA[nom]
         desti = PECES / nom
-        if not desti.exists():
-            print('Baixo', adreca)
+        for espera in (0, 5, 20):
+            if bona(desti, suma):
+                break
+            time.sleep(espera)
+            print('Baixo', adreca, flush=True)
             peticio = urllib.request.Request(adreca, headers={'User-Agent': 'Mozilla/5.0'})
-            with urllib.request.urlopen(peticio, timeout=60) as r, open(desti, 'wb') as f:
-                shutil.copyfileobj(r, f)
-        if hashlib.sha256(desti.read_bytes()).hexdigest() != suma:
-            desti.unlink()
+            try:
+                with urllib.request.urlopen(peticio, timeout=60) as r, open(desti, 'wb') as f:
+                    shutil.copyfileobj(r, f)
+                    print(f'  {r.status}, {r.headers.get_content_type()}, {f.tell()} bytes', flush=True)
+            except (OSError, http.client.HTTPException) as e:
+                print(f'  {type(e).__name__}: {e}', flush=True)
+        if not bona(desti, suma):
+            desti.unlink(missing_ok=True)
             sys.exit(f'{nom} no és el fitxer que s\'esperava. No es fa cap instal·lador.')
 
 
