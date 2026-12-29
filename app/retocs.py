@@ -229,19 +229,19 @@ class Horari:
             dia, pos = canvis[s['id']]
             num = self.nums[pos]
             altres = [o for o in quietes if (o['dia'], o['pos']) == (dia, pos) and carrega.coincideixen(s, o)]
+            en_comu = [(o, self._en_comu(s, o)) for o in altres]
             for p in carrega._separa(s['profs']):
                 problemes += [t('{0} ja té {1} ({2}) a aquesta hora.',
                                 qui(p), self.g(o["grup"]), self.m(o["materia"]))
-                              for o in altres if p in carrega._separa(o['profs'])]
+                              for o, comu in en_comu if p in comu['docents']]
                 problemes += self._reunio_o_desiderata(p, dia, num)
                 problemes += [t('{0} té el càrrec «{1}» a aquesta hora.', qui(p), nom)
                               for nom in self.carrecs.get(p, {}).get((dia, num), ())]
-            if s['aula']:
-                problemes += [t('L\'aula {0} ja l\'ocupa {1}.', s["aula"], self.g(o["grup"])) for o in altres if o['aula'] == s['aula']]
-            problemes += [t('{0} ja té {1} a aquesta hora.', self.g(s["grup"]), self.m(o["materia"])) for o in altres
-                          if o['grup'] == s['grup']]
-            problemes += [t('{0} comparteix alumnes amb {1}, que té {2} a aquesta hora.',
-                            self.g(s["grup"]), self.g(o["grup"]), self.m(o["materia"])) for o in altres if self._comparteixen(s['grup'], o['grup'])]
+            problemes += [t('L\'aula {0} ja l\'ocupa {1}.', s["aula"], self.g(o["grup"])) for o, comu in en_comu if comu['aula']]
+            problemes += [t('{0} ja té {1} a aquesta hora.', self.g(s["grup"]), self.m(o["materia"]))
+                          for o, comu in en_comu if comu['grup']]
+            problemes += [t('{0} comparteix alumnes amb {1}, que té {2} a aquesta hora.', self.g(s["grup"]), self.g(o["grup"]),
+                            self.m(o["materia"])) for o, comu in en_comu if comu['alumnes']]
             if (dia, num) in self.vetades.get(s['materia'], ()):
                 problemes.append(t('{0} no es pot fer a aquesta hora.', self.m(s["materia"])))
         problemes += self._sessions_partides(mogudes, canvis)
@@ -306,33 +306,40 @@ class Horari:
             return []
         problemes = []
         for p in sorted({p for s in mogudes for p in carrega._separa(s['profs'])}):
-            setmanes = []  # abans i després: per a cada dia, les posicions amb classe
-            for files in (self.totes, noves):
-                dies = [set() for _ in DIES]
-                for s in files:
-                    if p in carrega._separa(s['profs']):
-                        dies[s['dia']].add(s['pos'])
-                setmanes.append(dies)
-            abans, despres = setmanes
+            abans, despres = _setmana(p, self.totes), _setmana(p, noves)
             qui = regles.qui(p, self.noms)
             if maxim is not None:
-                reunit = self._no_son_forat(p)
-                antes, ara = (sum(_forats(d, reunit[i]) for i, d in enumerate(s)) for s in setmanes)
+                antes, ara = (len(self.hores_buides(p, setmana)) for setmana in (abans, despres))
                 if ara > max(maxim, antes):
                     problemes.append(t('{0} tindria {1} hores lliures entre classes (el màxim és {2}).',
                                        qui, ara, maxim))
             if minim is not None and sum(map(len, despres)) >= minim:
-                for dia in range(len(DIES)):
-                    if 0 < len(despres[dia]) < minim and not 0 < len(abans[dia]) < minim:
-                        problemes.append(t('{0} només tindria {1} h de classe el {2}.',
-                                           qui, len(despres[dia]), nom_dia(dia)))
+                problemes += [t('{0} només tindria {1} h de classe el {2}.', qui, len(despres[dia]), nom_dia(dia))
+                              for dia in _dies_curts(despres, minim) if not 0 < len(abans[dia]) < minim]
         return problemes
 
-    def _no_son_forat(self, p):
-        """Per dia, les hores que no compten com a forat d'un docent: les de reunió i les que demana lliures."""
-        fora = (set(self.reunions.get(p, ())), self.demanades.get(p, set()))
-        return [{pos for pos, num in enumerate(self.nums) if any((dia, num) in hores for hores in fora)}
-                for dia in range(len(DIES))]
+    # --- El que miren tant els moviments com els problemes pendents -----------------------------
+
+    def _en_comu(self, a, b):
+        """Què comparteixen dues classes de la mateixa hora, i per tant xoca."""
+        dels_dos = set(carrega._separa(b['profs']))
+        return {'docents': [p for p in carrega._separa(a['profs']) if p in dels_dos],
+                'aula': bool(a['aula']) and a['aula'] == b['aula'],
+                'grup': a['grup'] == b['grup'], 'alumnes': self._comparteixen(a['grup'], b['grup'])}
+
+    def hores_buides(self, p, setmana=None):
+        """Les hores lliures d'un docent entre classes, [(dia, pos)]. Les de reunió i les que demana no hi compten."""
+        no_compten = set(self.reunions.get(p, ())) | self.demanades.get(p, set())
+        return [(dia, pos) for dia, te in enumerate(setmana or _setmana(p, self.totes)) if te
+                for pos in range(min(te), max(te)) if pos not in te and (dia, self.nums[pos]) not in no_compten]
+
+    def _hores_dels_docents(self):
+        """{docent: {(dia, número de franja): les seves classes}}, de tots els blocs."""
+        hores = {}
+        for s in self.totes:
+            for p in carrega._separa(s['profs']):
+                hores.setdefault(p, {}).setdefault((s['dia'], self.nums[s['pos']]), []).append(s)
+        return hores
 
     # --- El que queda pendent -------------------------------------------------------------------
 
@@ -380,20 +387,18 @@ class Horari:
                         continue  # van «Alhora»: és volgut
                     quan, grups = self._hora(*hora), [s['grup'] for s in (a, b) if s['bloc'] == self.bloc]
                     totes = t(' i ').join(f'{self.g(s["grup"])} · {self.m(s["materia"])}' for s in (a, b))
-                    seus = set(carrega._separa(b['profs']))
-                    for p in carrega._separa(a['profs']):
-                        if p in seus:
-                            apunta(t('{0} té dues classes alhora, {1}: {2}.',
-                                     regles.qui(p, self.noms), quan, totes),
-                                   [hora], grups, [p], 'docent')
+                    comu = self._en_comu(a, b)
+                    for p in comu['docents']:
+                        apunta(t('{0} té dues classes alhora, {1}: {2}.', regles.qui(p, self.noms), quan, totes),
+                               [hora], grups, [p], 'docent')
                     profs = carrega._separa(a['profs']) + carrega._separa(b['profs'])
-                    if a['aula'] and a['aula'] == b['aula']:
+                    if comu['aula']:
                         apunta(t('L\'aula {0} té dues classes alhora, {1}: {2}.', a["aula"], quan, totes), [hora], grups, profs)
-                    if a['grup'] == b['grup']:
+                    if comu['grup']:
                         apunta(t('{0} té dues classes alhora, {1}: {2} i {3}.',
                                  self.g(a["grup"]), quan, self.m(a["materia"]), self.m(b["materia"])),
                                [hora], grups, profs)
-                    if self._comparteixen(a['grup'], b['grup']):
+                    if comu['alumnes']:
                         apunta(t('{0} i {1} comparteixen alumnes i tenen classe alhora, {2}: {3} i {4}.',
                                  self.g(a["grup"]), self.g(b["grup"]), quan, self.m(a["materia"]), self.m(b["materia"])), [hora], grups, profs)
 
@@ -414,10 +419,7 @@ class Horari:
 
     def _carrecs_a_ma(self, apunta):
         """Els càrrecs moguts a mà, del professorat del bloc, que cauen on el docent ja té una altra cosa."""
-        classes = {}  # docent → {(dia, número de franja): [grups]}
-        for s in self.totes:
-            for p in carrega._separa(s['profs']):
-                classes.setdefault(p, {}).setdefault((s['dia'], self.nums[s['pos']]), []).append(self.g(s['grup']))
+        classes = self._hores_dels_docents()
         for p in sorted({p for s in self.del_bloc for p in carrega._separa(s['profs'])} & set(self.carrecs)):
             qui = regles.qui(p, self.noms)
             for (dia, num), carrecs in sorted(self.carrecs[p].items()):
@@ -426,7 +428,7 @@ class Horari:
                 nom = t(' i ').join(f'«{c}»' for c in carrecs)
                 if (dia, num) in classes[p]:
                     apunta(t('{0} té classe amb {1} i el càrrec {2} alhora, {3}.',
-                             qui, ", ".join(_sense_repetits(classes[p][dia, num])), nom, quan), [hora], (), [p])
+                             qui, ", ".join(_sense_repetits(self.g(s['grup']) for s in classes[p][dia, num])), nom, quan), [hora], (), [p])
                 for titol, _ in self.reunions.get(p, {}).get((dia, num), ()):
                     apunta(t('{0} té «{1}» i el càrrec {2} alhora, {3}.', qui, sense_grup.nom_reunio(titol), nom, quan), [hora], (), [p])
                 if (dia, num) in self.demanades.get(p, ()):
@@ -434,16 +436,11 @@ class Horari:
                            lleu=(dia, num) not in self.obligades.get(p, ()))
 
     def _desiderates(self, apunta, obligatories):
-        classes = {}  # docent → {(dia, número de franja): és d'aquest bloc}
-        for s in self.totes:
-            for p in carrega._separa(s['profs']):
-                hores = classes.setdefault(p, {})
-                hora = (s['dia'], self.nums[s['pos']])
-                hores[hora] = hores.get(hora, False) or s['bloc'] == self.bloc
+        classes = self._hores_dels_docents()
         for p, peticions in sorted(desiderates.de_cadascu(self.db).items()):
             for _, text, caselles, obligatoria in peticions:
                 xoquen = caselles & set(classes.get(p, ()))
-                if obligatoria == obligatories and any(classes[p][h] for h in xoquen):
+                if obligatoria == obligatories and any(s['bloc'] == self.bloc for h in xoquen for s in classes[p][h]):
                     quina = t('desiderata obligatòria') if obligatoria else t('desiderata')
                     apunta(t('{0}: no es compleix la {1} «{2}».', regles.qui(p, self.noms), quina, text),
                            [(dia, self.nums.index(num)) for dia, num in xoquen], (), [p], lleu=not obligatoria)
@@ -505,28 +502,36 @@ class Horari:
         if maxim is None and minim is None:
             return
         for p in sorted({p for s in self.del_bloc for p in carrega._separa(s['profs'])}):
-            dies = [{s['pos'] for s in self.totes if s['dia'] == d and p in carrega._separa(s['profs'])}
-                    for d in range(len(DIES))]
+            dies = _setmana(p, self.totes)
             qui = regles.qui(p, self.noms)
             if maxim is not None:
-                fora = self._no_son_forat(p)
-                buides = [(d, pos) for d, te in enumerate(dies) if te
-                          for pos in range(min(te), max(te)) if pos not in te and pos not in fora[d]]
+                buides = self.hores_buides(p, dies)
                 if len(buides) > maxim:
                     apunta(t('{0} té {1} hores lliures entre classes (el màxim és {2}).', qui, len(buides), maxim),
                            buides, (), [p])
             if minim is not None and sum(map(len, dies)) >= minim:
-                for d, te in enumerate(dies):
-                    if 0 < len(te) < minim:
-                        apunta(t('{0} només té {1} h de classe el {2}.', qui, len(te), nom_dia(d)),
-                               [(d, pos) for pos in te], (), [p])
+                for d in _dies_curts(dies, minim):
+                    apunta(t('{0} només té {1} h de classe el {2}.', qui, len(dies[d]), nom_dia(d)),
+                           [(d, pos) for pos in dies[d]], (), [p])
 
 
-def _forats(posicions, no_compten=frozenset()):
+def _forats(posicions):
     """Hores lliures entre la primera i l'última classe d'un dia."""
-    if not posicions:
-        return 0
-    return len(set(range(min(posicions), max(posicions) + 1)) - posicions - no_compten)
+    return max(posicions) - min(posicions) + 1 - len(posicions) if posicions else 0
+
+
+def _setmana(p, sessions):
+    """Per a cada dia, les posicions en què un docent té classe."""
+    dies = [set() for _ in DIES]
+    for s in sessions:
+        if p in carrega._separa(s['profs']):
+            dies[s['dia']].add(s['pos'])
+    return dies
+
+
+def _dies_curts(setmana, minim):
+    """Els dies que un docent ve per a menys hores de les que demana la regla."""
+    return [dia for dia, te in enumerate(setmana) if 0 < len(te) < minim]
 
 
 # --- El que demana la pantalla ----------------------------------------------------------------
