@@ -25,3 +25,9 @@ L'usuari és principiant i vol aprendre a crear aplicacions utilitzant exclusiva
 - El repositori és públic (decidit per l'usuari el 29/12/2026): tothom veu el que s'hi puja, també l'historial.
 - Llicència AGPL-3.0, la mateixa que el motor FET. No s'hi pot afegir res que no hi sigui compatible.
 - Només s'hi puja el programa i la documentació: mai dades del centre (`dades/`, bases de dades, llistats), noms reals ni captures que no siguin de l'institut inventat.
+
+## Revisió amb Codex
+
+- Codex revisa el codi abans d'acabar cada resposta. El que llegeix s'envia a OpenAI: mai no ha de veure dades personals.
+- S'engega amb un embolcall (`~/.local/bin/codex`) que tapa `dades/`, `Obsidian/`, `dist/`, els fitxers que git ignora i la resta del disc. No s'ha d'esquivar ni cridar el Codex original.
+- Codex també rep l'última resposta de l'assistent: no s'hi escriuen noms, correus ni altres dades personals del centre.
