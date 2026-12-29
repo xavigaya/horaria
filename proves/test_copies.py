@@ -1,10 +1,12 @@
 """Proves de les còpies de seguretat i de l'edició, amb dades inventades."""
 import datetime
+import http.client
 import json
 import os
 import sqlite3
 import sys
 import threading
+import time
 import urllib.request
 import unittest
 from contextlib import closing
@@ -492,6 +494,10 @@ class ProvesServidorCopies(Base):
         for cami in ('/copia?h=prova', '/exporta?h=prova&llista=tot'):
             with self.subTest(cami):
                 self.llegeix(cami)
+                for _ in range(100):  # s'apunta just després d'enviar el fitxer
+                    if recordatori()['dies'] == 0:
+                        break
+                    time.sleep(.05)
                 self.assertEqual(recordatori(), {'cal': False, 'dies': 0})
                 fa_dies(20)
                 self.assertEqual(recordatori(), {'cal': False, 'dies': 20})  # res no ha canviat
@@ -499,6 +505,10 @@ class ProvesServidorCopies(Base):
                 self.assertEqual(recordatori(), {'cal': True, 'dies': 20})
                 fa_dies(13)
                 self.assertFalse(recordatori()['cal'])
+        with mock.patch.object(servidor.Peticio, '_descarrega', side_effect=BrokenPipeError):  # no ha arribat sencer
+            with self.assertRaises((OSError, http.client.HTTPException)):
+                self.llegeix('/copia?h=prova')
+        self.assertEqual(recordatori()['dies'], 13)
         self.llegeix('/exporta?h=prova&llista=aules')  # una sola llista no és una còpia
         self.assertEqual(recordatori()['dies'], 13)
         self.assertEqual(copies.llista(self.cami), [])  # l'anotació no es confon amb cap còpia

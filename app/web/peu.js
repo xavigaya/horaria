@@ -20,6 +20,10 @@ async function pintaRecordatori() {
 
 $('peu-versio').onclick = () => $('quant-a').showModal();
 $('tanca-quant-a').onclick = () => $('quant-a').close();
+// En descarregar-ho tot, el recordatori ja no fa falta: es torna a mirar quan el fitxer ha tingut temps d'arribar.
+for (const id of ['descarrega-copia', 'descarrega-tot']) {
+  $(id).addEventListener('click', () => setTimeout(pintaRecordatori, 2000));
+}
 $('recordatori').onclick = () => mostra('copies');
 $('copia-quant-a').onclick = async () => {
   const text = `Horaria ${quantA.versio} · FET ${quantA.motor || '-'} · ${quantA.sistema} · ${IDIOMA}`;

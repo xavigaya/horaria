@@ -274,15 +274,15 @@ def _anotacio(cami):
     return carpeta(cami) / 'descarrega.json'
 
 
-def _empremta(db):
-    return hashlib.sha256(db.serialize()).hexdigest()
+def _empremta(contingut):
+    return hashlib.sha256(contingut).hexdigest()
 
 
-def anota_descarrega(cami, db):
-    """Apunta que s'han descarregat totes les dades. Si no es pot apuntar, la descàrrega no ha de fallar."""
+def anota_descarrega(cami, contingut):
+    """Apunta que s'han descarregat totes les dades, i com eren. Es crida quan ja s'han enviat. Si no es pot apuntar, la descàrrega no ha de fallar."""
     try:
         carpeta(cami).mkdir(parents=True, exist_ok=True)
-        _anotacio(cami).write_text(json.dumps({'quan': datetime.date.today().isoformat(), 'empremta': _empremta(db)}),
+        _anotacio(cami).write_text(json.dumps({'quan': datetime.date.today().isoformat(), 'empremta': _empremta(contingut)}),
                                    encoding='utf-8')
     except OSError:
         pass
@@ -295,4 +295,4 @@ def copia_fora(cami, db):
         dies, empremta = (datetime.date.today() - datetime.date.fromisoformat(anotat['quan'])).days, anotat['empremta']
     except (OSError, ValueError, KeyError, TypeError):  # mai, o no se sap: només si ja hi ha feina feta
         return {'cal': db.execute('select 1 from carrega').fetchone() is not None, 'dies': None}
-    return {'cal': dies >= DIES_SENSE_COPIA_FORA and empremta != _empremta(db), 'dies': dies}
+    return {'cal': dies >= DIES_SENSE_COPIA_FORA and empremta != _empremta(db.serialize()), 'dies': dies}

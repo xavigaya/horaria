@@ -81,11 +81,12 @@ async function reprenSeguiment(ident, bloc) {
   const {generant} = await demana(`/api/generant?h=${encodeURIComponent(ident)}`);
   if (!generant || generants.has(ident)) return;
   generants.add(ident);
-  if (horari === ident && $('bloc').value === bloc) await llegeixGenera();
+  $('atura').disabled = false;
   segueix(ident, true).finally(() => {
     generants.delete(ident);
     if (horari === ident) llegeixGenera().catch(error => avisa(error.message, true));
   });
+  if (horari === ident && $('bloc').value === bloc) await llegeixGenera();
 }
 
 $('atura').onclick = async () => {
@@ -93,6 +94,7 @@ $('atura').onclick = async () => {
   try {
     await envia('/api/genera/atura', '{}');
   } catch (error) {
+    $('atura').disabled = false;  // no s'ha pogut demanar: s'ha de poder tornar a provar
     avisa(error.message, true);
   }
 };

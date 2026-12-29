@@ -303,15 +303,15 @@ class Peticio(BaseHTTPRequestHandler):
                 return self._descarrega(exporta.problemes(db, bloc), nom, EXCEL)
             if ruta == '/api/copia-fora':
                 return self._json(copies.copia_fora(cami, db))
+            contingut = db.serialize()
             if ruta == '/copia':
-                copies.anota_descarrega(cami, db)
-                return self._descarrega(db.serialize(), f'{horaris.nom_descarrega(cami)}.db',
-                                        'application/octet-stream')
+                self._descarrega(contingut, f'{horaris.nom_descarrega(cami)}.db', 'application/octet-stream')
+                return copies.anota_descarrega(cami, contingut)
             llista = parametres.get('llista', '')
             cos = exporta.excel(db, llista)
+            self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
             if llista == 'tot':  # amb aquest Excel també es pot refer tot l'horari
-                copies.anota_descarrega(cami, db)
-            return self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
+                copies.anota_descarrega(cami, contingut)
 
     def do_POST(self):
         # La capçalera X-Horaria impedeix que una altra pàgina oberta al navegador canviï les dades.
