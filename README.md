@@ -65,7 +65,8 @@ de quina carpeta es llegeixen els horaris: un `.db` copiat allà surt a la llist
    Les reunions tenen hora fixa, i una guàrdia només cau en una hora demanada si no hi ha ningú més.
 4. **Genera:** col·loca les classes del bloc triat i ensenya la setmana per grup, docent i aula.
    Respecta torns, esbarjos, repartiment i files «Alhora», sense xocs, tampoc amb els blocs ja generats.
-   Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia).
+   Tornar a generar substitueix l'horari d'aquell bloc (abans es fa una còpia). Si mentre es genera es canvien dades
+   que hi intervenen, el resultat es descarta, es conserva l'horari que hi havia i el programa ho diu.
    «Genera tots els blocs» els calcula junts i substitueix tots els horaris.
    Si una aula té més classes que hores (per exemple, 35 hores de grups de matí i al matí només n'hi caben 30),
    ho diu en entrar al pas i no prova de generar. El «Registre» guarda quins grups i matèries hi van, i el temps

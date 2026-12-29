@@ -3,6 +3,7 @@ import io
 import sqlite3
 import unittest
 from contextlib import closing
+from unittest import mock
 
 import openpyxl
 
@@ -772,6 +773,103 @@ class ProvesCarrecs(Escola):
 
     def test_la_mitja_jornada_te_mitja_permanencia(self):
         self.assertEqual([carrecs.maxim_permanencia(h) for h in (18, 12, 9, 0, 20)], [6, 4, 3, 0, 6])
+
+
+@unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+class ProvesVigencia(Escola):
+    """Les dades poden canviar mentre el motor treballa: un horari fet amb dades antigues no s'ha de desar."""
+
+    def setUp(self):
+        super().setUp()
+        genera.genera(self.db)
+        self.abans = self.desat()
+
+    def desat(self):
+        return [sorted(self.db.execute(f'select * from {taula}').fetchall())
+                for taula in ('sessio', 'generat', 'retoc')]
+
+    def genera_amb_un_canvi(self, bloc, canvi):
+        """Genera, i mentre el motor treballa algú altre fa `canvi` des d'una altra connexió."""
+        motor, fets = genera._col_loca, []
+
+        def col_loca(*arguments, **opcions):
+            llocs = motor(*arguments, **opcions)
+            if not fets:
+                fets.append(True)
+                with closing(dades.obre(self.cami)) as altra:
+                    canvi(altra)
+            return llocs
+
+        with mock.patch.object(genera, '_col_loca', col_loca):
+            return genera.genera(self.db, bloc)
+
+    def descarta(self, bloc, canvi):
+        with self.assertRaisesRegex(dades.Error, 'han canviat mentre es generava'):
+            self.genera_amb_un_canvi(bloc, canvi)
+
+    def test_si_canvia_la_carrega_es_conserva_l_horari_anterior(self):
+        def canvi(db):
+            with db:
+                db.execute("update carrega set hores=5, repartiment='' where grup='1A' and materia='MAT'")
+        for bloc in (BLOC, None):
+            with self.subTest(bloc=bloc):
+                with self.db:
+                    self.db.execute("update carrega set hores=4, repartiment='2+1+1' where grup='1A' and materia='MAT'")
+                self.descarta(bloc, canvi)
+                self.assertEqual(self.desat(), self.abans)
+
+    def test_si_s_esborra_el_que_calia_tambe_es_descarta(self):
+        def canvi(db):
+            with db:
+                db.execute('delete from carrega')
+        self.descarta(BLOC, canvi)
+        self.assertEqual(self.desat(), self.abans)
+
+    def test_si_un_altre_bloc_ocupa_el_mateix_docent_es_descarta(self):
+        def canvi(db):  # P1 fa classe a tots dos blocs
+            with db:
+                db.execute("update sessio set franja=1, dia=0 where rowid=(select min(rowid) from sessio where bloc=?)",
+                           (CICLES,))
+        self.descarta(BLOC, canvi)
+        propies = lambda desat: [s for s in desat[0] if s[0] == BLOC]
+        self.assertEqual(propies(self.desat()), propies(self.abans))
+
+    def test_un_retoc_fet_mentrestant_no_es_perd(self):
+        def canvi(db):
+            with db:
+                db.execute("insert into retoc(bloc, canvis) values(?, '[]')", (BLOC,))
+                db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
+        self.descarta(BLOC, canvi)
+        self.assertEqual(self.db.execute('select count(*) from retoc').fetchone()[0], 1)
+
+    def test_un_canvi_que_no_hi_te_res_a_veure_no_atura_res(self):
+        def canvi(db):  # una aula nova, i una classe d'un docent que no és d'aquest bloc
+            with db:
+                dades.desa(db, 'aules', {'codi': 'A9'}, 'nova')
+                dades.desa(db, 'professorat', {'codi': 'P9'}, 'nova')
+                db.execute("update sessio set profs='P9', aula='A9' where bloc=?", (CICLES,))
+        with self.db:  # l'altre bloc no comparteix ni docents ni aules amb aquest
+            self.db.execute("update sessio set profs='P8', aula='A8' where bloc=?", (CICLES,))
+        self.assertGreater(self.genera_amb_un_canvi(BLOC, canvi)['hores'], 0)
+        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+
+    def test_la_comprovacio_i_el_desament_van_junts(self):
+        problema, vistos = genera.problema, []
+
+        def mira(db, *blocs):
+            if vistos:  # la segona vegada: s'està comprovant si res no ha canviat
+                with closing(sqlite3.connect(self.cami, timeout=0)) as altra:
+                    vistos.append(altra.execute('select count(*) from sessio').fetchone()[0])  # consultar, sí
+                    with self.assertRaisesRegex(sqlite3.OperationalError, 'locked'):
+                        altra.execute("update carrega set hores=1")  # canviar, no
+                self.assertEqual(self.desat(), self.abans)  # i encara no s'ha tocat l'horari
+            vistos.append(None)
+            return problema(db, *blocs)
+
+        mira_un_cop = iter([mira, mira])
+        with mock.patch.object(genera, 'problema', lambda db, *b: next(mira_un_cop, problema)(db, *b)):
+            genera.genera(self.db, BLOC)
+        self.assertEqual(len(vistos), 3)
 
 
 class ProvesDesiderates(Escola):

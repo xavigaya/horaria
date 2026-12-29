@@ -7,10 +7,11 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from app import genera, servidor
+from app import genera, horaris, servidor
 
 
 class ProvesServidor(unittest.TestCase):
@@ -60,6 +61,47 @@ class ProvesServidor(unittest.TestCase):
         self.assertEqual(self.tanca(adreca, {'X-Horaria': '1'}), {'tancat': True})
         s.fil.join(5)
         self.assertFalse(s.fil.is_alive())
+
+    def test_no_es_genera_dues_vegades_alhora_el_mateix_horari(self):
+        s, adreca = self.obre(self.carpeta, 0)
+        self.addCleanup(s.shutdown)
+        ids = [horaris.crea(self.carpeta, 'Institut Inventat', curs) for curs in ('2026-2027', '2027-2028')]
+        comencat, acaba = threading.Semaphore(0), threading.Event()
+
+        def genera_lent(*_):
+            comencat.release()
+            acaba.wait(10)
+            return {}
+
+        def demana(ident):
+            peticio = urllib.request.Request(f'{adreca}/api/genera?h={ident}', b'{"tots": true}', {'X-Horaria': '1'})
+            try:
+                with urllib.request.urlopen(peticio, timeout=10) as r:
+                    return r.status, json.load(r)
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, json.load(e)
+
+        self.addCleanup(acaba.set)
+        with mock.patch.object(genera, 'genera', genera_lent), ThreadPoolExecutor(4) as fils:
+            primera = fils.submit(demana, ids[0])
+            self.assertTrue(comencat.acquire(timeout=5))
+            segona = fils.submit(demana, ids[0])
+            try:
+                codi, resposta = segona.result(timeout=5)
+            except TimeoutError:
+                acaba.set()
+                self.fail('la segona generació també ha començat')
+            self.assertEqual(codi, 400)
+            self.assertIn('Ja s\'està generant', resposta['error'])
+            altre = fils.submit(demana, ids[1])  # el d'un altre curs, sí
+            self.assertTrue(comencat.acquire(timeout=5))
+            with urllib.request.urlopen(f'{adreca}/api/dades?h={ids[0]}', timeout=5) as r:  # i consultar, també
+                self.assertEqual(r.status, 200)
+            acaba.set()
+            self.assertEqual([primera.result()[0], altre.result()[0]], [200, 200])
+            self.assertEqual(demana(ids[0])[0], 200)  # quan acaba, es pot tornar a generar
+        self.assertEqual(s.generant, 0)
 
     def test_fa_servir_el_motor_inclos(self):
         nom = 'fet-cl.exe' if os.name == 'nt' else 'fet-cl'

@@ -284,6 +284,8 @@ Després de generar, la columna **Compliment** diu què no s'ha pogut complir de
 
 Pot trigar uns minuts, sobretot si hi ha desiderates. Tornar a generar substitueix l'horari; si l'havies retocat a mà, el programa t'avisa abans. Sempre es desa una còpia.
 
+Mentre es genera, pots consultar-ho tot, però no canviïs les dades: si en canvies alguna que hi intervé, el resultat es descarta i es conserva l'horari que hi havia. Tampoc no es pot generar dues vegades alhora el mateix horari.
+
 ### Regles i guàrdies
 
 ![Regles del professorat i guàrdies](img/09-regles.png)

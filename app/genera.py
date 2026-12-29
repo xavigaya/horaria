@@ -746,10 +746,8 @@ def _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons):
     return llocs
 
 
-def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
-    """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia."""
-    if not troba_fet():
-        raise Error(t('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).'))
+def _entrada(db, bloc):
+    """Tot el que es llegeix per generar un bloc, o tots si no se'n diu cap. Si en canvia res, el resultat no val."""
     bloc_de = dict(db.execute('select codi, bloc from grups'))
     if bloc is None:  # tots els que tenen alguna assignació
         amb_feina = {bloc_de.get(a['grup']) for a in carrega.assignacions(db)}
@@ -759,16 +757,47 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
     else:
         blocs = [bloc]
     p = problema(db, *blocs)
-    # En generar-ho tot no es conserva res d'abans.
-    ocupat = {} if bloc is None else _ocupat_per_altres_blocs(db, blocs, p['franges'])
+    ocupat = {}  # en generar-ho tot no es conserva res d'abans, i els càrrecs es tornen a repartir
+    if bloc is not None:
+        # Dels altres blocs només compten els docents i les aules que també són en aquest.
+        files = [a for _, _, hi_son in p['activitats'] for a in hi_son]
+        seus = {('P', x) for a in files for x in carrega._separa(a['profs'])} | {('A', a['aula']) for a in files}
+        ocupat = {recurs: hores for recurs, hores in _ocupat_per_altres_blocs(db, blocs, p['franges']).items()
+                  if recurs in seus}
+        p = _amb_carrecs_a_ma(db, p, bloc)
+    # El que se substituirà: si algú ho ha retocat mentrestant, no s'ha de perdre.
+    substituit = [db.execute(f'select * from {taula}' + (' where bloc=?' if bloc is not None else '') + ' order by rowid',
+                             (bloc,) if bloc is not None else ()).fetchall()
+                  for taula in ('sessio', 'generat', 'retoc', 'carrec_fix')]
+    return {'blocs': blocs, 'bloc_de': {a['grup']: bloc_de[a['grup']] for _, _, hi_son in p['activitats'] for a in hi_son},
+            'problema': p, 'ocupat': ocupat, 'substituit': substituit}
+
+
+def _vigent(db, bloc, entrada):
+    """Si les dades continuen sent les que es van llegir per generar."""
+    def sense_idioma(e):
+        return {**e, 'problema': {clau: valor for clau, valor in e['problema'].items() if clau != 'avisos_traduits'}}
+
+    try:
+        return sense_idioma(_entrada(db, bloc)) == sense_idioma(entrada)
+    except Error:  # amb les dades d'ara ni tan sols es podria generar
+        return False
+
+
+def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
+    """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia."""
+    if not troba_fet():
+        raise Error(t('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).'))
+    with db:
+        db.execute('begin')  # tot es llegeix del mateix moment, encara que algú estigui desant canvis
+        entrada = _entrada(db, bloc)
+    blocs, bloc_de, p, ocupat = (entrada[x] for x in ('blocs', 'bloc_de', 'problema', 'ocupat'))
     plenes = aules_plenes(db, p, ocupat)
     if plenes:  # no cal ni provar-ho: el motor hi buscaria en va durant minuts
         raise Error('\n'.join(curt for curt, _ in plenes), '\n'.join(detall for _, detall in plenes))
     inici = datetime.datetime.now()
     obligatories, preferencies = _desiderates(p)
     p = {**p, 'lliures': obligatories}
-    if bloc is not None:  # en generar-ho tot, els càrrecs es tornen a repartir
-        p = _amb_carrecs_a_ma(db, p, bloc)
     segons_prova = min(segons, SEGONS_PREFERENCIA)
     llocs = None
     if preferencies:  # primer es mira si hi cap tot el que es demana
@@ -800,6 +829,11 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS):
                 for dia, hora in [llocs[ident]]
                 for num in nums[nums.index(p['franges'][hora]['num']):][:durada] for a in hi_son]
     with db:
+        # A partir d'aquí ningú més no pot desar res fins que s'acabi; consultar, sí.
+        db.execute('begin immediate')
+        if not _vigent(db, bloc, entrada):
+            raise Error(t('Les dades han canviat mentre es generava l\'horari. No s\'ha desat el resultat i es '
+                          'conserva l\'horari que hi havia. Torna\'l a generar.'))
         if bloc is None:
             db.execute('delete from sessio')
             db.execute('delete from generat')

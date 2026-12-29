@@ -12,7 +12,7 @@ import time
 import traceback
 import urllib.request
 import webbrowser
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -132,6 +132,26 @@ def _temps(segons):
 class Servidor(ThreadingHTTPServer):
     allow_reuse_address = os.name != 'nt'  # a Windows deixaria obrir dos programes al mateix port
     generant = 0  # quants horaris s'estan generant ara
+
+    def __init__(self, *arguments):
+        super().__init__(*arguments)
+        self._pany = threading.Lock()
+        self._generant_ara = set()  # els fitxers d'aquests horaris
+
+    @contextmanager
+    def genera_un_sol_cop(self, cami):
+        """Mentre es genera un horari no se'n pot engegar una altra generació. La resta del programa no s'atura."""
+        with self._pany:
+            if cami in self._generant_ara:
+                raise dades.Error(t('Ja s\'està generant aquest horari. Espera que acabi.'))
+            self._generant_ara.add(cami)
+            self.generant += 1
+        try:
+            yield
+        finally:
+            with self._pany:
+                self._generant_ara.discard(cami)
+                self.generant -= 1
 
 
 class Peticio(BaseHTTPRequestHandler):
@@ -327,13 +347,8 @@ class Peticio(BaseHTTPRequestHandler):
                 llista = parametres.get('llista', '')
                 excel = exporta.excel(db, llista, json.loads(cos or b'{}').get('claus'))
                 return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
-            if ruta == '/api/genera':
-                self.server.generant += 1
-            try:
+            with self.server.genera_un_sol_cop(cami) if ruta == '/api/genera' else nullcontext():
                 resultat = self._fes(db, cami, ruta, parametres, cos)
-            finally:
-                if ruta == '/api/genera':
-                    self.server.generant -= 1
             if self.nota:  # el que s'ha importat o generat
                 self.nota[1] = ' — '.join(x for x in (self.nota[1], _detall(resultat)) if x)
             self._json(resultat)
