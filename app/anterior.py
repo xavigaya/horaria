@@ -2,6 +2,7 @@
 
 Només se'n desa un. En tornar-hi, el que hi havia passa a ser l'anterior: sempre es pot tornar a canviar d'idea.
 """
+import hashlib
 import json
 from collections import Counter
 
@@ -39,33 +40,41 @@ def desa(db, bloc):
 
 
 def _llegeix(db):
+    """(l'horari anterior, la clau que el distingeix de qualsevol altre), o (None, '')."""
     fila = db.execute('select contingut from anterior').fetchone()
-    return json.loads(fila[0]) if fila else None
+    return (json.loads(fila[0]), hashlib.sha256(fila[0].encode()).hexdigest()[:16]) if fila else (None, '')
 
 
-def torna(db):
-    """Canvia l'horari d'ara per l'anterior. Retorna'n la data i els blocs."""
+def posa(db, horari):
+    """Substitueix l'horari d'ara per aquest, i el d'ara queda com a anterior. Qui la crida confirma els canvis."""
+    desa(db, horari['bloc'])
+    esborra(db, horari['bloc'])
+    nous = {}  # (taula, número de fila d'abans) → el d'ara, perquè encara es puguin desfer els retocs
+    for taula in ('sessio', 'carrec_fix'):
+        camps = CAMPS[taula][1:]
+        for ident, *valors in horari[taula]:
+            nous[taula, ident] = db.execute(f'insert into {taula}({", ".join(camps)}) values({",".join("?" * len(camps))})',
+                                            valors).lastrowid
+    db.executemany('insert into generat(bloc, quan, sense_forats, empremta, retocat) values(?,?,?,?,?)', horari['generat'])
+    for _, bloc, canvis in horari['retoc']:
+        canvis = json.loads(canvis)
+        if isinstance(canvis, dict):
+            canvis = {'carrecs': [[nous.get(('carrec_fix', i), 0), *r] for i, *r in canvis['carrecs']]}
+        else:
+            canvis = [[nous[('sessio', i)], *r] for i, *r in canvis if ('sessio', i) in nous]
+        db.execute('insert into retoc(bloc, canvis) values(?,?)', (bloc, json.dumps(canvis)))
+
+
+def torna(db, clau):
+    """Canvia l'horari d'ara per l'anterior, si encara és el de la `clau` que s'ha ensenyat. Retorna'n els blocs."""
     with db:
         db.execute('begin immediate')
-        vell = _llegeix(db)
+        vell, clau_d_ara = _llegeix(db)
         if not vell:
             raise Error(t('No hi ha cap horari anterior.'))
-        desa(db, vell['bloc'])
-        esborra(db, vell['bloc'])
-        nous = {}  # (taula, número de fila d'abans) → el d'ara, perquè encara es puguin desfer els retocs
-        for taula in ('sessio', 'carrec_fix'):
-            camps = CAMPS[taula][1:]
-            for ident, *valors in vell[taula]:
-                nous[taula, ident] = db.execute(f'insert into {taula}({", ".join(camps)}) values({",".join("?" * len(camps))})',
-                                                valors).lastrowid
-        db.executemany('insert into generat(bloc, quan, sense_forats, empremta, retocat) values(?,?,?,?,?)', vell['generat'])
-        for _, bloc, canvis in vell['retoc']:
-            canvis = json.loads(canvis)
-            if isinstance(canvis, dict):
-                canvis = {'carrecs': [[nous.get(('carrec_fix', i), 0), *r] for i, *r in canvis['carrecs']]}
-            else:
-                canvis = [[nous[('sessio', i)], *r] for i, *r in canvis if ('sessio', i) in nous]
-            db.execute('insert into retoc(bloc, canvis) values(?,?)', (bloc, json.dumps(canvis)))
+        if clau != clau_d_ara:
+            raise Error(t('Mentrestant s\'ha generat un altre horari i l\'anterior ja no és el que veies. Torna-ho a mirar.'))
+        posa(db, vell)
     return {'blocs': [g[0] for g in vell['generat']]}
 
 
@@ -74,7 +83,7 @@ def canvis(db, bloc):
 
     Cada fila és una matèria d'un grup, amb les hores que ha deixat i les que ha agafat.
     """
-    vell = _llegeix(db)
+    vell, clau_de_vell = _llegeix(db)
     if not vell or bloc not in [g[0] for g in vell['generat']]:
         return None
     ordre = {f['num']: (i, f['inici']) for i, f in enumerate(carrega.franges(db))}
@@ -111,11 +120,15 @@ def canvis(db, bloc):
         seus = {x for h in [*deixa, *agafa] for x in carrega._separa(h[2])}
         grups.add(grup)
         docents |= seus
-        # El docent i l'aula només es diuen si també han canviat.
+        # El docent i l'aula només es diuen si també han canviat, o si han canviat entre les mateixes hores.
         qui_i_on = lambda quines: Counter(h[2:] for h in quines.elements())
-        detall = bool(deixa and agafa) and qui_i_on(deixa) != qui_i_on(agafa)
+        detall = bool(deixa and agafa) and (qui_i_on(deixa) != qui_i_on(agafa)
+                                            or bool({h[:2] for h in deixa} & {h[:2] for h in agafa}))
         files.append({'grup': nom_grup.get(grup, grup), 'materia': materia,
                       'docents': ', '.join(regles.qui(x, noms) for x in sorted(seus)),
                       'abans': text(deixa, detall), 'ara': text(agafa, detall)})
-    return {'quan': next(g[1] for g in vell['generat'] if g[0] == bloc), 'blocs': [g[0] for g in vell['generat']],
+    blocs = [g[0] for g in vell['generat']]
+    # Si es van generar tots junts, també se substitueixen els blocs que abans no en tenien: es quedaran sense.
+    sense = [b for b, in db.execute('select bloc from generat order by rowid') if vell['bloc'] is None and b not in blocs]
+    return {'quan': next(g[1] for g in vell['generat'] if g[0] == bloc), 'clau': clau_de_vell, 'blocs': blocs, 'sense': sense,
             'files': files, 'grups': len(grups), 'docents': len(docents)}

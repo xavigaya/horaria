@@ -82,14 +82,15 @@ function pintaCanvis() {
 }
 $('cerca-canvis').oninput = pintaCanvis;
 $('torna-anterior').onclick = () => {
-  const {quan, blocs} = generacio.canvis;
+  const {quan, blocs, sense, clau} = generacio.canvis;
   dialeg({
     titol: t`Tornar a l'horari anterior?`,
     text: t`Torna l'horari generat el ${quan}, de: ${blocs.join(', ')}. L'horari d'ara passa a ser l'anterior:
-      si canvies d'idea, hi pots tornar igual.`,
+      si canvies d'idea, hi pots tornar igual.`
+      + (sense.length ? t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.` : ''),
     boto: t`Torna a l'horari anterior`,
     fes: async () => {
-      await envia('/api/anterior', '{}');
+      await envia('/api/anterior', JSON.stringify({clau}));
       opcionsDe = '';  // la casella de les hores lliures ha de ser la d'aquell horari
       await llegeixGenera();
       return t`Tornes a tenir l'horari anterior.`;

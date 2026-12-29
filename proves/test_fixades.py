@@ -18,6 +18,9 @@ class Fixades(Escola):
         return sorted(self.db.execute('select bloc, grup, materia, profs, aula, dia, franja, fixada from sessio'
                                       + (' where ' + filtre[0] if filtre else ''), filtre[1:]))
 
+    def torna(self, bloc=BLOC):
+        return anterior.torna(self.db, anterior.canvis(self.db, bloc)['clau'])
+
     def fixa(self, grup, materia):
         retocs.fixa(self.db, BLOC if grup != 'CF1' else CICLES, self.ids(grup, materia), True)
 
@@ -131,7 +134,7 @@ class ProvesFixades(Fixades):
 
     def test_es_compara_i_es_pot_tornar_enrere_i_endavant(self):
         self.assertIsNone(vistes.estat(self.db, BLOC)['canvis'])  # la primera vegada no hi ha res per comparar
-        self.assertRaisesRegex(dades.Error, 'cap horari anterior', anterior.torna, self.db)
+        self.assertRaisesRegex(dades.Error, 'cap horari anterior', anterior.torna, self.db, '')
         self.fixa('1A', 'MAT')
         una = self.ids('1B', 'LLE')
         lliure = next(d for d in retocs.opcions(self.db, BLOC, una)['destins'] if d['estat'] in ('be', 'avis'))
@@ -146,20 +149,20 @@ class ProvesFixades(Fixades):
         diferents = {f[3:5] for f in set(primer['sessio']) ^ set(segon['sessio'])}
         self.assertEqual(moguts, diferents)
 
-        self.assertEqual(anterior.torna(self.db), {'blocs': [BLOC]})
+        self.assertEqual(self.torna(), {'blocs': [BLOC]})
         ara = self.tot()
         for taula in ('sessio', 'generat', 'carrec_fix'):
             self.assertEqual(ara[taula], primer[taula])
         retocs.desfes(self.db, BLOC)  # els retocs d'aquell horari encara es poden desfer
         self.assertEqual(vistes.estat(self.db, BLOC)['retocats'], [])
-        anterior.torna(self.db)  # i es pot tornar a l'altre
+        self.torna()  # i es pot tornar a l'altre
         self.assertEqual(self.tot(), segon)
 
     def test_amb_tots_els_blocs_torna_tot(self):
         primer = self.tot()
         genera.genera(self.db)
         self.assertEqual(vistes.estat(self.db, CICLES)['canvis']['blocs'], [BLOC, CICLES])
-        anterior.torna(self.db)
+        self.torna()
         self.assertEqual(self.tot(), primer)
 
     def test_un_bloc_esborrat_o_un_horari_nou_no_en_deixen_rastre(self):
@@ -170,7 +173,7 @@ class ProvesFixades(Fixades):
             self.assertFalse(nou.execute('select 1 from anterior').fetchone())
         dades.afegeix_bloc(self.db, 'CF Buit')
         dades.esborra_bloc(self.db, 'CF Buit')
-        self.assertRaises(dades.Error, anterior.torna, self.db)
+        self.assertRaises(dades.Error, anterior.torna, self.db, '')
 
 
 class ProvesCanvis(Fixades):
@@ -200,6 +203,29 @@ class ProvesCanvis(Fixades):
              'ara': ['dilluns 09:35 (P3 · A1)']},
             {'grup': '1A', 'materia': 'MAT', 'docents': 'P1', 'abans': ['dimarts 08:40'], 'ara': ['dimecres 10:50']}])
         self.assertEqual((r['quan'], r['grups'], r['docents']), ('ahir', 1, 3))
+
+    def test_un_intercanvi_de_docents_o_aules_es_veu(self):
+        r = self.canvis([(0, 1, '1A', 'MAT', 'P1', 'A1'), (1, 1, '1A', 'MAT', 'P2', 'A1')],
+                        [(0, 1, '1A', 'MAT', 'P2', 'A1'), (1, 1, '1A', 'MAT', 'P1', 'A1')])
+        self.assertEqual(r['files'][0]['abans'], ['dilluns 08:40 (P1 · A1)', 'dimarts 08:40 (P2 · A1)'])
+        self.assertEqual(r['files'][0]['ara'], ['dilluns 08:40 (P2 · A1)', 'dimarts 08:40 (P1 · A1)'])
+
+    def test_nomes_es_torna_a_l_horari_que_s_ha_ensenyat(self):
+        una, altra = [(0, 1, '1A', 'MAT', 'P1', 'A1')], [(1, 1, '1A', 'MAT', 'P1', 'A1')]
+        vista = self.canvis(una, altra)['clau']
+        self.canvis(altra, una)  # mentrestant, algú altre genera
+        abans = self.on()
+        with self.assertRaisesRegex(dades.Error, 'ja no és el que veies'):
+            anterior.torna(self.db, vista)
+        self.assertEqual(self.on(), abans)
+
+    def test_diu_quins_blocs_es_quedaran_sense_horari(self):
+        self.posa((0, 1, '1A', 'MAT', 'P1', 'A1'))
+        with self.db:
+            anterior.desa(self.db, None)  # es generen tots junts, i CICLES no en tenia
+            self.db.execute("insert into generat(bloc, quan, sense_forats, empremta) values(?, 'avui', 1, '')", (CICLES,))
+        r = anterior.canvis(self.db, BLOC)
+        self.assertEqual((r['blocs'], r['sense']), ([BLOC], [CICLES]))
 
     def test_sense_canvis_no_es_diu_res(self):
         igual = [(0, 1, '1A', 'MAT', 'P1', 'A1')]

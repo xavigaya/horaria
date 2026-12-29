@@ -434,7 +434,7 @@ class Peticio(BaseHTTPRequestHandler):
             return {}
         if ruta == '/api/anterior':
             copies.fes(cami, 'canviar')
-            return anterior.torna(db)
+            return anterior.torna(db, x.get('clau'))
         if ruta == '/api/genera':
             inici = time.monotonic()
             try:
