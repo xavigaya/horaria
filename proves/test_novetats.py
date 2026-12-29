@@ -3,6 +3,7 @@ import contextlib
 import datetime
 import json
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -65,6 +66,17 @@ class ProvesNovetats(unittest.TestCase):
         with ThreadPoolExecutor(4) as fils:
             noves = [f.result()['nova'] for f in [fils.submit(novetats.estat, self.carpeta) for _ in range(4)]]
         self.assertEqual((noves, len(self.demanat)), (['99.1.0'] * 4, 1))
+
+    def test_si_es_desactiva_mentre_espera_ja_no_es_connecta(self):
+        novetats._desa(self.carpeta, {'avisa': True})
+        with ThreadPoolExecutor(1) as fils, novetats._mirant:
+            espera = fils.submit(novetats.estat, self.carpeta)
+            time.sleep(.2)
+            novetats._desa(self.carpeta, {'avisa': False})
+            novetats._mirant.release()
+            self.assertFalse(espera.result(5)['avisa'])
+            novetats._mirant.acquire()
+        self.assertEqual(self.demanat, [])
 
     def test_compara_els_numeros_i_no_les_lletres(self):
         for publicada, esperada in (('0.9.2', ''), ('0.13.0', ''), ('0.13.10', '0.13.10'), ('1.0.0', '1.0.0')):

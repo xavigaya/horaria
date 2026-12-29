@@ -8,7 +8,7 @@ from unittest import mock
 import openpyxl
 from test_genera import BLOC, CICLES, Escola
 
-from app import anterior, dades, desiderates, exporta, genera, horaris, motor, plantejament, propostes, retocs, sense_grup, vistes
+from app import anterior, carrecs, dades, desiderates, exporta, genera, horaris, motor, plantejament, propostes, retocs, sense_grup, vistes
 
 
 @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
@@ -132,6 +132,22 @@ class ProvesPropostes(Escola):
         self.assertEqual(self.llista(CICLES)['blocs'], [CICLES])
         genera.genera(self.db, None, quantes=2)  # les de tots els blocs les substitueixen totes
         self.assertEqual(self.llista(), self.llista(CICLES))
+
+    def test_un_carrec_esborrat_no_torna(self):
+        genera.genera(self.db, BLOC)
+        with self.db:
+            self.db.execute("insert into carrec(codi, nom, hores, tipus) values('P1', 'Tutoria', 1, 'lectiva')")
+            self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P1', 'Tutoria', 0, 1, ?)", (BLOC,))
+        genera.genera(self.db, BLOC, quantes=2)
+        files = self.llista()['files']
+        self.tria(files[1]['id'])
+        self.tria(files[0]['id'])
+        self.assertTrue(self.db.execute('select 1 from carrec_fix').fetchone())
+        carrecs.esborra(self.db, self.db.execute('select id from carrec').fetchone()[0])
+        if self.llista()['valides']:
+            self.tria(files[1]['id'])
+            self.tria(files[0]['id'])
+        self.assertIsNone(self.db.execute('select 1 from carrec_fix').fetchone())
 
     def test_un_bloc_que_ja_no_te_assignacions_no_atura_la_consulta(self):
         genera.genera(self.db)

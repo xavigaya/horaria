@@ -53,6 +53,8 @@ def posa(db, horari):
     for taula in ('sessio', 'carrec_fix'):
         camps = CAMPS[taula][1:]
         for ident, *valors in horari[taula]:
+            if taula == 'carrec_fix' and not db.execute('select 1 from carrec where codi=? and nom=?', valors[:2]).fetchone():
+                continue  # mentrestant s'ha esborrat o ha canviat de nom: no torna
             nous[taula, ident] = db.execute(f'insert into {taula}({", ".join(camps)}) values({",".join("?" * len(camps))})',
                                             valors).lastrowid
     db.executemany('insert into generat(bloc, quan, sense_forats, empremta, retocat) values(?,?,?,?,?)', horari['generat'])
