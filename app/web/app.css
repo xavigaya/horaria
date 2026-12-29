@@ -47,7 +47,23 @@ form.targeta, .targeta.importa { margin-top: 1rem; }
 .camps input, .camps select { display: block; width: 100%; margin-top: .25rem; color: var(--text); }
 
 /* Contingut. La finestra no es desplaça: ho fa aquest espai, i a les llistes només les files. */
-main { flex: 1; min-width: 0; height: 100vh; overflow: auto; display: flex; flex-direction: column;
+.cos { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; }
+#peu { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .1rem 1.1rem; padding: .3rem 1.5rem;
+  border-top: 1px solid var(--vora); background: var(--blanc); color: var(--suau); font-size: .75rem; }
+#peu a, #peu button { color: inherit; font-size: inherit; }
+#peu button { border: 0; padding: 0; background: none; text-decoration: underline; }
+#peu a:hover, #peu button:hover { color: var(--accent); }
+#peu #recordatori { margin-left: auto; color: #8a5300; font-weight: 600; }
+#temps-genera { color: var(--suau); font-size: .85rem; font-variant-numeric: tabular-nums; }
+#comprovacio.pendent summary { color: #8a5300; }
+#comprovacio-llista { margin: .35rem 0; padding: 0; list-style: none; font-size: .85rem; }
+#comprovacio-llista li { margin-bottom: .35rem; }
+#comprovacio-llista button { border: 0; padding: 0; background: none; color: var(--accent); font-weight: 600; }
+#quant-a dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; font-size: .9rem; }
+#quant-a dt { color: var(--suau); }
+#quant-a dd { margin: 0; }
+#quant-a .botons { align-items: center; }
+main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column;
   padding: .9rem 1.5rem; max-width: 100rem; }
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem;
   margin-bottom: .6rem; }

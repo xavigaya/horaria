@@ -54,6 +54,12 @@ Molts botons només tenen una icona. **Deixa-hi el ratolí a sobre** i surt què
 
 A baix a l'esquerra n'hi ha quatre més: **Descarrega-ho tot (Excel)**, **Còpies de seguretat**, **Registre** i **Tanca Horaria**.
 
+### La línia de baix de tot
+
+Hi ha la versió del programa, la llicència, el motor d'horaris i els enllaços a aquest manual i al codi font (els enllaços necessiten internet). Clica **Horaria** i el número de versió per veure'n més detalls i copiar la versió, que va bé per informar d'un error.
+
+A la dreta hi pot sortir un recordatori de desar una [còpia fora de l'ordinador](#11-còpies-de-seguretat).
+
 ### Els blocs
 
 Un **bloc** és un departament (per exemple, Informàtica) o un grup d'estudis que comparteixen horaris i professorat (per exemple, ESO i Batxillerat).
@@ -279,6 +285,12 @@ Després de generar, la columna **Compliment** diu què no s'ha pogut complir de
 
 ![Pantalla Genera, amb l'horari d'un grup](img/08-genera.png)
 
+### Comprovació abans de generar
+
+Clica **Comprovació abans de generar** per veure, en una sola llista, el que potser t'has deixat al bloc triat: grups amb hores que no quadren o sense assignacions, classes sense docent o sense aula, i docents amb més o menys hores de les previstes. Clica un títol per anar on s'arregla.
+
+Es pot generar igualment: només és un avís.
+
 ### Generar
 
 - **Genera l'horari** fa el bloc triat. Respecta les hores que el professorat i les aules ja tenen als altres blocs.
@@ -287,6 +299,8 @@ Després de generar, la columna **Compliment** diu què no s'ha pogut complir de
 **Els grups sense hores lliures entremig**, si està marcat, evita forats als horaris dels alumnes.
 
 Pot trigar uns minuts, sobretot si hi ha desiderates. Tornar a generar substitueix l'horari; si l'havies retocat a mà, el programa t'avisa abans. Sempre es desa una còpia.
+
+Mentre treballa, la pantalla diu què fa i quant fa que hi és. Amb el botó vermell, **Atura la generació**, para i es conserva l'horari que hi havia.
 
 Mentre es genera, pots consultar-ho tot, però no canviïs les dades: si en canvies alguna que hi intervé, el resultat es descarta i es conserva l'horari que hi havia. Tampoc no es pot generar dues vegades alhora el mateix horari.
 
@@ -430,6 +444,8 @@ Si el que s'ha espatllat és l'horari mateix, a «Institut i curs» surt com a *
 
 > **Important:** les còpies són al mateix ordinador. Per si s'espatlla, fes servir «Descarrega les dades» de tant en tant i desa el fitxer en un altre lloc.
 
+El programa t'ho recorda a baix a la dreta si no ho has fet mai, o si fa 14 dies o més i has canviat alguna cosa des de llavors. També compta «Descarrega-ho tot (Excel)».
+
 ### Portar un horari a un altre ordinador
 
 1. A l'ordinador d'origen, clica **Descarrega les dades**.
@@ -531,5 +547,7 @@ Les dades es desen només al teu ordinador:
 - **Linux:** `~/.local/share/horaria`
 
 Els noms del professorat són dades personals. També surten als Excel, a les còpies i al Registre: tracta aquests fitxers amb cura.
+
+© 2026 xavigaya, Claude i Codex.
 
 Horaria és programari lliure, amb la [llicència AGPL versió 3](../LICENSE), la mateixa que el motor [FET](https://www.lalescu.ro/liviu/fet/), de Liviu Lalescu i Volker Dirr, que és qui col·loca les classes.

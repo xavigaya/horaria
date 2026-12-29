@@ -1,5 +1,7 @@
 """Còpies de seguretat del fitxer de dades. Es desen a la carpeta «copies», al costat del fitxer."""
 import datetime
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -14,6 +16,7 @@ from .idiomes import marca, t
 
 MAXIM_AUTOMATIQUES = 30
 MINUTS_ENTRE_CANVIS = 10
+DIES_SENSE_COPIA_FORA = 14  # a partir de quan es recorda de desar-ne una fora de l'ordinador
 ESPERA = 10  # segons que s'espera si un altre programa té agafat el fitxer de dades
 _OCUPAT = (5, 6)  # els codis de SQLite quan el fitxer està agafat
 _CORRUPTE = (11, 26)  # i quan està malmès o no és cap base de dades
@@ -263,3 +266,33 @@ def recupera(cami, nom):
         except (sqlite3.Error, OSError) as e:  # sense la còpia de com està ara, no es toca res
             raise _no_s_ha_pogut() from e
         _escriu(memoria, cami)
+
+
+# --- Les còpies que es desen fora de l'ordinador ----------------------------------------------
+
+def _anotacio(cami):
+    return carpeta(cami) / 'descarrega.json'
+
+
+def _empremta(db):
+    return hashlib.sha256(db.serialize()).hexdigest()
+
+
+def anota_descarrega(cami, db):
+    """Apunta que s'han descarregat totes les dades. Si no es pot apuntar, la descàrrega no ha de fallar."""
+    try:
+        carpeta(cami).mkdir(parents=True, exist_ok=True)
+        _anotacio(cami).write_text(json.dumps({'quan': datetime.date.today().isoformat(), 'empremta': _empremta(db)}),
+                                   encoding='utf-8')
+    except OSError:
+        pass
+
+
+def copia_fora(cami, db):
+    """Si cal recordar que es desi una còpia fora de l'ordinador, i quants dies fa de l'última (None si no n'hi ha)."""
+    try:
+        anotat = json.loads(_anotacio(cami).read_text(encoding='utf-8'))
+        dies, empremta = (datetime.date.today() - datetime.date.fromisoformat(anotat['quan'])).days, anotat['empremta']
+    except (OSError, ValueError, KeyError, TypeError):  # mai, o no se sap: només si ja hi ha feina feta
+        return {'cal': db.execute('select 1 from carrega').fetchone() is not None, 'dies': None}
+    return {'cal': dies >= DIES_SENSE_COPIA_FORA and empremta != _empremta(db), 'dies': dies}

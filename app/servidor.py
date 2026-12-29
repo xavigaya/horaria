@@ -6,6 +6,7 @@ import argparse
 import http.client
 import json
 import os
+import platform
 import signal
 import sqlite3
 import threading
@@ -19,8 +20,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa,
-               registre, regles, retocs, sense_grup, vistes)
+               motor, registre, regles, retocs, sense_grup, vistes)
 from .idiomes import marca, t
+from .versio import VERSIO
 
 ARREL = Path(__file__).parent
 FITXERS = {
@@ -34,6 +36,7 @@ FITXERS = {
     '/exporta.js': ('exporta.js', 'text/javascript'),
     '/desiderates.js': ('desiderates.js', 'text/javascript'),
     '/retoca.js': ('retoca.js', 'text/javascript'),
+    '/peu.js': ('peu.js', 'text/javascript'),
     '/app.css': ('app.css', 'text/css'),
 }
 EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -59,6 +62,7 @@ ACCIONS = marca({
     '/api/desiderates/esborra': 'Esborra una desiderata', '/api/desiderates/limit': 'Canvia el límit d\'hores demanades',
     '/api/desa': 'Desa una fitxa', '/api/esborra': 'Esborra una fitxa', '/api/bloc': 'Crea un bloc',
     '/api/esborra-bloc': 'Esborra un bloc', '/api/copia': 'Fa una còpia de seguretat',
+    '/api/genera/atura': 'Atura la generació',
     '/api/recupera': 'Recupera una còpia', '/api/exporta': 'Descarrega una llista', '/copia': 'Descarrega les dades',
     '/exporta': 'Descarrega en Excel', '/exporta-horari': 'Descarrega l\'horari', '/plantilla': 'Descarrega una plantilla',
     '/exporta-problemes': 'Descarrega els problemes pendents', '/exporta-ieduca': 'Descarrega l\'horari per a iEduca',
@@ -137,7 +141,7 @@ class Servidor(ThreadingHTTPServer):
     def __init__(self, *arguments):
         super().__init__(*arguments)
         self._pany = threading.Lock()
-        self._generant_ara = set()  # els fitxers d'aquests horaris
+        self._generant_ara = {}  # el fitxer de cada un d'aquests horaris, i el control per saber com va i aturar-lo
 
     @contextmanager
     def genera_un_sol_cop(self, cami):
@@ -145,14 +149,19 @@ class Servidor(ThreadingHTTPServer):
         with self._pany:
             if cami in self._generant_ara:
                 raise dades.Error(t('Ja s\'està generant aquest horari. Espera que acabi.'))
-            self._generant_ara.add(cami)
+            control = self._generant_ara[cami] = motor.Control()
             self.generant += 1
         try:
-            yield
+            yield control
         finally:
             with self._pany:
-                self._generant_ara.discard(cami)
+                del self._generant_ara[cami]
                 self.generant -= 1
+
+    def generacio(self, cami):
+        """El control de la generació en marxa d'un horari, o None si ara no se'n fa cap."""
+        with self._pany:
+            return self._generant_ara.get(cami)
 
 
 class Peticio(BaseHTTPRequestHandler):
@@ -235,6 +244,9 @@ class Peticio(BaseHTTPRequestHandler):
             return self._envia(200, cos, tipus)
         if ruta == '/api/qui':  # per saber si Horaria ja està obert, i amb quines dades
             return self._json({'programa': 'Horaria', 'carpeta': str(self.server.carpeta.resolve())})
+        if ruta == '/api/quant-a':
+            return self._json({'versio': VERSIO, 'motor': motor.versio(),
+                               'sistema': f'{platform.system()} {platform.release()} · Python {platform.python_version()}'})
         if ruta == '/api/horaris':
             bons, malmesos = horaris.tots(self.server.carpeta)
             return self._json(bons + malmesos)
@@ -252,7 +264,7 @@ class Peticio(BaseHTTPRequestHandler):
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), _nom(t('Plantilla'), t(importa.LLISTES[taula])), EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
-                        '/api/desiderates', '/api/retoca', '/api/ieduca', '/exporta-ieduca',
+                        '/api/desiderates', '/api/retoca', '/api/ieduca', '/api/copia-fora', '/api/generant', '/exporta-ieduca',
                         '/copia', '/exporta', '/exporta-horari', '/exporta-problemes'):
             return self._json({'error': t('No existeix.')}, 404)
 
@@ -261,6 +273,10 @@ class Peticio(BaseHTTPRequestHandler):
             self._apunta(ruta, parametres, cami)
         if ruta == '/api/copies':
             return self._json(copies.estat(cami))
+        if ruta == '/api/generant':
+            control = self.server.generacio(cami)
+            return self._json({'generant': bool(control), 'fase': t(control.fase) if control and control.fase else '',
+                               'segons': int(time.monotonic() - control.inici) if control else 0})
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/dades':
                 return self._json(dades.tot(db))
@@ -285,11 +301,16 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/exporta-problemes':
                 nom = f'{horaris.nom_descarrega(cami)}_{_nom(t("Problemes pendents"))}'
                 return self._descarrega(exporta.problemes(db, bloc), nom, EXCEL)
+            if ruta == '/api/copia-fora':
+                return self._json(copies.copia_fora(cami, db))
             if ruta == '/copia':
+                copies.anota_descarrega(cami, db)
                 return self._descarrega(db.serialize(), f'{horaris.nom_descarrega(cami)}.db',
                                         'application/octet-stream')
             llista = parametres.get('llista', '')
             cos = exporta.excel(db, llista)
+            if llista == 'tot':  # amb aquest Excel també es pot refer tot l'horari
+                copies.anota_descarrega(cami, db)
             return self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
 
     def do_POST(self):
@@ -309,8 +330,8 @@ class Peticio(BaseHTTPRequestHandler):
 
         if ruta == '/api/tanca':
             if self.server.generant:
-                raise dades.Error(t('S\'està generant un horari. Espera que acabi per tancar el '
-                                    'programa.'))
+                raise dades.Error(t('S\'està generant un horari. Espera que acabi, o atura\'l, per '
+                                    'tancar el programa.'))
             self._json({'tancat': True})
             # Des d'un altre fil: el servidor no es pot aturar mentre espera aquesta resposta.
             return threading.Thread(target=self.server.shutdown).start()
@@ -349,18 +370,25 @@ class Peticio(BaseHTTPRequestHandler):
             self.nota[1] = _detall(x)
             copies.recupera(cami, x.get('nom'))
             return self._json({})
+        if ruta == '/api/genera/atura':
+            control = self.server.generacio(cami)
+            if control:
+                control.atura()
+            else:
+                self.nota = None  # ja havia acabat
+            return self._json({})
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/exporta':  # només les files que es veuen a la pantalla
                 llista = parametres.get('llista', '')
                 excel = exporta.excel(db, llista, json.loads(cos or b'{}').get('claus'))
                 return self._descarrega(excel, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
-            with self.server.genera_un_sol_cop(cami) if ruta == '/api/genera' else nullcontext():
-                resultat = self._fes(db, cami, ruta, parametres, cos)
+            with self.server.genera_un_sol_cop(cami) if ruta == '/api/genera' else nullcontext() as control:
+                resultat = self._fes(db, cami, ruta, parametres, cos, control)
             if self.nota:  # el que s'ha importat o generat
                 self.nota[1] = ' — '.join(x for x in (self.nota[1], _detall(resultat)) if x)
             self._json(resultat)
 
-    def _fes(self, db, cami, ruta, parametres, cos):
+    def _fes(self, db, cami, ruta, parametres, cos, control=None):
         """Una acció sobre l'horari triat."""
         taula = parametres.get('taula')
         if ruta == '/api/importa' and taula in dades.CAMPS:
@@ -399,7 +427,7 @@ class Peticio(BaseHTTPRequestHandler):
             try:
                 copies.fes(cami, 'generar')
                 bloc = None if x.get('tots') else x.get('bloc') or ''
-                return genera.genera(db, bloc, bool(x.get('sense_forats', True)))
+                return genera.genera(db, bloc, bool(x.get('sense_forats', True)), genera.SEGONS, control)
             finally:  # tant si surt l'horari com si no
                 if self.nota:
                     self.nota[1] += t(', temps: {0}', _temps(time.monotonic() - inici))

@@ -150,7 +150,7 @@ python3 -m unittest discover proves
 
 ## Llicència
 
-Copyright © 2026, els autors d'Horaria.
+Copyright © 2026 xavigaya, Claude i Codex.
 
 Horaria és programari lliure: el pots fer servir, compartir i modificar amb les condicions de la
 [llicència pública general GNU Affero, versió 3](LICENSE) (AGPL-3.0). Es distribueix sense cap garantia.

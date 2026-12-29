@@ -140,22 +140,22 @@ def _proves(p, sense_forats):
     return proves
 
 
-def _executa(proves, ocupat, segons):
+def _executa(proves, ocupat, segons, control):
     """Fa unes quantes proves alhora, deixant un processador lliure. Retorna si surt cada una."""
     alhora = max(1, min(8, (os.cpu_count() or 2) - 1))
     with ThreadPoolExecutor(alhora) as fils:
-        return list(fils.map(lambda x: bool(motor.col_loca(x[2], ocupat, x[3], x[4], segons)), proves))
+        return list(fils.map(lambda x: bool(motor.col_loca(x[2], ocupat, x[3], x[4], segons, control=control)), proves))
 
 
 # --- L'explicació -----------------------------------------------------------------------------
 
-def explica(db, p, ocupat, sense_forats, segons, blocs, informe):
+def explica(db, p, ocupat, sense_forats, segons, blocs, informe, control=None):
     """(la frase per a la pantalla, tot el detall per al registre)."""
     noms = _Noms(db, p, informe.get('noms', {}))
     plens = _ocupacio(p, ocupat)
     impossibles = [x for x in plens if x[0] > x[1]]
     proves = _proves(p, sense_forats)
-    surten = _executa(proves, ocupat, segons)
+    surten = _executa(proves, ocupat, segons, control)
 
     linies = [t('QUÈ S\'HA DEMANAT'), *_que_es_demana(p, blocs, sense_forats), '', t('ON S\'HA ENCALLAT EL MOTOR'),
               *_on_s_encalla(p, noms, informe), '',
@@ -166,7 +166,7 @@ def explica(db, p, ocupat, sense_forats, segons, blocs, informe):
     if any(surt and que == t(SENSE_AULES) for (que, *_), surt in zip(proves, surten)):
         aules = [codi for _, _, (tipus, codi), _ in plens if tipus == 'A'][:MAXIM_AULES]
         d_una = [(aula, '', _sense_aules(p, {aula}), sense_forats, True) for aula in aules]
-        surten_aules = _executa(d_una, ocupat, segons)
+        surten_aules = _executa(d_una, ocupat, segons, control)
         linies += [t('· Sense mirar només l\'aula {0}: {1}.', aula, resultat(surt)) for aula, surt in zip(aules, surten_aules)]
         culpables = [aula for aula, surt in zip(aules, surten_aules) if surt]
     if not any(surten):

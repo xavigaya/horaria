@@ -431,6 +431,7 @@ async function mostra(vista) {
       if (vista === 'genera') await llegeixGenera();
       if (vista === 'retoca') await llegeixRetoca();
     }
+    await pintaRecordatori();
   } catch (error) {
     avisa(error.message, true);
   }
@@ -443,6 +444,7 @@ $('tanca').onclick = () => dialeg({
   fes: async () => {
     await demana('/api/tanca', {method: 'POST', headers: {'X-Horaria': '1'}});
     document.querySelector('aside').remove();
+    $('peu').remove();
     document.querySelector('main').replaceChildren(el('div', {className: 'targeta'},
       el('h1', {}, t`Horaria s'ha tancat`),
       el('p', {}, t`Ja pots tancar aquesta pestanya. Per tornar-hi, obre Horaria des del menú de programes.`)));

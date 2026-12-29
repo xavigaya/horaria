@@ -4,7 +4,7 @@ const DIES_SETMANA = [t`Dilluns`, t`Dimarts`, t`Dimecres`, t`Dijous`, t`Divendre
 
 let generacio;  // l'estat del bloc triat
 let vistaHorari = 'grup';
-let generant = false;
+const generants = new Set();  // els horaris que s'estan generant ara
 let opcionsDe = '';  // de quin horari i bloc són les caselles marcades
 let peticio = 0;  // per descartar respostes d'una tria anterior
 
@@ -16,6 +16,7 @@ async function llegeixGenera() {
   generacio = resposta;
   $('error-genera').textContent = '';
   const {generat, disponible} = generacio;
+  const generant = generants.has(horari);
   // En canviar de bloc es posa la seva casella; si no, es respecta el que s'hi hagi marcat.
   if (opcionsDe !== `${horari}|${bloc}`) {
     opcionsDe = `${horari}|${bloc}`;
@@ -37,10 +38,64 @@ async function llegeixGenera() {
     : generat ? t`Generat el ${generat.quan}.${generat.canviat ? t` Atenció: les dades han canviat des de llavors.` : ''}`
       + (generacio.incompleixen ? t` Peticions de desiderates sense complir: ${generacio.incompleixen} (mira «Desiderates»).` : '')
     : t`Aquest bloc encara no té horari.`;
+  if (generant) $('estat-genera').textContent = t`Generant…`;
+  $('atura').hidden = $('temps-genera').hidden = !generant;
+  pintaComprovacio();
   $('avisos-genera').replaceChildren(...generacio.avisos.map(textContent => el('li', {textContent})));
   $('resultat').hidden = !generat;
   if (generat) await pintaGraella();
+  if (!generant) await reprenSeguiment(horari, bloc);
 }
+
+// El que convé mirar abans de generar, amb un enllaç cap a la pestanya on s'arregla.
+function pintaComprovacio() {
+  const punts = generacio.comprovacio;
+  $('comprovacio').classList.toggle('pendent', punts.length > 0);
+  $('comprovacio-titol').textContent = punts.length ? t`Comprovació abans de generar: per mirar, ${punts.length}`
+    : t`Comprovació abans de generar: tot quadra`;
+  $('comprovacio-llista').replaceChildren(...punts.map(p => el('li', {},
+    el('button', {textContent: `${p.titol} (${p.detalls.length})`, onclick: () => {
+      pestanyaFeina = p.pestanya;
+      mostra('carrega');
+    }}), el('div', {textContent: p.detalls.slice(0, 12).join('; ')
+      + (p.detalls.length > 12 ? t`… i ${p.detalls.length - 12} més` : '')}))));
+}
+
+const temps = s => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+
+// Mentre un horari es genera, diu cada segon què fa i quant fa que hi és. Si es canvia d'horari, no hi pinta res.
+async function segueix(ident, represa = false) {
+  while (generants.has(ident)) {
+    const r = await demana(`/api/generant?h=${encodeURIComponent(ident)}`).catch(() => null);
+    if (r && !r.generant && represa) return;  // si s'ha engegat des d'aquí, la resposta ja dirà quan acaba
+    if (r?.generant && horari === ident && generants.has(ident)) {
+      if (r.fase && $('estat-genera').textContent !== `${r.fase}…`) $('estat-genera').textContent = `${r.fase}…`;
+      $('temps-genera').textContent = temps(r.segons);
+    }
+    await new Promise(fet => setTimeout(fet, 1000));
+  }
+}
+
+// Si la pàgina s'ha tornat a carregar mentre es generava, es reprèn on era.
+async function reprenSeguiment(ident, bloc) {
+  const {generant} = await demana(`/api/generant?h=${encodeURIComponent(ident)}`);
+  if (!generant || generants.has(ident)) return;
+  generants.add(ident);
+  if (horari === ident && $('bloc').value === bloc) await llegeixGenera();
+  segueix(ident, true).finally(() => {
+    generants.delete(ident);
+    if (horari === ident) llegeixGenera().catch(error => avisa(error.message, true));
+  });
+}
+
+$('atura').onclick = async () => {
+  $('atura').disabled = true;
+  try {
+    await envia('/api/genera/atura', '{}');
+  } catch (error) {
+    avisa(error.message, true);
+  }
+};
 
 async function pintaGraella() {
   $('vistes-horari').replaceChildren(...Object.entries(VISTES_HORARI).map(([clau, titol]) => el('button', {
@@ -289,20 +344,23 @@ $('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/g
 async function generaHorari(tots) {
   const bloc = $('bloc').value;
   const obert = horari;
-  generant = true;
+  generants.add(obert);
   $('genera').disabled = $('genera-tot').disabled = true;
   $('genera').textContent = t`Generant…`;
-  $('error-genera').textContent = '';
+  $('error-genera').textContent = $('temps-genera').textContent = '';
+  $('atura').hidden = $('atura').disabled = $('temps-genera').hidden = false;
   $('estat-genera').textContent = t`Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.`;
   let problema = '';
   try {
-    const r = await envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));
+    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));
+    segueix(obert);
+    const r = await resposta;
     avisa(t`Horari generat en ${r.segons || t`menys d'1`} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`
       + (r.repetides ? t` No hi cabia tot respectant les «Hores al dia»: mira els problemes a «Retoca».` : ''));
   } catch (error) {
     problema = error.message;
   }
-  generant = false;
+  generants.delete(obert);
   if (horari !== obert) return;
   await llegeixGenera().catch(error => avisa(error.message, true));
   $('error-genera').textContent = problema;

@@ -3,24 +3,60 @@
 El FET (AGPL) és un programa lliure que s'executa a part; aquí no hi ha codi seu. No rep cap codi del centre:
 docents, aules, grups i matèries hi van amb noms neutres.
 """
+import functools
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from . import carrega, regles
+from .dades import Error
 from .idiomes import t
 
 PES_DIES_DIFERENTS = 95  # les sessions d'una matèria en dies diferents: gairebé sempre
+
+
+
+class Control:
+    """Una generació en marxa: què fa ara, des de quan, i si algú n'ha demanat l'aturada."""
+
+    def __init__(self):
+        self.inici, self.fase, self._atura = time.monotonic(), '', threading.Event()
+
+    def atura(self):
+        self._atura.set()
+
+    def comprova(self):
+        if self._atura.is_set():
+            raise Error(t('Has aturat la generació. Es conserva l\'horari que hi havia.'))
 
 
 def troba_fet():
     """El motor FET: el que diu FET_CL, el que ve amb l'instal·lador (carpeta `fet`) o el que hi hagi a l'ordinador."""
     inclos = shutil.which('fet-cl', path=Path(__file__).parent.parent / 'fet' / 'bin')
     return os.environ.get('FET_CL') or inclos or shutil.which('fet-cl')
+
+
+@functools.lru_cache
+def _versio(fet):
+    try:
+        text = subprocess.run([fet, '--version'], capture_output=True, text=True, encoding='utf-8', errors='replace',
+                              timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    trobada = re.search(r'FET version (\S+)', text)
+    return trobada[1] if trobada else ''
+
+
+def versio():
+    """La versió del motor que es fa servir de debò, o '' si no n'hi ha o no la diu."""
+    fet = troba_fet()
+    return _versio(fet) if fet else ''
 
 
 def _node(pare, nom, text=None):
@@ -204,18 +240,37 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
     return noms
 
 
-def executa(fet, entrada, sortida, segons):
+def _espera(proces, segons, control):
+    """Espera que el motor acabi, i diu si ho ha fet a temps. Si es demana aturar-ho, no queda en marxa."""
+    termini = time.monotonic() + segons
+    try:
+        while True:
+            control.comprova()
+            try:
+                proces.communicate(timeout=0.2)
+                return True
+            except subprocess.TimeoutExpired:
+                if time.monotonic() > termini:
+                    return False
+    finally:
+        if proces.poll() is None:
+            proces.kill()
+            proces.communicate()
+
+
+def executa(fet, entrada, sortida, segons, control=None):
     """Retorna {activitat: (dia, hora)}, o None si no hi ha solució dins del temps."""
+    control = control or Control()
+    control.comprova()
     ordre = [fet, f'--inputfile={entrada}', f'--outputdir={sortida}', f'--timelimitseconds={segons}',
              '--htmllevel=0'] + [f'--writetimetables{x}=false' for x in (
                  'statistics', 'xml', 'activities', 'dayshorizontal', 'daysvertical', 'timehorizontal',
                  'timevertical', 'subgroups', 'groups', 'years', 'teachers', 'teachersfreeperiods', 'rooms',
                  'subjects', 'activitytags')]
-    try:
-        subprocess.run(ordre, capture_output=True, timeout=segons + 30,
-                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    except subprocess.TimeoutExpired:
-        return None
+    with subprocess.Popen(ordre, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as proces:
+        if not _espera(proces, segons + 30, control):
+            return None
     for fitxer in Path(sortida).rglob('*_data_and_timetable.fet'):
         if 'highest' in fitxer.parent.name:
             continue
@@ -226,7 +281,7 @@ def executa(fet, entrada, sortida, segons):
     return None
 
 
-def col_loca(p, ocupat, sense_forats, amb_primera, segons, informe=None):
+def col_loca(p, ocupat, sense_forats, amb_primera, segons, informe=None, control=None):
     """Prova de col·locar totes les activitats. Retorna {activitat: (dia, franja on comença)}, o None.
 
     Si es dona un diccionari `informe`, hi deixa el que el FET ha escrit sobre com li ha anat.
@@ -234,7 +289,7 @@ def col_loca(p, ocupat, sense_forats, amb_primera, segons, informe=None):
     with tempfile.TemporaryDirectory(prefix='horaria_') as temporal:
         entrada = Path(temporal) / 'bloc.fet'
         noms = escriu(p, ocupat, sense_forats, amb_primera, entrada)
-        llocs = executa(troba_fet(), entrada, Path(temporal) / 'sortida', segons)
+        llocs = executa(troba_fet(), entrada, Path(temporal) / 'sortida', segons, control)
         if informe is not None:
             informe.update(llegeix_fet(Path(temporal) / 'sortida' / 'logs'), noms=noms, segons=segons)
     ids = range(1, len(p['activitats']) + 1)  # les classes fixades dels altres blocs van després

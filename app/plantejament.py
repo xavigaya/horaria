@@ -181,6 +181,19 @@ def aules_plenes(db, p, ocupat):
     return plenes
 
 
+def posa_aules(files, grups):
+    """Posa l'aula del grup a les assignacions que no en tenen. `grups` és {codi: fila del quadre}."""
+    def grup_sencer(a):
+        return not any(b is not a and b['grup'] == a['grup'] and b['alhora'].casefold() == a['alhora'].casefold()
+                       and carrega.coincideixen(a, b) for b in files)
+
+    for a in files:
+        # Les que van alhora no, perquè el grup es reparteix. Les que es relleven per trimestres sí: cada vegada
+        # hi és el grup sencer.
+        if not a['aula'] and (not a['alhora'] or a.get('trimestre') and grup_sencer(a)):
+            a['aula'] = grups[a['grup']]['aula']
+
+
 def problema(db, *blocs):
     """Tot el que cal per generar un bloc, o uns quants alhora, comprovat."""
     franges = carrega.franges(db)
@@ -192,15 +205,7 @@ def problema(db, *blocs):
         if not a['trimestre']:  # així els horaris sense trimestres no consten com a canviats
             del a['trimestre']
 
-    def grup_sencer(a):
-        return not any(b is not a and b['grup'] == a['grup'] and b['alhora'].casefold() == a['alhora'].casefold()
-                       and carrega.coincideixen(a, b) for b in files)
-
-    for a in files:
-        # Sense aula pròpia, la del grup; les que van alhora no, perquè el grup es reparteix. Les que es
-        # relleven per trimestres sí: cada vegada hi és el grup sencer.
-        if not a['aula'] and (not a['alhora'] or a.get('trimestre') and grup_sencer(a)):
-            a['aula'] = grups[a['grup']]['aula']
+    posa_aules(files, grups)
 
     classes = [i for i, f in enumerate(franges) if f['tipus'] == 'classe']
     index = {f['num']: i for i, f in enumerate(franges)}

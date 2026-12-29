@@ -4,6 +4,7 @@ import os
 import socket
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -48,6 +49,54 @@ class ProvesServidor(unittest.TestCase):
         self.addCleanup(s.shutdown)
         self.assertGreater(s.server_address[1], port)
         self.assertTrue(adreca.endswith(str(s.server_address[1])))
+
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
+    def test_diu_la_versio_i_el_motor_de_debo(self):
+        s, adreca = self.obre(self.carpeta, 0)
+        self.addCleanup(s.shutdown)
+
+        def quant_a():
+            with urllib.request.urlopen(adreca + '/api/quant-a') as r:
+                return json.load(r)
+
+        self.assertRegex(quant_a()['versio'], r'^\d+\.\d+\.\d+$')
+        self.assertRegex(quant_a()['motor'], r'^\d+\.\d+')
+        with mock.patch.object(motor, 'troba_fet', return_value=None):
+            self.assertEqual(quant_a()['motor'], '')
+        with mock.patch.object(motor, 'troba_fet', return_value=str(self.carpeta / 'no-hi-es')):
+            self.assertEqual(quant_a()['motor'], '')
+
+    def test_es_pot_aturar_una_generacio(self):
+        s, adreca = self.obre(self.carpeta, 0)
+        self.addCleanup(s.shutdown)
+        ident = horaris.crea(self.carpeta, 'Institut Inventat', '2026-2027')
+        comencat = threading.Event()
+
+        def genera_lent(db, bloc, sense_forats, segons, control):
+            control.fase = genera.SENSE_PREFERENCIES
+            comencat.set()
+            for _ in range(100):
+                control.comprova()
+                time.sleep(.05)
+
+        def demana(ruta, cos=None):
+            peticio = urllib.request.Request(f'{adreca}{ruta}?h={ident}', cos, {'X-Horaria': '1'})
+            try:
+                with urllib.request.urlopen(peticio, timeout=10) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as e:
+                with e:
+                    return json.load(e)
+
+        self.assertFalse(demana('/api/generant')['generant'])
+        self.assertEqual(demana('/api/genera/atura', b'{}'), {})  # si no se'n fa cap, no passa res
+        with mock.patch.object(genera, 'genera', genera_lent), ThreadPoolExecutor(1) as fils:
+            generacio = fils.submit(demana, '/api/genera', b'{"tots": true}')
+            self.assertTrue(comencat.wait(5))
+            self.assertEqual(demana('/api/generant'), {'generant': True, 'fase': 'Buscant un horari', 'segons': 0})
+            demana('/api/genera/atura', b'{}')
+            self.assertIn('Has aturat', generacio.result(timeout=5)['error'])
+        self.assertFalse(demana('/api/generant')['generant'])
 
     def test_es_tanca_des_de_la_pantalla(self):
         s, adreca = self.obre(self.carpeta, 0)

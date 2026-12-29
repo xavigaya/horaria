@@ -1,4 +1,5 @@
 """Proves de les còpies de seguretat i de l'edició, amb dades inventades."""
+import datetime
 import json
 import os
 import sqlite3
@@ -470,6 +471,37 @@ class ProvesServidorCopies(Base):
         (copies.carpeta(self.cami) / copia['nom']).write_bytes(b'res')
         [copia] = json.loads(self.llegeix('/api/copies?h=prova'))
         self.assertTrue(copia['malmesa'])
+
+    def test_recorda_desar_una_copia_fora_de_l_ordinador(self):
+        def recordatori():
+            return json.loads(self.llegeix('/api/copia-fora?h=prova'))
+
+        def fa_dies(dies):
+            fitxer = copies.carpeta(self.cami) / 'descarrega.json'
+            anotat = json.loads(fitxer.read_text())
+            anotat['quan'] = (datetime.date.today() - datetime.timedelta(dies)).isoformat()
+            fitxer.write_text(json.dumps(anotat))
+
+        def canvia(materia):
+            with closing(dades.obre(self.cami)) as db, db:
+                db.execute("insert into carrega(grup, materia, profs, hores) values('1A', ?, '', 1)", (materia,))
+
+        self.assertEqual(recordatori(), {'cal': False, 'dies': None})  # encara no hi ha feina feta
+        canvia('M1')
+        self.assertEqual(recordatori(), {'cal': True, 'dies': None})
+        for cami in ('/copia?h=prova', '/exporta?h=prova&llista=tot'):
+            with self.subTest(cami):
+                self.llegeix(cami)
+                self.assertEqual(recordatori(), {'cal': False, 'dies': 0})
+                fa_dies(20)
+                self.assertEqual(recordatori(), {'cal': False, 'dies': 20})  # res no ha canviat
+                canvia(cami)
+                self.assertEqual(recordatori(), {'cal': True, 'dies': 20})
+                fa_dies(13)
+                self.assertFalse(recordatori()['cal'])
+        self.llegeix('/exporta?h=prova&llista=aules')  # una sola llista no és una còpia
+        self.assertEqual(recordatori()['dies'], 13)
+        self.assertEqual(copies.llista(self.cami), [])  # l'anotació no es confon amb cap còpia
 
     def test_descarregar_les_dades(self):
         self.assertTrue(self.llegeix('/copia?h=prova').startswith(b'SQLite format 3'))

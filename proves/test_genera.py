@@ -1,6 +1,10 @@
 """Proves de la generació d'horaris amb el FET, amb una escola inventada."""
 import io
 import sqlite3
+import subprocess
+import sys
+import threading
+import time
 import unittest
 from contextlib import closing
 from unittest import mock
@@ -871,6 +875,80 @@ class ProvesVigencia(Escola):
         with mock.patch.object(plantejament, 'problema', lambda db, *b: next(mira_un_cop, problema)(db, *b)):
             genera.genera(self.db, BLOC)
         self.assertEqual(len(vistos), 3)
+
+
+@unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
+class ProvesAtura(Escola):
+    def setUp(self):
+        super().setUp()
+        genera.genera(self.db, BLOC)
+        self.abans = self.db.execute('select * from sessio').fetchall()
+
+    def atura(self, col_loca, *mes):
+        with mock.patch.object(motor, 'col_loca', col_loca), self.assertRaisesRegex(dades.Error, 'Has aturat'):
+            genera.genera(self.db, BLOC, True, 5, *mes)
+        self.assertEqual(self.db.execute('select * from sessio').fetchall(), self.abans)
+
+    def test_aturar_mata_el_motor_i_conserva_l_horari(self):
+        """Un motor que no acabaria mai: en aturar-lo no ha de quedar en marxa."""
+        engegats, control, de_debo = [], motor.Control(), motor.col_loca
+        popen = subprocess.Popen
+
+        def etern(_, **opcions):
+            engegats.append(popen([sys.executable, '-c', 'import time; time.sleep(60)'], **opcions))
+            threading.Timer(.3, control.atura).start()
+            return engegats[-1]
+
+        inici = time.monotonic()
+        with mock.patch.object(motor.subprocess, 'Popen', etern):
+            self.atura(de_debo, control)
+        self.assertLess(time.monotonic() - inici, 10)
+        self.assertEqual(len(engegats), 1)  # no en prova cap més
+        self.assertIsNotNone(engegats[0].poll())
+
+    def test_aturar_mentre_es_busca_per_que_no_surt(self):
+        control = motor.Control()
+
+        def no_surt(*_, control, **__):
+            if control.fase == genera.BUSCANT_PERQUE:
+                control.atura()
+            control.comprova()
+
+        with mock.patch.object(motor, 'col_loca', no_surt), self.assertRaisesRegex(dades.Error, 'Has aturat'):
+            genera.genera(self.db, BLOC, True, 5, control)
+
+    def test_aturar_a_l_ultim_moment_no_desa_res(self):
+        control, de_debo = motor.Control(), motor.col_loca
+
+        def surt_i_s_atura(*arguments, **opcions):
+            llocs = de_debo(*arguments, **opcions)
+            control.atura()
+            return llocs
+
+        self.atura(surt_i_s_atura, control)
+
+
+class ProvesComprovacio(Escola):
+    def punts(self):
+        return {p['titol']: p['detalls'] for p in vistes.estat(self.db, BLOC)['comprovacio']}
+
+    def test_aplega_el_que_no_quadra(self):
+        abans = self.punts()
+        self.assertNotIn('Assignacions sense docent', abans)
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'primera': '0', 'hores': '29'})
+        with self.db:
+            dades.desa(self.db, 'grups', {'codi': 'BUIT', 'nom': 'Grup buit', 'bloc': BLOC}, 'nova')
+            dades.desa(self.db, 'aules', {'codi': 'X9'}, 'nova')
+            self.db.execute("update carrega set profs='' where id=(select min(id) from carrega where grup='1A')")
+            self.db.execute("update prof_hores set hores=1")
+            self.db.execute("insert or replace into prof_hores(codi, hores) values('P1', 1)")
+        punts = self.punts()
+        self.assertEqual(punts['Grups sense cap assignació'], ['Grup buit'])
+        self.assertTrue(any('de 29 h' in x for x in punts['Grups amb hores que no quadren']))
+        self.assertEqual(len(punts['Assignacions sense docent']), 1)
+        self.assertTrue(punts['Assignacions sense aula'])
+        carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1A', 'torn': 'mati', 'primera': '0', 'aula': 'X9'})
+        self.assertFalse(any(x.startswith('1A') for x in self.punts().get('Assignacions sense aula', [])))
 
 
 class ProvesDesiderates(Escola):

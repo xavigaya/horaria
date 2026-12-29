@@ -16,9 +16,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSIO = '0.10.2'
 AQUI = Path(__file__).resolve().parent
 ARREL = AQUI.parent
+sys.path.insert(0, str(ARREL))
+from app.versio import VERSIO  # noqa: E402  (la versió s'escriu només a l'app)
+
 DIST = ARREL / 'dist'
 PECES = DIST / 'peces'
 FEINA = DIST / 'feina'
@@ -52,7 +54,7 @@ Priority: optional
 Description: Creador d'horaris per a l'institut
  Funciona a l'ordinador, sense enviar dades enlloc. Inclou el motor FET {FET}.
 """
-LLICENCIES = f"""Horaria, © 2026 els autors d'Horaria. Llicència AGPL-3.0 (fitxer LICENSE), sense cap garantia.
+LLICENCIES = f"""Horaria, © 2026 xavigaya, Claude i Codex. Llicència AGPL-3.0 (fitxer LICENSE), sense cap garantia.
 Codi font: https://github.com/xavigaya/horaria
 
 Horaria inclou aquests programes lliures, sense modificar-los:

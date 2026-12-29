@@ -28,6 +28,7 @@
     </div>
   </aside>
 
+  <div class="cos">
   <main>
     <section id="vista-horaris" hidden>
       <header>
@@ -197,6 +198,8 @@
         <div class="eines">
           <button id="genera" data-icona="genera" class="principal">Genera l'horari</button>
           <button id="genera-tot" data-icona="genera-tots">Genera tots els blocs</button>
+          <button id="atura" data-icona="tanca" class="perill" hidden>Atura la generació</button>
+          <span id="temps-genera" aria-hidden="true"></span>
           <label class="marca-opcio"><input type="checkbox" id="sense-forats"> Els grups sense hores lliures entremig</label>
         </div>
         <div class="estats">
@@ -206,6 +209,11 @@
         <ul id="avisos-genera" class="avisos"></ul>
         <p class="error" id="error-genera" role="alert"></p>
         <div class="plegables">
+        <details id="comprovacio" class="reunions">
+          <summary id="comprovacio-titol"></summary>
+          <p class="nota">Es pot generar igualment: només és perquè no se t'escapi res. Clica un títol per anar-hi.</p>
+          <ul id="comprovacio-llista"></ul>
+        </details>
         <details class="reunions">
           <summary>Regles i guàrdies</summary>
           <label class="marca-opcio"><input type="checkbox" id="travessa"> Les sessions de més d'una hora poden tenir
@@ -396,6 +404,16 @@
       </div>
     </section>
   </main>
+  <footer id="peu">
+    <button id="peu-versio">Horaria</button>
+    <a href="https://github.com/xavigaya/horaria/blob/main/LICENSE" target="_blank" rel="noopener">Llicència AGPL-3.0</a>
+    <span>© 2026 xavigaya, Claude i Codex</span>
+    <span id="peu-motor"></span>
+    <a href="https://github.com/xavigaya/horaria/blob/main/docs/MANUAL.md" target="_blank" rel="noopener">Manual</a>
+    <a href="https://github.com/xavigaya/horaria" target="_blank" rel="noopener">Codi font</a>
+    <button id="recordatori" hidden></button>
+  </footer>
+  </div>
 
   <p id="avis" role="status" aria-live="polite"></p>
   <div id="impressio"></div>
@@ -413,6 +431,25 @@
     </form>
   </dialog>
 
+  <dialog id="quant-a" aria-labelledby="quant-a-titol">
+    <h2 id="quant-a-titol">Horaria</h2>
+    <p>Creador d'horaris d'institut. Les dades no surten d'aquest ordinador.</p>
+    <dl>
+      <dt>Autoria</dt><dd>© 2026 xavigaya, Claude i Codex</dd>
+      <dt>Llicència</dt><dd>Programari lliure, amb llicència AGPL-3.0: es pot fer servir, compartir i modificar. Sense cap garantia.</dd>
+      <dt>Motor d'horaris</dt><dd data-t>FET <span id="quant-a-motor"></span>, de Liviu Lalescu i Volker Dirr (AGPL-3.0)</dd>
+      <dt>Altres peces</dt><dd>Python (PSF), openpyxl i et_xmlfile (MIT), Qt (LGPL-3.0)</dd>
+      <dt>Sistema</dt><dd id="quant-a-sistema"></dd>
+    </dl>
+    <p class="nota">Si trobes un error, explica'l a les incidències de GitHub. És una pàgina pública: no hi posis mai dades del centre.</p>
+    <p id="copiat" class="nota" role="status"></p>
+    <div class="botons">
+      <a href="https://github.com/xavigaya/horaria/issues" target="_blank" rel="noopener">Informa d'un error</a>
+      <button type="button" id="copia-quant-a" data-icona="copia-nova">Copia la versió i el sistema</button>
+      <button type="button" id="tanca-quant-a" data-icona="fet" class="principal">D'acord</button>
+    </div>
+  </dialog>
+
   <script src="/idioma.js"></script>
   <script src="/app.js"></script>
   <script src="/taules.js"></script>
@@ -421,6 +458,7 @@
   <script src="/desiderates.js"></script>
   <script src="/retoca.js"></script>
   <script src="/exporta.js"></script>
+  <script src="/peu.js"></script>
   <script src="/horaris.js"></script>
 </body>
 </html>
