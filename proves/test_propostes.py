@@ -42,7 +42,7 @@ class ProvesPropostes(Escola):
 
         cicles = [s for s in d_abans if s[0] == CICLES]
         for quina in (2, 3, 0):  # se'n pot posar una, i després una altra, i tornar a la que hi havia
-            self.assertEqual(self.tria(ll['files'][quina]['id']), {'blocs': [BLOC]})
+            self.assertEqual(self.tria(ll['files'][quina]['id']), {'blocs': [BLOC], 'anterior': True})
             ara = self.llista()
             self.assertTrue(ara['valides'])
             self.assertEqual([f['en_us'] for f in ara['files']], [i == quina for i in range(4)])
@@ -58,6 +58,9 @@ class ProvesPropostes(Escola):
         ll = self.llista()
         self.assertEqual(ll['blocs'], sorted([BLOC, CICLES]))
         self.assertFalse(any(f['abans'] for f in ll['files']))  # no hi havia cap horari
+        dades.afegeix_bloc(self.db, 'CF Buit')
+        self.assertEqual(len(self.llista('CF Buit')['files']), len(ll['files']))
+        self.assertFalse(self.tria(ll['files'][0]['id'])['anterior'])
         for f in ll['files']:
             self.tria(f['id'])
             e = [vistes.estat(self.db, b) for b in (BLOC, CICLES)]
@@ -87,7 +90,7 @@ class ProvesPropostes(Escola):
         with self.assertRaisesRegex(dades.Error, 'es perdria'):  # confirmat des d'una pantalla antiga
             self.tria(files[0]['id'])
         self.assertEqual(self.sessions(), d_ara)
-        self.assertEqual(self.tria(files[0]['id'], [CICLES]), {'blocs': [BLOC]})
+        self.assertEqual(self.tria(files[0]['id'], [CICLES]), {'blocs': [BLOC], 'anterior': True})
 
     def test_l_horari_d_abans_fet_amb_unes_altres_dades_es_distingeix(self):
         genera.genera(self.db, BLOC)

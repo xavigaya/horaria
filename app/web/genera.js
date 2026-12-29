@@ -116,8 +116,9 @@ function demanaPosar({id, es_perd}) {
 async function posaProposta(id, es_perd) {
   for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
   try {
-    await envia('/api/proposta', JSON.stringify({id, ...es_perd}));
+    const {anterior} = await envia('/api/proposta', JSON.stringify({id, ...es_perd}));
     opcionsDe = '';
+    if (!anterior) return t`Proposta posada.`;
     return t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`;
   } finally {
     await llegeixGenera().catch(error => avisa(error.message, true));

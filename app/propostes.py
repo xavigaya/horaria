@@ -89,7 +89,7 @@ def llista(db, bloc, empremta):
         return None
     horaris = [json.loads(f[1]) for f in files]
     blocs = sorted({b for h in horaris for b in _blocs(h)})
-    if bloc not in blocs:
+    if horaris[0]['bloc'] and bloc not in blocs:  # si es van fer per a tots, es veuen des de qualsevol
         return None
     generats = sorted({b for f, h in zip(files, horaris) if not f[2] for b in _blocs(h)})  # sense els que ja no tenen classes
     abast = horaris[0]['bloc']
@@ -117,7 +117,8 @@ def tria(db, ident, es_perd, empremta):
         if fila[1] != empremta(db, horari['bloc']):
             raise Error(t('Les dades han canviat des que es van fer les propostes. Torna-les a generar.'))
         desats = [json.loads(c) for c, in db.execute('select contingut from proposta')]
-        if _es_perd(anterior.d_ara(db, horari['bloc']), horari, desats) != es_perd:
+        d_ara = anterior.d_ara(db, horari['bloc'])
+        if _es_perd(d_ara, horari, desats) != es_perd:
             raise Error(t('Mentrestant l\'horari ha canviat i es perdria una altra cosa. Torna-ho a mirar.'))
         anterior.posa(db, horari)
-    return {'blocs': _blocs(horari)}
+    return {'blocs': _blocs(horari), 'anterior': bool(d_ara['generat'])}

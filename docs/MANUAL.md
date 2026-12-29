@@ -366,7 +366,7 @@ Després, obre **Propostes d'horari** i compara-les. El millor valor de cada col
 | Guàrdies que falten | Les hores sense prou docents de guàrdia |
 | Altres problemes | Els que a «Retoca» sortirien en vermell |
 
-Clica **Posa aquesta** i mira-te-la com qualsevol altre horari. En pots posar una altra tantes vegades com vulguis, també la que hi havia abans. Si canvies dades que hi intervenen, les propostes deixen de valer i cal tornar-les a generar.
+Clica **Posa aquesta** i mira-te-la com qualsevol altre horari. En pots posar una altra tantes vegades com vulguis, també la que hi havia abans. Si s'haguessin de perdre retocs fets a mà, primer t'ho pregunta. Si canvies dades que hi intervenen, les propostes deixen de valer i cal tornar-les a generar.
 
 ### Veure què ha canviat
 

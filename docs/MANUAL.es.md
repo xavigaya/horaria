@@ -366,7 +366,7 @@ Después, abre **Propuestas de horario** y compáralas. El mejor valor de cada c
 | Guardias que faltan | Las horas sin suficientes docentes de guardia |
 | Otros problemas | Los que en «Retoca» saldrían en rojo |
 
-Haz clic en **Pon esta** y mírala como cualquier otro horario. Puedes poner otra tantas veces como quieras, también la que había antes. Si cambias datos que intervienen, las propuestas dejan de valer y hay que volver a generarlas.
+Haz clic en **Pon esta** y mírala como cualquier otro horario. Puedes poner otra tantas veces como quieras, también la que había antes. Si se tuvieran que perder retoques hechos a mano, primero te lo pregunta. Si cambias datos que intervienen, las propuestas dejan de valer y hay que volver a generarlas.
 
 ### Ver qué ha cambiado
 

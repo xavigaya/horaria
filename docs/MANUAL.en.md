@@ -368,7 +368,7 @@ Then open **Timetable proposals** and compare them. The best value in each colum
 | Missing cover duties | Hours without enough teachers on cover duty |
 | Other problems | Those that “Adjust” would show in red |
 
-Click **Use this one** and look at it like any other timetable. You can switch to another as many times as you like, including the one you had before. If you change data involved in them, the proposals are no longer valid and must be generated again.
+Click **Use this one** and look at it like any other timetable. You can switch to another as many times as you like, including the one you had before. If adjustments made by hand would be lost, it asks you first. If you change data involved in them, the proposals are no longer valid and must be generated again.
 
 ### Seeing what has changed
 

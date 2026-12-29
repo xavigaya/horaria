@@ -368,7 +368,7 @@ Ouvrez ensuite **Propositions d'emploi du temps** et comparez-les. La meilleure 
 | Surveillances manquantes | Les heures sans assez d'enseignants de surveillance |
 | Autres problèmes | Ceux qui apparaîtraient en rouge dans « Retoucher » |
 
-Cliquez sur **Appliquer celle-ci** et regardez-la comme n'importe quel emploi du temps. Vous pouvez en appliquer une autre autant de fois que vous voulez, y compris celle d'avant. Si vous modifiez des données qui interviennent, les propositions ne sont plus valables et il faut les générer à nouveau.
+Cliquez sur **Appliquer celle-ci** et regardez-la comme n'importe quel emploi du temps. Vous pouvez en appliquer une autre autant de fois que vous voulez, y compris celle d'avant. Si des retouches faites à la main devaient être perdues, le programme vous le demande d'abord. Si vous modifiez des données qui interviennent, les propositions ne sont plus valables et il faut les générer à nouveau.
 
 ### Voir ce qui a changé
 
