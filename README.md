@@ -18,7 +18,8 @@ python3 -m app
 ```
 
 S'obre al navegador, a http://127.0.0.1:8767 (o el port lliure següent). Per aturar-la, `Ctrl+C` o el botó «Tanca Horaria».
-Cal Python 3.11 o més nou, amb `openpyxl`, i el motor d'horaris FET (paquet `fet`) per generar.
+Cal Python 3.11 o més nou, amb `openpyxl`, i el motor d'horaris FET per generar. El motor que porten els
+instal·ladors es posa amb `python3 installadors/fes.py motor`; si no hi és, es fa servir el del sistema (paquet `fet`).
 
 Les dades es desen a la carpeta `dades/`, un fitxer per cada institut i curs.
 

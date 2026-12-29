@@ -56,7 +56,7 @@ A baix a l'esquerra n'hi ha quatre més: **Descarrega-ho tot (Excel)**, **Còpie
 
 ### La línia de baix de tot
 
-Hi ha la versió del programa, la llicència, el motor d'horaris i els enllaços a aquest manual i al codi font (els enllaços necessiten internet). Clica **Horaria** i el número de versió per veure'n més detalls i copiar la versió, que va bé per informar d'un error.
+Hi ha la versió del programa, la llicència, el motor d'horaris (amb un enllaç a la seva web) i els enllaços a aquest manual i al codi font (els enllaços necessiten internet). Clica **Horaria** i el número de versió per veure'n més detalls i copiar la versió, que va bé per informar d'un error.
 
 A la dreta hi pot sortir un recordatori de desar una [còpia fora de l'ordinador](#11-còpies-de-seguretat).
 
