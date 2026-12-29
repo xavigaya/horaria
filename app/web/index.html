@@ -243,6 +243,21 @@
             els calcula junts, i és com millor es compleixen les regles. Les desiderates obligatòries (pas 3) es
             compleixen sempre; les altres, si l'horari surt.</p>
         </details>
+        <details class="reunions" id="canvis" hidden>
+          <summary id="canvis-titol"></summary>
+          <p class="nota" id="canvis-nota"></p>
+          <div class="eines">
+            <input type="search" id="cerca-canvis" placeholder="Cerca…" aria-label="Cerca als canvis" autocomplete="off">
+            <span class="espai"></span>
+            <button id="torna-anterior" data-icona="recupera">Torna a l'horari anterior</button>
+          </div>
+          <div class="desplaca">
+            <table>
+              <thead><tr><th>Grup</th><th>Matèria</th><th>Docent</th><th>Abans</th><th>Ara</th></tr></thead>
+              <tbody id="files-canvis"></tbody>
+            </table>
+          </div>
+        </details>
         <details class="reunions">
           <summary id="reunions-titol">Reunions</summary>
           <p class="nota">A les hores de reunió, qui hi va no té classe ni guàrdia. Són per a tots els blocs.</p>
@@ -309,8 +324,11 @@
           <select id="codi-retoc" aria-label="Tria què vols veure"></select>
           <p class="nota" id="ajuda-retoc"></p>
           <span class="espai"></span>
+          <button id="fixa" data-icona="fixa" disabled>Fixa la classe triada</button>
           <button id="desfes" data-icona="desfes">Desfés l'últim canvi</button>
         </div>
+        <p class="nota" id="fixades" hidden><span id="nota-fixades"></span>
+          <button id="solta-tot" class="discret">Deixa-les anar totes</button></p>
         <table class="graella retoc">
           <thead><tr><th>Hora</th><th>Dilluns</th><th>Dimarts</th><th>Dimecres</th><th>Dijous</th><th>Divendres</th></tr></thead>
           <tbody id="graella-retoc"></tbody>

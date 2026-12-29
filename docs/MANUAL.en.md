@@ -343,6 +343,16 @@ For each subject, untick the hours when it **cannot** be taught. Clicking an hou
 
 You can view it **by group**, **by teacher**, **by room**, or see the **cover duty**. The buttons on the right download or print what you see, or all the timetables at once.
 
+### Seeing what has changed
+
+*From version 0.12.*
+
+![Changes from the previous timetable](img/en/17-canvis.png)
+
+After generating again, open **Changes from the previous timetable**. For each subject and group, it says which hours it has left and which it has now. You can search for a teacher or a group.
+
+If you preferred the earlier one, click **Go back to the previous timetable**. The two timetables are swapped: if you change your mind, you can go back the same way. Only the timetable from before the last generation is kept; to go further back, use the [backups](#11-backups).
+
 ### If no timetable is found
 
 The program explains why on the same screen, and all the details are kept in the [Log](#12-log): what was asked for, where it got stuck and what would happen if each rule were relaxed. See also [Problems and solutions](#13-problems-and-solutions).
@@ -370,6 +380,25 @@ When you select the class, each hour is coloured:
 If the group already has a class at that time, the two **are swapped**. “Same time” rows and sessions longer than one hour move as a whole. To cancel, press **Esc**.
 
 **Undo the last change** goes back.
+
+### Pinning classes
+
+*From version 0.12.*
+
+![Adjust screen, with two pinned classes](img/en/16-fixades.png)
+
+If you like a class where it is, pin it: it will not move when you generate again.
+
+1. Click the class.
+2. Click the pin button, **Pin the selected class**.
+
+Pinned classes show a pin. The whole session is pinned, with everything at the “Same time”. To undo it, select the class and click the button again, or click **Unpin them all**.
+
+- You can move a pinned class yourself, but it is not swapped when you move another one.
+- If you change the teacher or the room in “Workload”, the hour is kept. If you remove the assignment, the program tells you it is no longer there.
+- If a pinned class cannot be where it is (because of a meeting, for example), the program says so and generates nothing until you move or unpin it.
+
+> **Tip:** the more classes you pin, the less room the program has to find a timetable.
 
 ### Moving roles
 

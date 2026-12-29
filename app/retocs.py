@@ -9,12 +9,12 @@ ara mateix no es compleix, fins que es resol.
 import json
 from collections import Counter
 
-from . import carrega, desiderates, plantejament, regles, sense_grup
+from . import carrega, desiderates, fixades, plantejament, regles, sense_grup
 from .dades import Error
 from .idiomes import nom_dia, t
 
 DIES = regles.DIES
-CAMPS = ('id', 'bloc', 'dia', 'franja', 'grup', 'materia', 'profs', 'aula', 'trimestre')
+CAMPS = ('id', 'bloc', 'dia', 'franja', 'grup', 'materia', 'profs', 'aula', 'trimestre', 'fixada')
 
 
 def _sense_repetits(llista):
@@ -189,6 +189,11 @@ class Horari:
                 return 'no', [t('{0} hi té una sessió de {1} hores de {2}: tria-la a ella.',
                                 self.g(s["grup"]), n, self.m(s["materia"]))], [], {}
             desplacades += [s for s in files if s not in desplacades]
+
+        fixes = [s for s in desplacades if s['fixada']]
+        if fixes:
+            return 'no', [t('{0} hi té {1}, que és una classe fixada.', self.g(fixes[0]['grup']),
+                            self.m(fixes[0]['materia']))], [], {}
 
         lliures = [h for h in de if h not in a]
         ocupen = [h for h in a if h not in de]
@@ -549,7 +554,7 @@ def graella(db, bloc, vista, codi):
         text, detall = (materia, (qui, aula)) if vista == 'grup' else (que, (aula,))
         # Les d'altres blocs es veuen, però es mouen triant el seu bloc.
         return {'text': text, 'detall': ('\n' if '\n' in qui else ' · ').join(x for x in detall if x),
-                'ids': [s['id'] for s in files] if del_bloc == bloc else []}
+                'ids': [s['id'] for s in files] if del_bloc == bloc else [], 'fixada': any(s['fixada'] for s in files)}
 
     def fixes(dia, num):
         if vista != 'docent':
@@ -573,7 +578,7 @@ def graella(db, bloc, vista, codi):
         [entrada(c, files) for c, files in sorted(caselles.get((d, pos[f['num']]), {}).items())] + fixes(d, f['num'])
         for d in range(len(DIES))]} for f in h.franges],
         'desfer': db.execute('select count(*) from retoc where bloc=?', (bloc,)).fetchone()[0],
-        'problemes': h.pendents(),
+        'fixades': fixades.quantes(db, bloc), 'problemes': h.pendents(),
         'falten_guardies': sum(1 for b, _, _ in mancances if b == bloc)}
 
 
@@ -670,6 +675,7 @@ def opcions(db, bloc, ids):
             destins.append({'dia': dia, 'franja': num, 'estat': estat, 'problemes': problemes,
                             'intercanvi': intercanvi})
     return {'destins': destins, 'ids': [s['id'] for s in mogudes], 'durada': durada,
+            'fixada': any(s['fixada'] for s in mogudes),
             'classe': ', '.join(_sense_repetits(f'{h.g(s["grup"])} · {h.m(s["materia"])}' for s in mogudes))}
 
 
@@ -696,6 +702,25 @@ def mou(db, bloc, ids, dia, franja):
     if intercanvi:
         fet += t(' (intercanvi amb {0})', ", ".join(intercanvi))
     return fet + (t('. Avisos acceptats: {0}', " ".join(problemes)) if problemes else '')
+
+
+def fixa(db, bloc, ids, fixada):
+    """Fixa la classe triada, o la deixa anar. Va sencera: totes les hores i tot el que hi va alhora."""
+    h = Horari(db, bloc)
+    if _es_carrec(ids):
+        raise Error(t('Només es poden fixar classes.'))
+    _, _, files = h.tria(ids)
+    with db:
+        db.executemany('update sessio set fixada=? where rowid=?', [(int(bool(fixada)), s['id']) for s in files])
+    classe = ', '.join(_sense_repetits(f'{h.g(s["grup"])} · {h.m(s["materia"])}' for s in files))
+    return f'{classe}: {h._hora(files[0]["dia"], min(s["pos"] for s in files))}'
+
+
+def deixa_anar(db, bloc):
+    """Treu totes les fixacions del bloc."""
+    with db:
+        db.execute('update sessio set fixada=0 where bloc=?', (bloc,))
+    return str(bloc)
 
 
 def desfes(db, bloc):

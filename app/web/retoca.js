@@ -21,7 +21,7 @@ async function llegeixRetoca(codiVolgut) {
   $('codi-retoc').replaceChildren(...parelles.map(opcio));
   $('codi-retoc').value = codis.includes(abans) ? abans : codis[0] || '';
   if (!codis.length) {
-    retoc = {files: [], desfer: 0, problemes: [], falten_guardies: 0};
+    retoc = {files: [], desfer: 0, fixades: 0, problemes: [], falten_guardies: 0};
     pintaRetoc();
     $('ajuda-retoc').textContent = t`Aquest bloc encara no té horari. Genera'l al pas «Genera».`;
     return;
@@ -34,6 +34,12 @@ async function llegeixRetoca(codiVolgut) {
 
 function pintaRetoc() {
   $('desfes').disabled = !retoc.desfer;
+  const esClasse = triada && typeof triada.ids[0] === 'number';  // els càrrecs no es fixen: ja es queden on es posen
+  $('fixa').disabled = !esClasse;
+  $('fixa').textContent = triada?.fixada ? t`Deixa anar la classe triada` : t`Fixa la classe triada`;
+  $('fixa').dataset.icona = triada?.fixada ? 'solta' : 'fixa';
+  $('fixades').hidden = !retoc.fixades;
+  $('nota-fixades').textContent = t`Hores de classe fixades en aquest bloc: ${retoc.fixades}. En tornar a generar, es queden on són.`;
   $('ajuda-retoc').textContent = !triada ? AJUDA_RETOC + ($('vista-retoc').value === 'docent' ? AJUDA_CARRECS : t` Els càrrecs es mouen a «Per docent».`)
     : t`Mous ${triada.classe}${triada.durada > 1 ? ` (${triada.durada} h)` : ''}. Verd: cap problema.
       Taronja: es pot, però trenca alguna cosa. Gris: no hi pot anar. Prem Esc per deixar-ho córrer.`;
@@ -58,8 +64,8 @@ function casellaRetoc(entrades, dia, franja) {
   const td = el('td', {}, ...entrades.map(e => {
     const mogui = e.ids.length > 0;
     const marcada = triada && e.ids.some(i => triada.ids.includes(i));
-    const caixa = el(mogui ? 'button' : 'div', {className: `classe${marcada ? ' triada' : ''}${mogui ? '' : ' fixa'}`,
-      title: [...marques.map(p => p.text), e.text, e.detall].join('\n')},
+    const caixa = el(mogui ? 'button' : 'div', {className: `classe${marcada ? ' triada' : ''}${mogui ? '' : ' fixa'}${e.fixada ? ' fixada' : ''}`,
+      title: [...marques.map(p => p.text), e.text, e.detall, e.fixada ? t`Classe fixada` : ''].filter(Boolean).join('\n')},
       liniaClasse('span', e.text), liniaClasse('small', e.detall));
     if (mogui) {
       caixa.onclick = event => {
@@ -152,6 +158,27 @@ function portaA(desti) {
     fes: moure,
   });
 }
+
+async function canviaFixacio(ruta, ids) {
+  try {
+    await envia(ruta, JSON.stringify({bloc: $('bloc').value, ids}));
+    await llegeixRetoca();
+    avisa(ruta === '/api/retoca/fixa' ? t`Classe fixada: en tornar a generar, es quedarà aquí.` : t`Ja no és fixa.`);
+  } catch (error) {
+    avisa(error.message, true);
+  }
+}
+$('fixa').onclick = () => canviaFixacio(triada.fixada ? '/api/retoca/solta' : '/api/retoca/fixa', triada.ids);
+$('solta-tot').onclick = () => dialeg({
+  titol: t`Deixar anar totes les classes fixades?`,
+  text: t`En tornar a generar, qualsevol classe d'aquest bloc podrà canviar d'hora.`,
+  boto: t`Deixa-les anar totes`,
+  fes: async () => {
+    await envia('/api/retoca/solta-tot', JSON.stringify({bloc: $('bloc').value}));
+    await llegeixRetoca();
+    return t`Ja no hi ha cap classe fixada.`;
+  },
+});
 
 const tornaARetocar = () => llegeixRetoca().catch(error => avisa(error.message, true));
 $('descarrega-pendents').onclick = () => baixaFitxer(adreca('/exporta-problemes', {bloc: $('bloc').value}));

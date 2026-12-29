@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa,
+from . import (anterior, carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa,
                motor, registre, regles, retocs, sense_grup, vistes)
 from .idiomes import marca, t
 from .versio import VERSIO
@@ -51,6 +51,8 @@ ACCIONS = marca({
     '/api/carrega/importa': 'Importa les assignacions', '/api/grups-hores/importa': 'Importa les hores per grup',
     '/api/carrecs/importa': 'Importa els càrrecs', '/api/desiderates/importa': 'Importa les desiderates',
     '/api/genera': 'Genera l\'horari', '/api/retoca/mou': 'Retoca: mou una classe',
+    '/api/retoca/fixa': 'Retoca: fixa una classe', '/api/retoca/solta': 'Retoca: deixa anar una classe fixada',
+    '/api/retoca/solta-tot': 'Retoca: deixa anar totes les classes fixades', '/api/anterior': 'Torna a l\'horari anterior',
     '/api/retoca/desfes': 'Retoca: desfà el moviment', '/api/carrega/desa': 'Desa una assignació',
     '/api/carrega/esborra': 'Esborra una assignació', '/api/carrecs/desa': 'Desa un càrrec',
     '/api/carrecs/esborra': 'Esborra un càrrec', '/api/franja/desa': 'Desa una franja',
@@ -83,7 +85,7 @@ NOMS_DE_CAMP = marca({
     'torn': 'torn', 'durada': 'durada', 'docents': 'docents', 'franja': 'franja', 'tots': 'tots', 'curs': 'curs',
     'trimestre': 'trimestre', 'tipus': 'tipus', 'resultat': 'resultat', 'idioma': 'idioma', 'segons': 'segons',
     'taula': 'taula', 'llista': 'llista', 'fitxer': 'fitxer', 'repartiment': 'repartiment', 'alhora': 'alhora',
-    'inici': 'inici', 'final': 'final', 'valor': 'valor', 'blocs': 'blocs',
+    'inici': 'inici', 'final': 'final', 'valor': 'valor', 'blocs': 'blocs', 'soltes': 'ja no hi són',
     'repetides': 'sessions repetides', 'incompleixen': 'desiderates sense complir', 'institut': 'institut', 'origen': 'origen',
 })
 
@@ -415,13 +417,23 @@ class Peticio(BaseHTTPRequestHandler):
                 fila = db.execute(ABANS_D_ESBORRAR[ruta], (x.get('id'),)).fetchone()
                 detall = ' · '.join(str(v) for v in fila or () if v != '')
             self.nota[1] = detall
-        if ruta in ('/api/retoca/mou', '/api/retoca/desfes'):  # expliquen ells mateixos què s'ha mogut
+        bloc, ids = x.get('bloc'), x.get('ids') or []
+        retoc = {  # expliquen ells mateixos què s'ha fet
+            '/api/retoca/mou': lambda: retocs.mou(db, bloc, ids, x.get('dia'), x.get('franja')),
+            '/api/retoca/desfes': lambda: retocs.desfes(db, bloc),
+            '/api/retoca/fixa': lambda: retocs.fixa(db, bloc, ids, True),
+            '/api/retoca/solta': lambda: retocs.fixa(db, bloc, ids, False),
+            '/api/retoca/solta-tot': lambda: retocs.deixa_anar(db, bloc),
+        }.get(ruta)
+        if retoc:
             copies.fes(cami, 'canviar')
-            fet = (retocs.desfes(db, x.get('bloc')) if ruta == '/api/retoca/desfes' else
-                   retocs.mou(db, x.get('bloc'), x.get('ids') or [], x.get('dia'), x.get('franja')))
+            fet = retoc()
             if self.nota:
                 self.nota[1] = fet
             return {}
+        if ruta == '/api/anterior':
+            copies.fes(cami, 'canviar')
+            return anterior.torna(db)
         if ruta == '/api/genera':
             inici = time.monotonic()
             try:

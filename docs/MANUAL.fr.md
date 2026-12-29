@@ -343,6 +343,16 @@ Pour chaque matière, décochez les heures où elle **ne peut pas** avoir lieu. 
 
 On peut le voir **par groupe**, **par enseignant**, **par salle**, ou voir les **surveillances**. Les boutons de droite téléchargent ou impriment ce qui est affiché, ou tous les emplois du temps à la fois.
 
+### Voir ce qui a changé
+
+*Depuis la version 0.12.*
+
+![Changements par rapport à l'emploi du temps précédent](img/fr/17-canvis.png)
+
+Après une nouvelle génération, ouvrez **Changements par rapport à l'emploi du temps précédent**. Pour chaque matière et groupe, il indique les heures quittées et les heures actuelles. Vous pouvez y chercher un enseignant ou un groupe.
+
+Si vous préfériez l'ancien, cliquez sur **Revenir à l'emploi du temps précédent**. Les deux emplois du temps sont échangés : si vous changez d'avis, vous pouvez y revenir de la même façon. Seul celui d'avant la dernière génération est conservé ; pour remonter plus loin, utilisez les [sauvegardes](#11-sauvegardes).
+
 ### S'il n'y a aucun emploi du temps
 
 Le programme explique le motif sur le même écran, et tous les détails restent dans le [Journal](#12-journal) : ce qui a été demandé, où il s'est bloqué et ce qui se passerait si chaque règle était assouplie. Voir aussi [Problèmes et solutions](#13-problèmes-et-solutions).
@@ -370,6 +380,25 @@ Quand vous choisissez le cours, chaque heure prend une couleur :
 Si le groupe a déjà cours à cette heure, les deux **sont échangés**. Les lignes « En parallèle » et les séances de plus d'une heure se déplacent en entier. Pour annuler, appuyez sur **Échap**.
 
 **Annuler la dernière modification** revient en arrière.
+
+### Fixer des cours
+
+*Depuis la version 0.12.*
+
+![Écran Retoucher, avec deux cours fixés](img/fr/16-fixades.png)
+
+Si un cours vous convient là où il est, fixez-le : il ne bougera pas lors d'une nouvelle génération.
+
+1. Cliquez sur le cours.
+2. Cliquez sur le bouton de la punaise, **Fixer le cours choisi**.
+
+Les cours fixés portent une punaise. La séance entière est fixée, avec tout ce qui a lieu « En parallèle ». Pour l'enlever, choisissez le cours et cliquez de nouveau sur le bouton, ou cliquez sur **Les libérer tous**.
+
+- Vous pouvez déplacer vous-même un cours fixé, mais il n'est pas échangé quand vous en déplacez un autre.
+- Si vous changez l'enseignant ou la salle dans « Charge », l'heure est conservée. Si vous supprimez l'affectation, le programme vous avertit qu'elle n'y est plus.
+- Si un cours fixé ne peut pas être là où il est (à cause d'une réunion, par exemple), le programme le dit et ne génère rien tant que vous ne l'avez pas déplacé ou libéré.
+
+> **Conseil :** plus vous fixez de cours, moins le programme a de marge pour trouver un emploi du temps.
 
 ### Déplacer des fonctions
 

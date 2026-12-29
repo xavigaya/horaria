@@ -111,6 +111,8 @@ def _proves(p, sense_forats):
     def prova(que, si_surt, canvis, forats=sense_forats, primera=True):
         proves.append((que, si_surt, {**p, **canvis}, forats, primera))
 
+    if p.get('fixades'):
+        prova(t('Sense les classes fixades'), t('Si deixes anar alguna classe fixada, sí que n\'hi ha.'), {'fixades': {}})
     if p.get('lliures'):
         prova(t('Sense les desiderates obligatòries'), t('Si treus alguna desiderata obligatòria, sí que '
                                                        'n\'hi ha.'), {'lliures': {}})

@@ -90,6 +90,17 @@ def _restriccio(llista, tipus, camps=(), pes=100):
     _omple(_node(llista, tipus), [('Weight_Percentage', pes), *camps, ('Active', 'true'), ('Comments', None)])
 
 
+def _sense_fixades_el_mateix_dia(ids, fixades):
+    """Si algú ha fixat dues sessions d'una matèria el mateix dia, no es pot demanar que vagin en dies diferents."""
+    dies, queden = set(), []
+    for i in ids:
+        dia = fixades[i][0] if i in fixades else None
+        if dia is None or dia not in dies:
+            queden.append(i)
+            dies.add(dia)
+    return queden
+
+
 def escriu(p, ocupat, sense_forats, amb_primera, cami):
     """Escriu el fitxer del FET i retorna com s'hi diu cada docent, aula i grup. Al FET només hi ha les hores de classe: l'hora H0 és la primera franja de classe."""
     classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
@@ -199,6 +210,11 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         _restriccio(temps, 'ConstraintActivityPreferredTimeSlots', [
             ('Activity_Id', ident), ('Number_of_Preferred_Time_Slots', len(bones)),
             *[('Preferred_Time_Slot', [('Preferred_Day', regles.DIES[d]), ('Preferred_Hour', hora_fet[i])]) for d, i in bones]])
+    fixades = p.get('fixades', {})
+    for ident, (dia, i) in sorted(fixades.items()):
+        _restriccio(temps, 'ConstraintActivityPreferredStartingTime', [
+            ('Activity_Id', ident), ('Preferred_Day', regles.DIES[dia]), ('Preferred_Hour', hora_fet[i]),
+            ('Permanently_Locked', 'true')])
     minim = regles_prof.get('minim')
     # Quants dies té cada docent amb alguna hora on es pugui posar classe.
     dies_possibles = {noms[recurs]: sum(1 for d in range(len(regles.DIES)) if any((d, i) not in hores for i in classes))
@@ -222,6 +238,7 @@ def escriu(p, ocupat, sense_forats, amb_primera, cami):
         # Amb més sessions que dies se'n fan grups de tants com dies: així es reparteixen i no s'amunteguen.
         grups_de = [ids[k:k + dies] for k in range(0, len(ids), dies)] if dies else []
         for juntes, pes in (*((g, pes_tots) for g in grups_de), (llargues, 100)):
+            juntes = _sense_fixades_el_mateix_dia(juntes, fixades)
             if 1 < len(juntes) <= dies:
                 _restriccio(temps, 'ConstraintMinDaysBetweenActivities', [
                     ('Consecutive_If_Same_Day', 'true'), ('Number_of_Activities', len(juntes)),

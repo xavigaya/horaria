@@ -28,6 +28,7 @@ TAULES_CARREGA = (
     'sessio(bloc text, dia integer, franja integer, grup text, materia text, profs text, aula text)',
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
     'retoc(id integer primary key, bloc text, canvis text)',  # els moviments fets a mà, per desfer-los
+    'anterior(id integer primary key, contingut text)',  # l'horari d'abans de l'última generació (vegeu `anterior`)
     'regla(clau text primary key, valor integer)',  # les regles del centre
     'reunio(departament text primary key, dia integer, franja integer)',  # les de departament
     # Les altres reunions fixes (claustre, equip directiu…): per a tothom, o per als codis de `docents`.
@@ -48,6 +49,7 @@ COLUMNES_NOVES = (
     ('professorat', 'nom', "text not null default ''"),
     ('carrega', 'trimestre', 'integer not null default 0'),  # 0: tot el curs
     ('sessio', 'trimestre', 'integer not null default 0'),
+    ('sessio', 'fixada', 'integer not null default 0'),  # en tornar a generar, es queda on és
     ('generat', 'retocat', 'integer not null default 0'),
     ('materies', 'hores_dia', "text not null default ''"),
     # Els grups d'on surten els alumnes d'un desdoblament (codis separats per comes).
@@ -215,6 +217,7 @@ def esborra_bloc(db, nom):
         db.execute('delete from generat where bloc=?', (nom,))
         db.execute('delete from retoc where bloc=?', (nom,))
         db.execute('delete from carrec_fix where bloc=?', (nom,))
+        db.execute('delete from anterior')  # potser era d'aquest bloc: ja no s'hi pot tornar
         _oblida(db, 'bloc', nom)
 
 

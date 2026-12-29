@@ -341,6 +341,16 @@ Per a cada matèria, desmarca les hores en què **no** es pot fer. Clicant una h
 
 Es pot veure **per grup**, **per docent**, **per aula** o les **guàrdies**. Els botons de la dreta descarreguen o imprimeixen el que es veu, o tots els horaris de cop.
 
+### Veure què ha canviat
+
+*Des de la versió 0.12.*
+
+![Canvis respecte de l'horari anterior](img/17-canvis.png)
+
+Després de tornar a generar, obre **Canvis respecte de l'horari anterior**. Diu, per a cada matèria i grup, quines hores ha deixat i quines té ara. Pots cercar-hi un docent o un grup.
+
+Si t'agradava més el d'abans, clica **Torna a l'horari anterior**. Els dos horaris s'intercanvien: si canvies d'idea, hi pots tornar igual. Només es desa l'horari d'abans de l'última generació; per anar més enrere, fes servir les [còpies de seguretat](#11-còpies-de-seguretat).
+
 ### Si no surt cap horari
 
 El programa explica el motiu a la mateixa pantalla, i tots els detalls queden al [Registre](#12-registre): què s'ha demanat, on s'ha encallat i què passaria si s'afluixés cada regla. Vegeu també [Problemes i solucions](#13-problemes-i-solucions).
@@ -368,6 +378,25 @@ En triar la classe, cada hora es pinta d'un color:
 Si el grup ja té classe en aquella hora, les dues **s'intercanvien**. Les files «Alhora» i les sessions de més d'una hora es mouen senceres. Per deixar-ho córrer, prem **Esc**.
 
 **Desfés l'últim canvi** torna enrere.
+
+### Fixar classes
+
+*Des de la versió 0.12.*
+
+![Pantalla Retoca, amb dues classes fixades](img/16-fixades.png)
+
+Si una classe ja t'agrada on és, fixa-la: en tornar a generar, no es mourà.
+
+1. Clica la classe.
+2. Clica el botó de la xinxeta, **Fixa la classe triada**.
+
+Les classes fixades porten una xinxeta. Es fixa la sessió sencera, amb tot el que va «Alhora». Per treure-ho, tria la classe i torna a clicar el botó, o clica **Deixa-les anar totes**.
+
+- Una classe fixada la pots moure tu, però no s'intercanvia quan en mous una altra.
+- Si canvies el docent o l'aula a «Càrrega», l'hora es conserva. Si en treus l'assignació, el programa t'avisa que ja no hi és.
+- Si una classe fixada no pot ser on és (per una reunió, per exemple), el programa ho diu i no genera res fins que la mous o la deixes anar.
+
+> **Consell:** com més classes fixes, menys marge té el programa per trobar un horari.
 
 ### Moure càrrecs
 

@@ -36,11 +36,13 @@ async function llegeixGenera() {
   $('estat-genera').textContent = !disponible
     ? t`No trobo el motor d'horaris FET en aquest ordinador. S'ha d'instal·lar (paquet «fet»).`
     : generat ? t`Generat el ${generat.quan}.${generat.canviat ? t` Atenció: les dades han canviat des de llavors.` : ''}`
+      + (generacio.fixades ? t` Hores de classe fixades: ${generacio.fixades}.` : '')
       + (generacio.incompleixen ? t` Peticions de desiderates sense complir: ${generacio.incompleixen} (mira «Desiderates»).` : '')
     : t`Aquest bloc encara no té horari.`;
   if (generant) $('estat-genera').textContent = t`Generant…`;
   $('atura').hidden = $('temps-genera').hidden = !generant;
   pintaComprovacio();
+  pintaCanvis();
   $('avisos-genera').replaceChildren(...generacio.avisos.map(textContent => el('li', {textContent})));
   $('resultat').hidden = !generat;
   if (generat) await pintaGraella();
@@ -60,6 +62,40 @@ function pintaComprovacio() {
     }}), el('div', {textContent: p.detalls.slice(0, 12).join('; ')
       + (p.detalls.length > 12 ? t`… i ${p.detalls.length - 12} més` : '')}))));
 }
+
+// Què ha canviat des de l'horari d'abans de l'última generació.
+function pintaCanvis() {
+  const {canvis} = generacio;
+  $('canvis').hidden = !canvis;
+  if (!canvis) return;
+  const {files, quan, grups, docents} = canvis;
+  $('canvis-titol').textContent = files.length ? t`Canvis respecte de l'horari anterior (${files.length})`
+    : t`Cap canvi respecte de l'horari anterior`;
+  $('canvis-nota').textContent = t`Es compara amb l'horari generat el ${quan}.`
+    + (files.length ? t` Afecta ${grups} grups i ${docents} docents.` : '') + t` Les guàrdies i els càrrecs no hi surten.`;
+  $('cerca-canvis').hidden = !files.length;
+  $('canvis').querySelector('.desplaca').hidden = !files.length;
+  const cerca = senseAccents($('cerca-canvis').value.trim());
+  $('files-canvis').replaceChildren(...files.map(f => [f.grup, f.materia, f.docents, f.abans.join('\n') || '—', f.ara.join('\n') || '—'])
+    .filter(caselles => senseAccents(caselles.join(' ')).includes(cerca))
+    .map(caselles => el('tr', {}, ...caselles.map(textContent => el('td', {textContent})))));
+}
+$('cerca-canvis').oninput = pintaCanvis;
+$('torna-anterior').onclick = () => {
+  const {quan, blocs} = generacio.canvis;
+  dialeg({
+    titol: t`Tornar a l'horari anterior?`,
+    text: t`Torna l'horari generat el ${quan}, de: ${blocs.join(', ')}. L'horari d'ara passa a ser l'anterior:
+      si canvies d'idea, hi pots tornar igual.`,
+    boto: t`Torna a l'horari anterior`,
+    fes: async () => {
+      await envia('/api/anterior', '{}');
+      opcionsDe = '';  // la casella de les hores lliures ha de ser la d'aquell horari
+      await llegeixGenera();
+      return t`Tornes a tenir l'horari anterior.`;
+    },
+  });
+};
 
 const temps = s => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
 
@@ -359,6 +395,7 @@ async function generaHorari(tots) {
     segueix(obert);
     const r = await resposta;
     avisa(t`Horari generat en ${r.segons || t`menys d'1`} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`
+      + (r.soltes.length ? t` Ja no són a la càrrega i s'han deixat anar: ${r.soltes.join('; ')}.` : '')
       + (r.repetides ? t` No hi cabia tot respectant les «Hores al dia»: mira els problemes a «Retoca».` : ''));
   } catch (error) {
     problema = error.message;
@@ -378,7 +415,7 @@ function demanaGenerar(tots) {
   dialeg({
     titol: t`Es perdran els retocs`,
     text: t`Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden.
-      Abans es desa una còpia de seguretat.`,
+      Les classes fixades es queden on són. Abans es desa una còpia de seguretat.`,
     boto: t`Torna a generar`,
     perill: true,
     fes: async () => { generaHorari(tots); return t`Generant…`; },

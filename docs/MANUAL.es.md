@@ -341,6 +341,16 @@ Para cada materia, desmarca las horas en que **no** se puede hacer. Haciendo cli
 
 Se puede ver **por grupo**, **por docente**, **por aula** o las **guardias**. Los botones de la derecha descargan o imprimen lo que se ve, o todos los horarios de golpe.
 
+### Ver qué ha cambiado
+
+*Desde la versión 0.12.*
+
+![Cambios respecto al horario anterior](img/es/17-canvis.png)
+
+Después de volver a generar, abre **Cambios respecto al horario anterior**. Dice, para cada materia y grupo, qué horas ha dejado y cuáles tiene ahora. Puedes buscar un docente o un grupo.
+
+Si te gustaba más el de antes, haz clic en **Vuelve al horario anterior**. Los dos horarios se intercambian: si cambias de idea, puedes volver a él igual. Solo se guarda el horario de antes de la última generación; para ir más atrás, usa las [copias de seguridad](#11-copias-de-seguridad).
+
 ### Si no sale ningún horario
 
 El programa explica el motivo en la misma pantalla, y todos los detalles quedan en el [Registro](#12-registro): qué se ha pedido, dónde se ha encallado y qué pasaría si se aflojara cada regla. Véase también [Problemas y soluciones](#13-problemas-y-soluciones).
@@ -368,6 +378,25 @@ Al elegir la clase, cada hora se pinta de un color:
 Si el grupo ya tiene clase en esa hora, las dos **se intercambian**. Las filas «A la vez» y las sesiones de más de una hora se mueven enteras. Para dejarlo correr, pulsa **Esc**.
 
 **Deshaz el último cambio** vuelve atrás.
+
+### Fijar clases
+
+*Desde la versión 0.12.*
+
+![Pantalla Retoca, con dos clases fijadas](img/es/16-fixades.png)
+
+Si una clase ya te gusta donde está, fíjala: al volver a generar, no se moverá.
+
+1. Haz clic en la clase.
+2. Haz clic en el botón de la chincheta, **Fija la clase elegida**.
+
+Las clases fijadas llevan una chincheta. Se fija la sesión entera, con todo lo que va «A la vez». Para quitarlo, elige la clase y vuelve a hacer clic en el botón, o haz clic en **Suéltalas todas**.
+
+- Una clase fijada la puedes mover tú, pero no se intercambia cuando mueves otra.
+- Si cambias el docente o el aula en «Carga», la hora se conserva. Si quitas la asignación, el programa te avisa de que ya no está.
+- Si una clase fijada no puede estar donde está (por una reunión, por ejemplo), el programa lo dice y no genera nada hasta que la mueves o la sueltas.
+
+> **Consejo:** cuantas más clases fijes, menos margen tiene el programa para encontrar un horario.
 
 ### Mover cargos
 

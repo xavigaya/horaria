@@ -16,10 +16,12 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 8: donada per bona** (28/12/2026). Instal·ladors per a Windows (.exe) i Linux (.deb), amb el motor FET 7.14.2 inclòs, i una [guia](installadors/GUIA.md). Provats a Windows i a Linux.
 - **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Donats per bons.
 - **Fase 9: idiomes** (català, castellà, anglès i francès). Primera part programada, pendent que la provis.
+- **Fixar classes i comparar horaris** (29/12/2026, encara sense publicar: serà la 0.12). A «Retoca» es fixen classes, que no es mouen en tornar a generar (`app/fixades.py`). A «Genera» es veu què ha canviat i es pot tornar a l'horari anterior (`app/anterior.py`).
+- **L'instal·lador de Windows es prova a GitHub** a cada canvi: s'instal·la a sobre de la versió publicada, genera un horari inventat i es desinstal·la.
 - **Manual d'utilització, llicència AGPL-3.0 i repositori públic** (29/12/2026). El manual és a [docs/MANUAL.md](docs/MANUAL.md), i també en castellà, anglès i francès, amb captures en cada idioma. L'enllaç «Manual» del programa obre el de l'idioma triat.
 - **Revisió del codi** (29/12/2026). Corregit: horaris generats amb dades que han canviat, còpies malmeses, codis que només es diferencien per les majúscules, recuperació dels codis d'iEduca i restriccions que quedaven en esborrar. Va als instal·ladors de les versions 0.10.1 i 0.10.2. Codex n'ha revisat el codi, i se n'han corregit els avisos. Afegit després: la base de dades mateixa rebutja codis repetits, s'avisa dels codis que falten i del que queda amagat en esborrar una franja. Pendent de decidir: ajuntar validacions repetides.
 - **Millores de la versió 0.11** (29/12/2026). Donades per bones i publicades: la línia de baix amb la versió i «Quant a Horaria», el recordatori de desar una còpia fora de l'ordinador, el temps i «Atura» en generar, i la comprovació abans de generar. Per dins, `genera.py` s'ha partit en cinc fitxers. A cada canvi, GitHub passa totes les proves a Linux i a Windows.
-- **Idees per a més endavant:** comparar abans i després de tornar a generar, bloquejar classes en tornar a generar i avís de versió nova (només si s'activa).
+- **Idees per a més endavant:** avís de versió nova (només si s'activa).
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria

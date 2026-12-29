@@ -5,7 +5,7 @@
 import datetime
 import time
 
-from . import carrega, dades, desiderates, motor, perque, plantejament
+from . import anterior, carrega, dades, desiderates, fixades, motor, perque, plantejament
 from .dades import Error
 from .idiomes import marca, t
 
@@ -50,6 +50,8 @@ def _feina(p, llocs):
     classes = [i for i, f in enumerate(p['franges']) if f['tipus'] == 'classe']
     feina = {}
     for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1):
+        if ident not in llocs:  # de les fixades només n'hi ha unes quantes
+            continue
         dia, inici = llocs[ident]
         hores = {(dia, i) for i in classes[classes.index(inici):][:durada]}
         for a in hi_son:
@@ -104,12 +106,15 @@ def _entrada(db, bloc):
         ocupat = {recurs: hores for recurs, hores in plantejament.ocupat_per_altres_blocs(db, blocs, p['franges']).items()
                   if recurs in seus}
         p = plantejament.amb_carrecs_a_ma(db, p, bloc)
+    llocs, soltes = fixades.de_les_activitats(db, p, blocs)
+    if llocs:
+        p = {**p, 'fixades': llocs}
     # El que se substituirà: si algú ho ha retocat mentrestant, no s'ha de perdre.
     substituit = [db.execute(f'select * from {taula}' + (' where bloc=?' if bloc is not None else '') + ' order by rowid',
                              (bloc,) if bloc is not None else ()).fetchall()
                   for taula in ('sessio', 'generat', 'retoc', 'carrec_fix')]
     return {'blocs': blocs, 'bloc_de': {a['grup']: bloc_de[a['grup']] for _, _, hi_son in p['activitats'] for a in hi_son},
-            'problema': p, 'ocupat': ocupat, 'substituit': substituit}
+            'problema': p, 'ocupat': ocupat, 'substituit': substituit, 'soltes': soltes}
 
 
 def _vigent(db, bloc, entrada):
@@ -135,8 +140,12 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
     plenes = plantejament.aules_plenes(db, p, ocupat)
     if plenes:  # no cal ni provar-ho: el motor hi buscaria en va durant minuts
         raise Error('\n'.join(curt for curt, _ in plenes), '\n'.join(detall for _, detall in plenes))
+    fixades.comprova(db, p, ocupat)
     inici = datetime.datetime.now()
     obligatories, preferencies = _desiderates(p)
+    if p.get('fixades'):  # una preferència que ja trenca una classe fixada no es pot complir: ni es prova
+        fixes = _feina(p, p['fixades'])
+        preferencies = [(x, caselles) for x, caselles in preferencies if not caselles & fixes.get(x, set())]
     p = {**p, 'lliures': obligatories}
     segons_prova = min(segons, SEGONS_PREFERENCIA)
     llocs = None
@@ -170,7 +179,7 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
     # Les hores d'una sessió són les franges de classe següents a la de començament (pot saltar l'esbarjo).
     nums = [f['num'] for f in p['franges'] if f['tipus'] == 'classe']
     sessions = [(bloc_de[a['grup']], dia, num, a['grup'], a['materia'], a['profs'], a['aula'],
-                 a.get('trimestre', 0))
+                 a.get('trimestre', 0), int(ident in p.get('fixades', {})))
                 for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
                 for dia, hora in [llocs[ident]]
                 for num in nums[nums.index(p['franges'][hora]['num']):][:durada] for a in hi_son]
@@ -181,20 +190,14 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
         if not _vigent(db, bloc, entrada):
             raise Error(t('Les dades han canviat mentre es generava l\'horari. No s\'ha desat el resultat i es '
                           'conserva l\'horari que hi havia. Torna\'l a generar.'))
-        if bloc is None:
-            db.execute('delete from sessio')
-            db.execute('delete from generat')
-            db.execute('delete from retoc')
-            db.execute('delete from carrec_fix')
-        else:
-            db.execute('delete from sessio where bloc=?', (bloc,))
-            db.execute('delete from retoc where bloc=?', (bloc,))
-            db.execute('delete from carrec_fix where bloc=?', (bloc,))
-        db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula, trimestre) '
-                       'values(?,?,?,?,?,?,?,?)', sessions)
+        anterior.desa(db, bloc)
+        anterior.esborra(db, bloc)
+        db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula, trimestre, fixada) '
+                       'values(?,?,?,?,?,?,?,?,?)', sessions)
         db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
                        [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), plantejament.empremta(plantejament.problema(db, b)))
                         for b in blocs])
         control.acaba()  # l'últim de tot: si s'ha aturat, es desfà el que s'acaba d'escriure
     return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
-            'blocs': blocs, 'repetides': bool(p.get('dies_flexibles')), 'incompleixen': desiderates.sense_complir(db, p.get('desiderates', {}))}
+            'blocs': blocs, 'soltes': fixades.explica_soltes(db, p, entrada['soltes']),
+            'repetides': bool(p.get('dies_flexibles')), 'incompleixen': desiderates.sense_complir(db, p.get('desiderates', {}))}
