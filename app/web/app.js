@@ -204,6 +204,8 @@ function pinta() {
     onclick: () => { pestanya = clau; $('cerca').value = ''; pinta(); },
   }, l.titol, el('span', {className: 'compte', textContent: delBloc(clau).length}))));
   $('explicacio').textContent = explicacio;
+  $('avisos-dades').replaceChildren(...dades.ambigus.map(({taula, codis}) => el('li', {
+    textContent: t`${LLISTES[taula].titol}: ${codis.join(', ')} només es diferencien per les majúscules. Si són el mateix, deixa'n un i passa-hi les classes.`})));
   $('plantilla').href = `/plantilla?taula=${pestanya}`;
 
   pintaTaula(pestanya, {

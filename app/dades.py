@@ -109,6 +109,36 @@ def es_eso(bloc):
     return bool(re.search(r'\b(eso|batx\w*)\b', bloc or '', re.IGNORECASE))
 
 
+class Codis:
+    """Els codis d'una llista, per trobar el que algú ha escrit. «P1» i «p1» són el mateix codi.
+
+    Les bases de dades antigues poden tenir tots dos. Llavors val el que està escrit exactament igual i, si no n'hi ha
+    cap, no s'endevina: és un error.
+    """
+
+    def __init__(self, codis):
+        self._formes = {}  # en minúscules → els codis que s'escriuen així
+        for codi in codis:
+            self._formes.setdefault(codi.casefold(), []).append(codi)
+
+    def troba(self, escrit):
+        """El codi tal com està desat, o None si no hi és."""
+        formes = self._formes.get(escrit.casefold(), [])
+        if escrit in formes or not formes:
+            return escrit if formes else None
+        if len(formes) > 1:
+            raise Error(t('«{0}» pot ser {1}: només es diferencien per les majúscules. Escriu-lo exactament igual.',
+                          escrit, t(' o ').join(f'«{c}»' for c in formes)))
+        return formes[0]
+
+    def ambigus(self):
+        return [formes for _, formes in sorted(self._formes.items()) if len(formes) > 1]
+
+
+def codis(db, taula):
+    return Codis(c for c, in db.execute(f'select codi from {taula} order by codi'))
+
+
 def afegeix_bloc(db, nom):
     nom = _net(nom)
     if not nom:
@@ -142,6 +172,8 @@ def desa(db, taula, fila, mode='fusiona'):
     valors = {c: _net(fila.get(c)) for c in camps}
     if not valors['codi']:
         raise Error(t('Falta el codi.'))
+    if mode != 'edita':  # en editar, el codi és el d'una fila que ja hi és
+        valors['codi'] = codis(db, taula).troba(valors['codi']) or valors['codi']
     actual = db.execute(f'select {",".join(camps)} from {taula} where codi=?', (valors['codi'],)).fetchone()
     if actual and mode == 'nova':
         on = t(' al bloc «{0}»', actual[camps.index("bloc")]) if 'bloc' in camps else ''
@@ -209,4 +241,5 @@ def tot(db):
         taula: [dict(zip(camps, f)) for f in db.execute(f'select {",".join(camps)} from {taula} order by codi')]
         for taula, camps in CAMPS.items()
     }
-    return {'blocs': blocs(db), 'blocs_eso': [b for b in blocs(db) if es_eso(b)], **llistes}
+    ambigus = [{'taula': taula, 'codis': formes} for taula in CAMPS for formes in codis(db, taula).ambigus()]
+    return {'blocs': blocs(db), 'blocs_eso': [b for b in blocs(db) if es_eso(b)], 'ambigus': ambigus, **llistes}

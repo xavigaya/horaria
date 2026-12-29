@@ -35,7 +35,8 @@ de quina carpeta es llegeixen els horaris: un `.db` copiat allà surt a la llist
    departament (per exemple, Informàtica) o un grup d'estudis que comparteixen horaris i professorat (per exemple, ESO
    i Batxillerat). Si el nom diu ESO o Batxillerat, té els valors de partida d'aquests estudis (matí, una hora al dia,
    trimestres, 4 docents de guàrdia); si no, els dels cicles. En importar professorat (codi, nom i departament),
-   qui ja té el mateix codi s'actualitza, i un camp buit no esborra el que hi havia.
+   qui ja té el mateix codi s'actualitza, i un camp buit no esborra el que hi havia. «P1» i «p1» són el mateix codi:
+   no se'n poden crear tots dos, i si un horari antic els té, el programa ho avisa a «Dades» i no els ajunta sol.
 2. **Càrrega:** qui fa cada matèria, amb quin grup i quantes hores; hores per grup i per docent; franges horàries.
    En importar un Excel de càrrega, se substitueix la de les parelles grup i matèria que hi surten.
    A la columna «Grup» s'hi pot posar el codi del grup o el nom.

@@ -5,7 +5,7 @@ l'horari generat (vegeu `sense_grup.collocacio`); després es poden moure a «Re
 """
 from collections import Counter
 
-from . import carrega, importa
+from . import carrega, dades, importa
 from .dades import Error
 from .idiomes import marca, t
 
@@ -47,10 +47,11 @@ def hores(db, tipus):
 
 
 def _revisa(x, codis):
-    """La fila neta: (codi, nom, hores, tipus). `codis` és {codi en minúscules: codi}."""
-    codi = carrega._text(x.get('codi'))
-    if codi.casefold() not in codis:
-        raise Error(t('El docent «{0}» no existeix.', codi) if codi else t('Tria el docent.'))
+    """La fila neta: (codi, nom, hores, tipus). `codis` són els del professorat."""
+    escrit = carrega._text(x.get('codi'))
+    codi = codis.troba(escrit)
+    if not codi:
+        raise Error(t('El docent «{0}» no existeix.', escrit) if escrit else t('Tria el docent.'))
     nom = ' '.join(carrega._text(x.get('nom')).split())
     if not nom:
         raise Error(t('Posa el nom del càrrec.'))
@@ -58,11 +59,7 @@ def _revisa(x, codis):
     tipus = escrit if escrit in TIPUS else _TIPUS_ESCRIT.get(escrit)
     if not tipus:
         raise Error(t('A «Compta com» hi ha d\'anar Lectiva, Permanència o A part.'))
-    return codis[codi.casefold()], nom, carrega._enter(x.get('hores'), t('Hores'), 1, 30), tipus
-
-
-def _codis(db):
-    return {c.casefold(): c for c, in db.execute('select codi from professorat')}
+    return codi, nom, carrega._enter(x.get('hores'), t('Hores'), 1, 30), tipus
 
 
 def _del_mateix_nom(db, codi, nom):
@@ -77,7 +74,7 @@ def _neteja_fixats(db):
 
 def desa(db, x):
     """Crea un càrrec o, si porta `id`, el canvia."""
-    fila = _revisa(x, _codis(db))
+    fila = _revisa(x, dades.codis(db, 'professorat'))
     ident = x.get('id')
     if any(altre != ident for altre in _del_mateix_nom(db, fila[0], fila[1])):
         raise Error(t('Aquest docent ja té el càrrec «{0}».', fila[1]))
@@ -116,7 +113,7 @@ def importa_files(db, files):
     else:
         raise Error(t('No trobo les columnes «Docent», «Càrrec», «Hores» i «Compta com».'))
 
-    codis = _codis(db)
+    codis = dades.codis(db, 'professorat')
     bones, errors, vistes = [], [], {}
     for numero, fila in enumerate(files[inici + 1:], inici + 2):
         x = {camp: importa._cella(fila[i]) if i < len(fila) else '' for camp, i in posicions.items()}

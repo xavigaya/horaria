@@ -191,7 +191,13 @@ function formulariAssignacio(titol, a = {}) {
   const nomsMateries = etiquetes('materies');
   const materies = [...dades.materies].sort((x, y) => (y.bloc === bloc) - (x.bloc === bloc)
     || compara(nomsMateries.get(x.codi), nomsMateries.get(y.codi)));
-  const codiDe = new Map(materies.map(m => [senseAccents(nomsMateries.get(m.codi)), m.codi]));
+  // El que s'ha escrit → el codi. Sense mirar accents ni majúscules, només si no hi ha dubte de quina és.
+  const codiDe = text => {
+    const iguals = materies.filter(m => nomsMateries.get(m.codi) === text);
+    const semblants = materies.filter(m => senseAccents(nomsMateries.get(m.codi)) === senseAccents(text));
+    const [trobada, altra] = iguals.length ? iguals : semblants;
+    return trobada && !altra ? trobada.codi : text;
+  };
   const docents = dades.professorat.map(p => [p.codi, [p.nom, p.departament].filter(Boolean).join(' · ')]);
   const [docent = '', ...altres] = (a.profs || '').split(', ');
   const alhores = [...new Set(feina.assignacions.map(x => x.alhora).filter(Boolean))];
@@ -218,7 +224,7 @@ function formulariAssignacio(titol, a = {}) {
         ajuda: t`Les files «Alhora» que parteixen el grup no agafen la seva: tria-la aquí.`},
     ],
     fes: ({docent, codocents, materia, ...valors}) => canviaFeina('/api/carrega/desa',
-      {...valors, materia: codiDe.get(senseAccents(materia.trim())) ?? materia, id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
+      {...valors, materia: codiDe(materia.trim()), id: a.id, profs: [docent, codocents].filter(t => t.trim()).join(', ')},
       t`S'ha desat l'assignació.`),
   });
 }

@@ -8,7 +8,7 @@ import openpyxl
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 
-from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, desa
+from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, codis, desa
 from .idiomes import en_tots, marca, t
 
 # Noms de columna que s'accepten per al codi, per ordre de preferència.
@@ -175,6 +175,7 @@ def importa_files(db, taula, files, bloc=''):
     nom_docent = _columnes_nom_docent(capcalera) if taula == 'professorat' else []
 
     resultat = {'nova': 0, 'actualitzada': 0, 'saltada': 0}
+    escrits = {}  # codi desat → com s'escriu en aquest fitxer
     with db:  # o s'importa tot, o no es canvia res
         for fila in files[inici + 1:]:
             valors = {c: _cella(fila[i]) if i < len(fila) else '' for c, i in posicions.items()}
@@ -185,8 +186,12 @@ def importa_files(db, taula, files, bloc=''):
                 continue
             if _capcalera(valors.get('hores_dia', '')) in PER_DEFECTE:
                 valors['hores_dia'] = ''
-            valors['codi'] = next((c for c, in db.execute(f'select codi from {taula}')
-                                   if c.casefold() == valors['codi'].casefold()), valors['codi'])
+            escrit = valors['codi']
+            valors['codi'] = codis(db, taula).troba(escrit) or escrit
+            if escrits.setdefault(valors['codi'], escrit) != escrit:
+                raise Error(t('No s\'ha importat res: el fitxer porta «{0}» i «{1}», que només es diferencien per les '
+                              'majúscules. Si són el mateix, deixa\'n un; si no, canvia un dels codis.',
+                              escrits[valors['codi']], escrit))
             existeix = db.execute(f'select 1 from {taula} where codi=?', (valors['codi'],)).fetchone()
             if taula in AMB_BLOC:
                 if valors.get('bloc'):

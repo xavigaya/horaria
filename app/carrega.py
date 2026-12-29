@@ -1,6 +1,7 @@
 """Franges horàries i càrrega lectiva: qui fa què, amb quin grup i quantes hores."""
 import re
 
+from . import dades
 from .dades import Error, desdoblaments, es_eso
 from .idiomes import marca, t
 from .importa import _capcalera, _cella, _text, accepta, capcalera_de, llegeix, plantilla_amb_exemple
@@ -121,9 +122,8 @@ def coincideixen(a, b):
 
 
 def _codis(db):
-    """Per a cada llista, el codi escrit de qualsevol manera → el codi desat. I els noms dels grups → codis."""
-    codis = {taula: {c.casefold(): c for c, in db.execute(f'select codi from {taula}')}
-             for taula in ('grups', 'materies', 'professorat', 'aules')}
+    """Els codis de cada llista (`dades.Codis`), i els noms dels grups → codis."""
+    codis = {taula: dades.codis(db, taula) for taula in dades.CAMPS}
     codis['noms_de_grup'] = noms = {}
     for codi, nom in db.execute('select codi, nom from grups order by codi'):
         if nom:
@@ -133,7 +133,7 @@ def _codis(db):
 
 def _codi_o_nom_de_grup(grup, codis):
     """El que s'ha escrit per dir un grup: si no és cap codi, pot ser el nom."""
-    if grup.casefold() in codis['grups']:
+    if codis['grups'].troba(grup):
         return grup
     trobats = codis['noms_de_grup'].get(_capcalera(grup), [])
     if len(trobats) > 1:
@@ -146,9 +146,10 @@ def _revisa(x, codis):
     def codi(taula, valor, nom):
         if not valor:
             raise Error(t('Falta {0}.', nom))
-        if valor.casefold() not in codis[taula]:
+        desat = codis[taula].troba(valor)
+        if not desat:
             raise Error(t('No existeix {0} «{1}».', nom, valor))
-        return codis[taula][valor.casefold()]
+        return desat
 
     grup = codi('grups', _codi_o_nom_de_grup(_text(x.get('grup')), codis), t('el grup'))
     materia = codi('materies', _text(x.get('materia')), t('la matèria'))
@@ -325,7 +326,7 @@ def _revisa_origens(db, x, codi, bloc):
         return ', '.join(desdoblaments(db).get(codi, ()))
     codis, triats = _codis(db), []
     for escrit in _separa(_text(x['origens'])):
-        origen = codis['grups'].get(_codi_o_nom_de_grup(escrit, codis).casefold())
+        origen = codis['grups'].troba(_codi_o_nom_de_grup(escrit, codis))
         if not origen:
             raise Error(t('Desdoblament de: no existeix el grup «{0}».', escrit))
         if origen == codi:
@@ -441,7 +442,7 @@ def _fila_de_grup(x, actual, codis, classes):
     if origens and _capcalera(origens) in CAP:
         origens = ''
     return {'codi': actual['codi'], 'hores': x.get('hores') or actual['previstes'], 'torn': torn,
-            'aula': codis['aules'].get(aula.casefold(), aula), 'desde': desde, 'fins': fins, 'primera': primera,
+            'aula': codis['aules'].troba(aula) or aula, 'desde': desde, 'fins': fins, 'primera': primera,
             'origens': origens}
 
 
@@ -472,7 +473,7 @@ def importa_grups(db, contingut):
             saltades += any(_cella(v) for v in fila)
             continue
         try:
-            codi = codis['grups'].get(_codi_o_nom_de_grup(x['codi'], codis).casefold())
+            codi = codis['grups'].troba(_codi_o_nom_de_grup(x['codi'], codis))
             if not codi:
                 raise Error(t('No existeix el grup «{0}».', x["codi"]))
             if codi in vistes:

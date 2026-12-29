@@ -136,7 +136,7 @@ Tret de les matèries trimestrals, tot això es pot canviar després. Un bloc no
 | **Matèries** | Codi, Nom, Departament, Hores al dia | «Hores al dia» diu quantes se'n fan seguides: 1, 2 o 3 |
 | **Aules** | Codi, Nom | També el gimnàs, els tallers i els laboratoris |
 
-El **codi** identifica cada cosa i no es pot repetir. Si has d'exportar a iEduca, fes servir els mateixos codis que hi ha allà.
+El **codi** identifica cada cosa i no es pot repetir. Les majúscules no compten: `P1` i `p1` són el mateix codi. Si has d'exportar a iEduca, fes servir els mateixos codis que hi ha allà.
 
 Cada llista es pot omplir amb **+** o important un fitxer (vegeu [Importar fitxers d'Excel](#10-importar-fitxers-dexcel)).
 
@@ -479,6 +479,10 @@ El missatge diu la fila i el motiu. El més habitual és un codi que no existeix
 ### He esborrat o canviat una cosa per error
 
 Ves a **Còpies de seguretat** i recupera la d'abans del canvi. A «Retoca» pots fer servir **Desfés l'últim canvi**.
+
+### Diu que uns codis només es diferencien per les majúscules
+
+L'horari es va fer amb una versió antiga, que deixava crear codis com `P1` i `p1`. El programa no els ajunta mai pel seu compte. Si són la mateixa persona, grup, matèria o aula, passa les classes a un dels dos i esborra l'altre. Mentrestant, cada classe va al codi escrit exactament igual.
 
 ### No trobo el programa obert
 

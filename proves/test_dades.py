@@ -10,7 +10,7 @@ from pathlib import Path
 
 import openpyxl
 
-from app import dades, importa, servidor
+from app import carrecs, carrega, dades, desiderates, importa, servidor
 
 
 def excel(*files):
@@ -111,6 +111,99 @@ class ProvesImportacio(Base):
         for taula in dades.CAMPS:
             r = importa.importa(self.db, taula, importa.plantilla(taula))
             self.assertEqual(r['nova'], 0)
+
+
+class ProvesMajuscules(Base):
+    """P1 i p1 són el mateix codi. Si una base de dades antiga té tots dos, no s'endevina mai quin es volia dir."""
+    BLOC = 'ESO i Batxillerat'
+
+    def codis(self, taula):
+        return [f['codi'] for f in dades.tot(self.db)[taula]]
+
+    def antiga(self):
+        """Una base de dades d'abans, amb codis que només es diferencien per les majúscules."""
+        with self.db:
+            for codi in ('P1', 'p1', 'P2'):
+                self.db.execute("insert into professorat values(?,?,'Mates')", (codi, f'Nom de {codi}'))
+            self.db.executemany('insert into grups values(?,?,?)', [('1A', 'Primer A', self.BLOC), ('1a', 'Primer a', self.BLOC)])
+            self.db.execute("insert into materies(codi, nom, departament, bloc) values('MAT', '', '', ?)", (self.BLOC,))
+
+    def test_a_ma_no_es_pot_crear_un_codi_ambigu(self):
+        for taula in dades.CAMPS:
+            with self.subTest(taula=taula):
+                dades.desa(self.db, taula, {'codi': 'Ç1', 'bloc': self.BLOC}, 'nova')
+                with self.assertRaisesRegex(dades.Error, '«Ç1»'):  # diu quin és el que ja hi ha
+                    dades.desa(self.db, taula, {'codi': 'ç1', 'bloc': self.BLOC}, 'nova')
+                self.assertEqual(self.codis(taula), ['Ç1'])
+
+    def test_importar_actualitza_el_que_hi_ha_amb_altres_majuscules(self):
+        importa.importa(self.db, 'aules', excel(('Codi', 'Nom'), ('A1', 'Vella')))
+        self.assertEqual(importa.importa(self.db, 'aules', excel(('Codi', 'Nom'), ('a1', 'Nova')))['actualitzada'], 1)
+        self.assertEqual(dades.tot(self.db)['aules'], [{'codi': 'A1', 'nom': 'Nova'}])
+
+    def test_un_fitxer_amb_les_dues_formes_no_s_importa(self):
+        with self.assertRaisesRegex(dades.Error, '«A1».*«a1»'):
+            importa.importa(self.db, 'aules', excel(('Codi', 'Nom'), ('B1', ''), ('A1', 'Una'), ('a1', 'Una altra')))
+        self.assertEqual(self.codis('aules'), [])
+
+    def test_amb_dades_antigues_cadascu_actualitza_el_seu(self):
+        self.antiga()
+        importa.importa(self.db, 'professorat', excel(('Codi', 'Nom'), ('p1', 'Canviat')))
+        noms = {f['codi']: f['nom'] for f in dades.tot(self.db)['professorat']}
+        self.assertEqual(noms, {'P1': 'Nom de P1', 'p1': 'Canviat', 'P2': 'Nom de P2'})
+
+    def test_si_no_se_sap_quin_es_no_s_assigna_a_cap(self):
+        self.antiga()
+        with self.db:
+            self.db.execute("insert into professorat values('ß', '', ''), ('ss', '', '')")
+        for prof in ('SS', 'ẞ'):
+            with self.assertRaisesRegex(dades.Error, 'només es diferencien per les majúscules'):
+                carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': prof, 'hores': '1'})
+        self.assertEqual(carrega.assignacions(self.db), [])
+
+    def test_les_assignacions_van_al_codi_escrit(self):
+        self.antiga()
+        for grup, prof in (('1A', 'P1'), ('1a', 'p1'), ('1A', 'p1')):
+            carrega.desa(self.db, {'grup': grup, 'materia': 'mat', 'profs': prof, 'hores': '1'})
+        carrega.importa(self.db, excel(('Grup', 'Matèria', 'Professor', 'Hores'), ('1a', 'MAT', 'P1, p1', 2)))
+        self.assertEqual([(a['grup'], a['materia'], a['profs']) for a in carrega.assignacions(self.db)],
+                         [('1A', 'MAT', 'P1'), ('1A', 'MAT', 'p1'), ('1a', 'MAT', 'P1, p1')])
+
+    def test_els_carrecs_i_les_desiderates_tambe(self):
+        self.antiga()
+        carrecs.desa(self.db, {'codi': 'P1', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'lectiva'})
+        carrecs.importa_excel(self.db, excel(('Docent', 'Càrrec', 'Hores', 'Compta com'),
+                                             ('P1', 'Biblioteca', 1, 'Lectiva'), ('p2', 'Biblioteca', 1, 'Lectiva')))
+        self.assertEqual({(c['codi'], c['nom']) for c in carrecs.tots(self.db)},
+                         {('P1', 'Tutoria'), ('P1', 'Biblioteca'), ('P2', 'Biblioteca')})
+        desiderates.importa_excel(self.db, excel(('Codi', 'Dilluns'), ('P1', '8:40'), ('p2', '8:40')))
+        self.assertEqual(list(desiderates.totes(self.db)), ['P1', 'P2'])
+
+    def test_l_aula_i_l_origen_d_un_grup(self):
+        self.antiga()
+        with self.db:
+            self.db.execute("insert into aules values('A1', ''), ('a1', '')")
+            self.db.execute("insert into grups values('1D', '', ?)", (self.BLOC,))
+        carrega.importa_grups(self.db, excel(('Grup', 'Aula', 'Desdoblament de'), ('1d', 'A1', '1A')))
+        grup = next(g for g in carrega.quadre(self.db)['grups'] if g['codi'] == '1D')
+        self.assertEqual((grup['aula'], grup['origens']), ('A1', ['1A']))
+
+    def test_es_diu_quins_xoquen_i_no_es_toca_res(self):
+        self.assertEqual(dades.tot(self.db)['ambigus'], [])
+        self.antiga()
+        abans = '\n'.join(self.db.iterdump())
+        self.db.close()
+        self.db = dades.obre(self.cami)  # en obrir-la tampoc no es fusiona ni es reanomena res
+        self.assertEqual(dades.tot(self.db)['ambigus'],
+                         [{'taula': 'professorat', 'codis': ['P1', 'p1']}, {'taula': 'grups', 'codis': ['1A', '1a']}])
+        self.assertEqual('\n'.join(self.db.iterdump()), abans)
+
+    def test_un_nom_de_grup_repetit_continua_demanant_el_codi(self):
+        with self.db:
+            self.db.executemany('insert into grups values(?,?,?)', [('G1', 'Primer', self.BLOC), ('G2', 'Primer', self.BLOC)])
+            self.db.execute("insert into materies(codi, nom, departament, bloc) values('MAT', '', '', ?)", (self.BLOC,))
+        with self.assertRaisesRegex(dades.Error, 'G1, G2'):
+            carrega.desa(self.db, {'grup': 'primer', 'materia': 'MAT', 'profs': '', 'hores': '1'})
 
 
 class ProvesServidor(Base):

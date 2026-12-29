@@ -6,7 +6,7 @@ compleixen sempre; les altres, si l'horari surt. No es demanen mai els motius.
 import json
 import re
 
-from . import carrega, importa
+from . import carrega, dades, importa
 from .dades import Error
 from .idiomes import en_tots, marca, t
 
@@ -234,7 +234,7 @@ def importa_files(db, full, maxim=None):
         ('lliure_dia', 'Dia lliure'), ('lliure_part', 'Part lliure'), ('sense_primera', 'Sense primera hora'),
         ('sense_ultima', 'Sense última hora'), ('obliga_hores', 'Hores obligatòries'),
         ('obliga_lliure', 'Lliure obligatori'), ('obliga_vores', 'Primera i última obligatòries'))}
-    codis = {c.casefold(): c for c, in db.execute('select codi from professorat')}
+    codis = dades.codis(db, 'professorat')
     num_de = {f['inici']: f['num'] for f in _classes(db)}
     abans = totes(db)
     dia_de = {'': None, **importa.accepta({d: i for i, d in enumerate(DIES)})}
@@ -254,9 +254,9 @@ def importa_files(db, full, maxim=None):
             continue  # una fila sense cap petició no canvia res
         codi = cella(capcalera.index('codi'))
         try:
-            if codi.casefold() not in codis:
-                raise Error(t('No existeix el docent «{0}».', codi))
-            codi = codis[codi.casefold()]
+            escrit, codi = codi, codis.troba(codi)
+            if not codi:
+                raise Error(t('No existeix el docent «{0}».', escrit))
             if codi in vistes:
                 raise Error(t('El docent {0} surt més d\'una vegada.', codi))
             vistes.add(codi)
