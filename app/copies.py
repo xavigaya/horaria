@@ -46,9 +46,9 @@ def llista(cami):
     return copies
 
 
-def _connecta(fitxer):
-    """Obre un fitxer només per llegir-lo: mirar una còpia no la canvia mai."""
-    return obre_lectura(fitxer, ESPERA)
+def _connecta(fitxer, copia=False):
+    """Obre un fitxer només per llegir-lo. Una còpia no es modifica mai, ni per acabar un canvi que hi quedés a mitges."""
+    return obre_lectura(fitxer, ESPERA, acaba=not copia)
 
 
 def _agafat(error):
@@ -61,13 +61,13 @@ def _sencera(db):
             and db.execute("select 1 from sqlite_master where type='table' and name='bloc'").fetchone() is not None)
 
 
-def _corrupta(cami):
-    """Si les dades d'un horari estan espatllades de debò.
+def _corrupta(cami, copia=False):
+    """Si les dades d'un horari o d'una còpia estan espatllades de debò.
 
     Que ara no es puguin llegir (agafades, sense permís, disc que falla) no ho vol dir: llavors és un error de SQLite.
     """
     try:
-        with closing(_connecta(cami)) as db:
+        with closing(_connecta(cami, copia=copia)) as db:
             return not _sencera(db)
     except sqlite3.Error as e:
         if (getattr(e, 'sqlite_errorcode', None) or 0) & 0xff in _CORRUPTE:
@@ -78,7 +78,7 @@ def _corrupta(cami):
 def malmesa(copia):
     """Si una còpia no serveix, perquè està espatllada o perquè no es pot llegir. Una que no serveix no s'esborra mai."""
     try:
-        return _corrupta(copia)
+        return _corrupta(copia, copia=True)
     except sqlite3.Error:
         return True
 
@@ -229,7 +229,7 @@ def recupera(cami, nom):
     with closing(sqlite3.connect(':memory:')) as memoria:
         # Es prepara tot a la memòria i es comprova; el fitxer de l'horari només es toca al final.
         try:
-            with closing(_connecta(carpeta(cami) / nom)) as origen:
+            with closing(_connecta(carpeta(cami) / nom, copia=True)) as origen:
                 _aboca(origen, memoria)
             sencera = _sencera(memoria)
         except TimeoutError as e:

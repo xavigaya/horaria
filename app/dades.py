@@ -95,13 +95,13 @@ def obre(cami):
     return db
 
 
-def obre_lectura(cami, espera=5):
+def obre_lectura(cami, espera=5, acaba=True):
     """Obre un fitxer de dades només per mirar-lo: no el canvia ni hi crea taules.
 
     Si l'ordinador es va apagar mentre es desava, al costat hi ha un diari (`-journal`) amb el que cal per desfer el
-    canvi a mitges. SQLite ho fa sol en obrir el fitxer, però no si només es pot llegir.
+    canvi a mitges. SQLite ho fa sol en obrir el fitxer, però no si només es pot llegir. Sense `acaba`, no es fa.
     """
-    if cami.with_name(cami.name + '-journal').exists():
+    if acaba and cami.with_name(cami.name + '-journal').exists():
         try:
             with closing(sqlite3.connect(cami, timeout=espera)) as db:
                 db.execute('select 1 from sqlite_master').fetchone()

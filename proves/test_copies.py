@@ -216,9 +216,9 @@ class ProvesCopiesMalmeses(Base):
         diari.write_bytes(b'un diari que no serveix')
         connecta = copies._connecta
 
-        def illegible(fitxer):  # SQLite no arriba a mirar el diari: si pogués, l'aprofitaria o el trauria
+        def illegible(fitxer, **_):  # SQLite no arriba a mirar el diari: si pogués, l'aprofitaria o el trauria
             if fitxer != self.cami:
-                return connecta(fitxer)
+                return connecta(fitxer, **_)
             error = sqlite3.DatabaseError('malmès')
             error.sqlite_errorcode = sqlite3.SQLITE_CORRUPT
             raise error
@@ -236,6 +236,20 @@ class ProvesCopiesMalmeses(Base):
         self.assertFalse(diari.exists())
         [guardat] = copies.carpeta(self.cami).glob('*recuperar.db-journal')
         self.assertEqual(guardat.read_bytes(), b'un diari que no serveix')
+
+    def test_mirar_una_copia_amb_diari_no_la_modifica(self):
+        self.omple()
+        bona = copies.fes(self.cami, 'manual')
+        diari, contingut = self.a_mig_desar()
+        nom = '20260101-080000-000000-recuperar.db'  # com la que es guarda quan les dades són irrecuperables
+        for f, bytes_ in zip((self.fitxer(nom), self.fitxer(nom + '-journal')), contingut):
+            f.write_bytes(bytes_)
+        self.assertEqual([c['malmesa'] for c in copies.estat(self.cami) if c['nom'] == nom], [True])
+        copies.fes(self.cami, 'inici')
+        with self.assertRaises(dades.Error):
+            copies.recupera(self.cami, nom)
+        self.assertEqual((self.fitxer(nom).read_bytes(), self.fitxer(nom + '-journal').read_bytes()), contingut)
+        copies.recupera(self.cami, bona)
 
     def test_recuperar_no_toca_els_fitxers_d_un_altre(self):
         nom = copies.fes(self.cami, 'manual')
