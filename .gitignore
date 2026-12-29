@@ -9,3 +9,5 @@ dades/
 # Els instal·ladors, que es tornen a crear quan cal
 dist/
 __pycache__/
+# El motor FET, si es baixa per a les proves
+fet/

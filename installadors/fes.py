@@ -1,6 +1,7 @@
 """Crea els instal·ladors d'Horaria per a Linux (.deb) i Windows (.exe) a la carpeta `dist`.
 
     python3 installadors/fes.py
+    python3 installadors/fes.py motor     # només posa el motor a la carpeta `fet`, per passar-hi les proves
 
 S'executa en un Debian o Ubuntu. Baixa el motor FET i el Python per a Windows de les webs oficials i comprova que siguin
 exactament els que es van revisar (SHA-256). Si `makensis` no hi és, el baixa dels paquets del sistema, sense instal·lar-lo.
@@ -66,9 +67,10 @@ Horaria inclou aquests programes lliures, sense modificar-los:
 """
 
 
-def baixa():
+def baixa(noms=tuple(BAIXA)):
     PECES.mkdir(parents=True, exist_ok=True)
-    for nom, (adreca, suma) in BAIXA.items():
+    for nom in noms:
+        adreca, suma = BAIXA[nom]
         desti = PECES / nom
         if not desti.exists():
             print('Baixo', adreca)
@@ -91,6 +93,41 @@ def permisos(carpeta):
             cami.chmod(0o755 if cami.is_dir() or cami.name in ('fet-cl', 'horaria') else 0o644)
 
 
+def motor_linux(desti):
+    """Treu el motor del paquet oficial i en retorna la llicència."""
+    llicencia = b''
+    with tarfile.open(PECES / 'fet-linux.tar.xz') as t:
+        for m in t.getmembers():
+            nom = m.name.removeprefix(f'fet-{FET}/')
+            if nom.startswith(FET_LINUX):
+                m.name = nom
+                t.extract(m, desti, filter='data')
+            elif nom.endswith('/COPYING'):
+                llicencia = t.extractfile(m).read()
+    return llicencia
+
+
+def motor_windows(desti):
+    fitxers = [f'fet-{FET}/{x}' for x in (*FET_WINDOWS, 'COPYING')]
+    subprocess.run(['7z', 'e', '-y', f'-o{desti}', PECES / 'fet-windows.exe', *fitxers],
+                   check=True, stdout=subprocess.DEVNULL)
+    falten = [x for x in FET_WINDOWS if not (desti / x).exists()]
+    if falten:
+        sys.exit(f'Al FET de Windows hi falta: {", ".join(falten)}')
+
+
+def motor_per_a_les_proves():
+    desti = ARREL / 'fet'
+    if os.name == 'nt':
+        baixa(['fet-windows.exe'])
+        (desti / 'bin').mkdir(parents=True, exist_ok=True)
+        motor_windows(desti / 'bin')
+    else:
+        baixa(['fet-linux.tar.xz'])
+        desti.mkdir(exist_ok=True)
+        motor_linux(desti)
+
+
 def linux():
     deb = FEINA / 'deb'
     lib, doc = deb / 'usr/lib/horaria', deb / 'usr/share/doc/horaria'
@@ -98,15 +135,7 @@ def linux():
                     deb / 'usr/share/icons/hicolor/scalable/apps'):
         carpeta.mkdir(parents=True)
     copia_app(lib)
-    arrel = f'fet-{FET}/'
-    with tarfile.open(PECES / 'fet-linux.tar.xz') as t:
-        for m in t.getmembers():
-            nom = m.name.removeprefix(arrel)
-            if nom.startswith(FET_LINUX):
-                m.name = nom
-                t.extract(m, lib / 'fet', filter='data')
-            elif nom.endswith('/COPYING'):
-                (doc / 'COPYING').write_bytes(t.extractfile(m).read())
+    (doc / 'COPYING').write_bytes(motor_linux(lib / 'fet'))
     (doc / 'copyright').write_text(LLICENCIES)
     shutil.copy(AQUI.parent / 'LICENSE', doc)
     shutil.copy(AQUI / 'horaria.sh', deb / 'usr/bin/horaria')
@@ -143,12 +172,7 @@ def windows():
     for nom in ('openpyxl.whl', 'et_xmlfile.whl'):
         with zipfile.ZipFile(PECES / nom) as z:
             z.extractall(win / 'biblioteques')
-    fitxers = [f'fet-{FET}/{x}' for x in (*FET_WINDOWS, 'COPYING')]
-    subprocess.run(['7z', 'e', '-y', f'-o{motor}', PECES / 'fet-windows.exe', *fitxers],
-                   check=True, stdout=subprocess.DEVNULL)
-    falten = [x for x in FET_WINDOWS if not (motor / x).exists()]
-    if falten:
-        sys.exit(f'Al FET de Windows hi falta: {", ".join(falten)}')
+    motor_windows(motor)
     shutil.copy(AQUI.parent / 'LICENSE', win)
     (win / 'LLICENCIES.txt').write_text(LLICENCIES, encoding='utf-8-sig', newline='\r\n')
     ordre, entorn = makensis()
@@ -157,6 +181,9 @@ def windows():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['motor']:
+        motor_per_a_les_proves()
+        sys.exit()
     baixa()
     shutil.rmtree(FEINA, ignore_errors=True)
     linux()
