@@ -16,6 +16,7 @@ Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md). Aquest documen
 - **Fase 8: donada per bona** (28/12/2026). Instal·ladors per a Windows (.exe) i Linux (.deb), amb el motor FET 7.14.2 inclòs, i una [guia](installadors/GUIA.md). Provats a Windows i a Linux.
 - **Canvis demanats (28/12/2026):** un horari nou comença sense cap bloc i s'explica què és un bloc; «Retoca» també mou les hores de càrrec; a la pantalla inicial es pot importar un horari sencer; quan un horari no surt, el registre n'explica tot el motiu. Donats per bons.
 - **Fase 9: idiomes** (català, castellà, anglès i francès). Primera part programada, pendent que la provis.
+- **Manual d'utilització, llicència AGPL-3.0 i repositori públic** (29/12/2026). El manual és a [docs/MANUAL.md](docs/MANUAL.md).
 - **Ajornat: el calendari.** Es farà quan el programa funcioni al 100% i totes les proves estiguin fetes.
 
 ## Hores seguides d'una matèria
@@ -104,7 +105,7 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 | SQLite | Cada horari (institut i curs) en un fitxer | Fer una còpia és copiar el fitxer |
 | FET com a motor | Un programa gratuït que col·loca les classes | A l'intent anterior va resoldre el centre sencer en pocs minuts, sense desiderates reals |
 | Formulari de Google sense connexió directa | Descarregues les respostes i les importes | No cal donar al programa accés a cap compte |
-| Historial de versions (Git i GitHub privat) | Desa cada pas al teu ordinador i en puja una còpia a GitHub | Si un canvi espatlla res, es pot tornar enrere |
+| Historial de versions (Git i GitHub) | Desa cada pas al teu ordinador i en puja una còpia a GitHub | Si un canvi espatlla res, es pot tornar enrere |
 
 ### Els blocs comparteixen professorat i aules
 
@@ -123,7 +124,7 @@ Es treballa per fases, sense terminis. Cada fase s'acaba quan tu l'has provada, 
 
 ## Costos i publicacions
 
-El programari previst és gratuït. Abans de qualsevol despesa, de publicar el formulari o de pujar res a internet, es consulta. L'única excepció és el codi i la documentació, que es pugen al repositori privat de GitHub. Les dades del centre no s'hi pugen mai.
+El programari previst és gratuït. Abans de qualsevol despesa, de publicar el formulari o de pujar res a internet, es consulta. L'única excepció és el codi i la documentació, que es pugen al repositori públic de GitHub, amb llicència AGPL-3.0. Les dades del centre no s'hi pugen mai.
 
 ## Preguntes obertes
 

@@ -2,12 +2,14 @@
 
 Creador d'horaris per a l'institut. Funciona a l'ordinador, sense enviar dades enlloc.
 
+**[Manual d'utilització](docs/MANUAL.md)**, pas a pas i amb captures.
+
 Què ha de fer i què s'ha decidit: [REQUISITS.md](REQUISITS.md).
 
 ## Instal·lar
 
 Guia per a Windows i Linux: [català](installadors/GUIA.md), [castellà](installadors/GUIA.es.md), [anglès](installadors/GUIA.en.md) i [francès](installadors/GUIA.fr.md).
-Els instal·ladors es creen amb `python3 installadors/fes.py` (en un Debian o Ubuntu, amb `7z`) i queden a `dist/`, que no es puja a GitHub.
+Els instal·ladors es baixen de la [pàgina de versions](https://github.com/xavigaya/horaria/releases/latest). Es creen amb `python3 installadors/fes.py` (en un Debian o Ubuntu, amb `7z`) i queden a `dist/`, que no es puja a GitHub.
 
 ## Obrir l'aplicació sense instal·lar-la
 
@@ -140,3 +142,13 @@ Per protegir-te si l'ordinador s'espatlla, fes servir «Descarrega les dades» i
 ```
 python3 -m unittest discover proves
 ```
+
+## Llicència
+
+Copyright © 2026, els autors d'Horaria.
+
+Horaria és programari lliure: el pots fer servir, compartir i modificar amb les condicions de la
+[llicència pública general GNU Affero, versió 3](LICENSE) (AGPL-3.0). Es distribueix sense cap garantia.
+
+És la mateixa llicència que la del motor [FET](https://www.lalescu.ro/liviu/fet/), de Liviu Lalescu i Volker Dirr, que va
+inclòs als instal·ladors sense modificar. El de Windows també porta Python (llicència PSF), openpyxl i et_xmlfile (MIT).

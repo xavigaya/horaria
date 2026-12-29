@@ -22,5 +22,6 @@ L'usuari és principiant i vol aprendre a crear aplicacions utilitzant exclusiva
 ## GitHub
 
 - Després de cada canvi comprovat, desa'l amb Git (commit) i puja'l a GitHub (push), sense que calgui demanar-ho.
-- El repositori és privat. Fer-lo públic o donar-hi accés a algú s'ha de consultar abans.
-- Només s'hi puja el programa i la documentació: mai dades del centre (`dades/`, bases de dades, llistats).
+- El repositori és públic (decidit per l'usuari el 29/12/2026): tothom veu el que s'hi puja, també l'historial.
+- Llicència AGPL-3.0, la mateixa que el motor FET. No s'hi pot afegir res que no hi sigui compatible.
+- Només s'hi puja el programa i la documentació: mai dades del centre (`dades/`, bases de dades, llistats), noms reals ni captures que no siguin de l'institut inventat.
