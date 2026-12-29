@@ -1,12 +1,16 @@
 """Proves de les còpies de seguretat i de l'edició, amb dades inventades."""
 import json
+import sqlite3
+import sys
 import threading
 import urllib.request
 import unittest
+from contextlib import closing
+from unittest import mock
 
 from test_dades import Base
 
-from app import copies, dades, importa, servidor
+from app import copies, dades, horaris, importa, registre, servidor
 
 
 class ProvesEdicio(Base):
@@ -69,6 +73,131 @@ class ProvesCopies(Base):
             copies.recupera(self.cami, '../prova.db')
 
 
+class ProvesCopiesMalmeses(Base):
+    """Una còpia espatllada no ha d'aturar res, ni desaparèixer, ni fer malbé les dades d'ara."""
+
+    def aula(self, codi):
+        with self.db:
+            dades.desa(self.db, 'aules', {'codi': codi, 'nom': 'Una aula amb un nom ben llarg ' * 20}, 'nova')
+
+    def aules(self):
+        with closing(dades.obre(self.cami)) as db:
+            return [a['codi'] for a in dades.tot(db)['aules']]
+
+    def omple(self):
+        for i in range(40):  # prou dades perquè ocupin més d'una pàgina del fitxer
+            self.aula(f'A{i:02}')
+
+    def fitxer(self, nom):
+        return copies.carpeta(self.cami) / nom
+
+    def espatlla(self, nom, com='tallada'):
+        fitxer = self.fitxer(nom)
+        bytes_ = fitxer.read_bytes()
+        if com == 'tallada':
+            fitxer.write_bytes(bytes_[:len(bytes_) // 2])
+        elif com == 'escombraries':
+            fitxer.write_bytes(b'aixo no es cap base de dades' * 100)
+        elif com == 'buida':
+            fitxer.write_bytes(b'')
+        else:  # s'obre bé, però té trossos de dins esborrats
+            fitxer.write_bytes(bytes_[:4096 * 2] + b'\x07' * (len(bytes_) - 4096 * 2))
+        return fitxer.read_bytes()
+
+    COM = ('tallada', 'escombraries', 'buida', 'per dins')
+
+    def test_se_segueixen_fent_copies(self):
+        self.omple()
+        for com in self.COM:
+            with self.subTest(com=com):
+                self.aula(f'NOVA {com}')
+                nom = copies.fes(self.cami, 'manual')
+                self.espatlla(nom, com)
+                nova = copies.fes(self.cami, 'inici')
+                self.assertIsNotNone(nova)  # l'última no serveix: en cal una de bona
+                self.assertFalse(copies.malmesa(self.fitxer(nova)))
+                self.assertTrue(self.fitxer(nom).exists())
+                self.assertIsNone(copies.fes(self.cami, 'inici'))
+
+    def test_el_programa_s_obre_i_ho_diu(self):
+        horaris.anomena(self.cami.parent, 'prova', 'Institut Inventat', '2026-2027')
+        self.omple()
+        nom = copies.fes(self.cami, 'manual')
+        self.espatlla(nom, 'escombraries')
+        with mock.patch.object(sys, 'argv', ['horaria', '--dades', str(self.cami.parent), '--port', '0', '--sense-navegador']), \
+                mock.patch.object(servidor, '_atura'), mock.patch.object(servidor.signal, 'signal'), \
+                mock.patch.object(servidor.Servidor, 'serve_forever', side_effect=KeyboardInterrupt), \
+                mock.patch('builtins.print'):
+            servidor.main()
+        files = [f for f in registre.llegeix(self.cami.parent) if nom in f[4]]
+        self.assertEqual([(f[3], f[5]) for f in files], [('Còpia de seguretat malmesa', 'Error')])
+        self.assertEqual([c['malmesa'] for c in copies.estat(self.cami)], [False, True])
+
+    def test_es_recupera_una_d_anterior(self):
+        self.aula('BONA')
+        bona = copies.fes(self.cami, 'manual')
+        self.omple()
+        self.espatlla(copies.fes(self.cami, 'manual'), 'escombraries')
+        copies.recupera(self.cami, bona)
+        self.assertEqual(self.aules(), ['BONA'])
+
+    def test_no_se_n_recupera_cap_de_malmesa(self):
+        self.omple()
+        self.aula('ARA')
+        for com in self.COM:
+            with self.subTest(com=com):
+                nom = copies.fes(self.cami, 'manual')
+                self.espatlla(nom, com)
+                abans = self.cami.read_bytes()
+                with self.assertRaisesRegex(dades.Error, 'malmesa'):
+                    copies.recupera(self.cami, nom)
+                self.assertEqual(self.cami.read_bytes(), abans)
+
+    def test_les_malmeses_no_s_esborren_ni_treuen_lloc_a_les_bones(self):
+        self.omple()
+        espatllades = {}
+        for i in range(3):
+            self.aula(f'M{i}')
+            nom = copies.fes(self.cami, 'importar')
+            espatllades[nom] = self.espatlla(nom)
+        for i in range(copies.MAXIM_AUTOMATIQUES + 2):
+            self.aula(f'B{i}')
+            copies.fes(self.cami, 'importar')
+        for nom, contingut in espatllades.items():
+            self.assertEqual(self.fitxer(nom).read_bytes(), contingut)
+        self.assertEqual(sum(not c['malmesa'] for c in copies.estat(self.cami)), copies.MAXIM_AUTOMATIQUES)
+
+    def test_si_falla_mentre_es_recupera_les_dades_es_queden_com_estaven(self):
+        self.aula('ABANS')
+        nom = copies.fes(self.cami, 'manual')
+        self.omple()
+        tenia = self.aules()
+        with closing(sqlite3.connect(self.cami)) as altra:
+            altra.execute('begin exclusive')  # un altre programa té el fitxer agafat i no es pot escriure
+            with mock.patch.object(copies, 'fes'), mock.patch.object(copies, 'ESPERA', .3), \
+                    self.assertRaisesRegex(dades.Error, 'no s\'han canviat'):
+                copies.recupera(self.cami, nom)
+        self.assertEqual(self.aules(), tenia)
+
+    def test_unes_dades_malmeses_es_poden_substituir_per_una_copia(self):
+        self.omple()
+        bona = copies.fes(self.cami, 'manual')
+        self.db.close()
+        contingut = self.cami.read_bytes()
+        espatllat = contingut[:4096 * 2] + b'\x07' * (len(contingut) - 4096 * 2)
+        self.cami.write_bytes(espatllat)
+        copies.recupera(self.cami, bona)
+        self.assertEqual(len(self.aules()), 40)
+        desada = next(c for c in copies.estat(self.cami) if c['motiu'] == 'recuperar')
+        self.assertTrue(desada['malmesa'])  # tal com estava també es conserva, per si algú en pot treure res
+        self.assertEqual(self.fitxer(desada['nom']).read_bytes(), espatllat)
+
+    def test_si_la_copia_no_s_acaba_de_fer_no_en_queda_cap_a_mitges(self):
+        with mock.patch.object(copies.os, 'replace', side_effect=OSError), self.assertRaises(OSError):
+            copies.fes(self.cami, 'manual')
+        self.assertEqual(list(copies.carpeta(self.cami).iterdir()), [])
+
+
 class ProvesServidorCopies(Base):
     def setUp(self):
         super().setUp()
@@ -96,6 +225,14 @@ class ProvesServidorCopies(Base):
         [copia] = json.loads(self.llegeix('/api/copies?h=prova'))
         self.envia('/api/recupera?h=prova', {'nom': copia['nom']})
         self.assertEqual(json.loads(self.llegeix('/api/dades?h=prova'))['aules'][0]['codi'], 'A1')
+
+    def test_la_llista_diu_quines_estan_malmeses(self):
+        self.envia('/api/copia?h=prova', {})
+        [copia] = json.loads(self.llegeix('/api/copies?h=prova'))
+        self.assertFalse(copia['malmesa'])
+        (copies.carpeta(self.cami) / copia['nom']).write_bytes(b'res')
+        [copia] = json.loads(self.llegeix('/api/copies?h=prova'))
+        self.assertTrue(copia['malmesa'])
 
     def test_descarregar_les_dades(self):
         self.assertTrue(self.llegeix('/copia?h=prova').startswith(b'SQLite format 3'))

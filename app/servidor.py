@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import signal
+import sqlite3
 import threading
 import time
 import traceback
@@ -258,7 +259,7 @@ class Peticio(BaseHTTPRequestHandler):
         if not ruta.startswith('/api/'):  # de les consultes, només s'apunten les descàrregues
             self._apunta(ruta, parametres, cami)
         if ruta == '/api/copies':
-            return self._json(copies.llista(cami))
+            return self._json(copies.estat(cami))
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/dades':
                 return self._json(dades.tot(db))
@@ -342,6 +343,11 @@ class Peticio(BaseHTTPRequestHandler):
 
         cami = horaris.cami(carpeta, parametres.get('h'))
         self._apunta(ruta, parametres, cami)
+        if ruta == '/api/recupera':  # sense obrir les dades d'ara: potser són les que estan malament
+            x = json.loads(cos or b'{}')
+            self.nota[1] = _detall(x)
+            copies.recupera(cami, x.get('nom'))
+            return self._json({})
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/exporta':  # només les files que es veuen a la pantalla
                 llista = parametres.get('llista', '')
@@ -436,8 +442,6 @@ class Peticio(BaseHTTPRequestHandler):
             dades.esborra_bloc(db, x.get('nom'))
         elif ruta == '/api/copia':
             copies.fes(cami, 'manual')
-        elif ruta == '/api/recupera':
-            copies.recupera(cami, x.get('nom'))
         else:
             raise dades.Error(t('Acció desconeguda.'))
         return {}
@@ -485,6 +489,21 @@ def _atura(*_):
     raise KeyboardInterrupt
 
 
+def _copies_d_inici(carpeta):
+    """Una còpia de cada horari en engegar. Cap problema amb les còpies no ha d'impedir obrir el programa."""
+    for horari in horaris.llista(carpeta):
+        cami = horaris.cami(carpeta, horari['id'])
+        try:
+            copies.fes(cami, 'inici')
+            malmeses = [c['nom'] for c in copies.estat(cami) if c['malmesa']]
+        except (sqlite3.Error, OSError) as e:
+            registre.anota(carpeta, marca('No s\'ha pogut fer la còpia de seguretat'), f'{type(e).__name__}: {e}',
+                           horaris.etiqueta(cami), 'Error')
+            continue
+        for nom in malmeses:
+            registre.anota(carpeta, marca('Còpia de seguretat malmesa'), nom, horaris.etiqueta(cami), 'Error')
+
+
 def main():
     ap = argparse.ArgumentParser(description='Horaria: creador d\'horaris')
     ap.add_argument('--dades', default=ARREL.parent / 'dades', help='carpeta on es desen els horaris')
@@ -498,8 +517,7 @@ def main():
         if not a.sense_navegador:
             webbrowser.open(adreca)
         return
-    for horari in horaris.llista(servidor.carpeta):
-        copies.fes(horaris.cami(servidor.carpeta, horari['id']), 'inici')
+    _copies_d_inici(servidor.carpeta)
     print(t('Horaria funciona a {0}  (Ctrl+C per aturar)', adreca), flush=True)
     registre.anota(servidor.carpeta, marca('Engega el programa'), adreca)
     signal.signal(signal.SIGTERM, _atura)  # que també quedi apuntat quan s'atura sense Ctrl+C
@@ -509,4 +527,6 @@ def main():
         servidor.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        servidor.server_close()
     registre.anota(servidor.carpeta, marca('Atura el programa'))

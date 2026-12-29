@@ -1,7 +1,10 @@
 """Còpies de seguretat del fitxer de dades. Es desen a la carpeta «copies», al costat del fitxer."""
 import datetime
+import os
 import re
+import shutil
 import sqlite3
+import time
 from contextlib import closing
 
 from .dades import Error
@@ -9,6 +12,8 @@ from .idiomes import marca, t
 
 MAXIM_AUTOMATIQUES = 30
 MINUTS_ENTRE_CANVIS = 10
+ESPERA = 10  # segons que s'espera si un altre programa té agafat el fitxer de dades
+_OCUPAT = (5, 6)  # els codis de SQLite quan el fitxer està agafat
 
 MOTIUS = marca({
     'manual': 'Feta a mà',
@@ -38,17 +43,49 @@ def llista(cami):
     return copies
 
 
+def _connecta(fitxer):
+    """Obre un fitxer només per llegir-lo: mirar una còpia no la canvia mai."""
+    return sqlite3.connect(fitxer.resolve().as_uri() + '?mode=ro', uri=True, timeout=ESPERA)
+
+
+def _agafat(error):
+    return (getattr(error, 'sqlite_errorcode', None) or 0) & 0xff in _OCUPAT
+
+
+def _sencera(db):
+    """Si la base de dades està bé per dins i és de l'Horaria."""
+    return (db.execute('pragma integrity_check').fetchall() == [('ok',)]
+            and db.execute("select 1 from sqlite_master where type='table' and name='bloc'").fetchone() is not None)
+
+
+def malmesa(fitxer):
+    """Si un fitxer de dades està espatllat i no se'n pot refiar ningú."""
+    try:
+        with closing(_connecta(fitxer)) as db:
+            return not _sencera(db)
+    except sqlite3.Error as e:
+        if _agafat(e):  # que ara no es pugui llegir no vol dir que estigui malament
+            raise
+        return True
+
+
+def estat(cami):
+    """La llista per a la pantalla: també diu quines còpies estan malmeses."""
+    return [{**c, 'malmesa': malmesa(carpeta(cami) / c['nom'])} for c in llista(cami)]
+
+
 def _contingut(cami):
     with closing(sqlite3.connect(cami)) as db:
         return list(db.iterdump())
 
 
 def _cal(cami, motiu):
-    """Les còpies automàtiques només es fan si aporten alguna cosa."""
-    anteriors = llista(cami)
-    if motiu == 'manual' or not anteriors:
+    """Les còpies automàtiques només es fan si aporten alguna cosa respecte de l'última que serveix."""
+    if motiu == 'manual':
         return True
-    ultima = anteriors[0]
+    ultima = next((c for c in llista(cami) if not malmesa(carpeta(cami) / c['nom'])), None)
+    if not ultima:
+        return True
     if _contingut(cami) == _contingut(carpeta(cami) / ultima['nom']):
         return False
     if motiu == 'canviar' and ultima['motiu'] == 'canviar':
@@ -58,19 +95,79 @@ def _cal(cami, motiu):
     return True
 
 
+def _copia(cami, desti, tal_com_es):
+    """Fa la còpia amb un altre nom i només li posa el definitiu quan està acabada."""
+    a_mitges = desti.with_suffix('.part')
+    try:
+        if tal_com_es:
+            shutil.copyfile(cami, a_mitges)
+        else:
+            with closing(sqlite3.connect(cami)) as origen, closing(sqlite3.connect(a_mitges)) as nova:
+                origen.backup(nova)
+        os.replace(a_mitges, desti)
+    finally:
+        a_mitges.unlink(missing_ok=True)
+
+
 def fes(cami, motiu):
-    """Fa una còpia i retorna el seu nom, o None si no calia."""
-    if not cami.exists() or not _cal(cami, motiu):
+    """Fa una còpia i retorna el seu nom, o None si no calia.
+
+    Si les dades d'ara estan malmeses, també es guarden, tal com estan: potser se'n pot treure alguna cosa.
+    """
+    if not cami.exists():
+        return None
+    espatllades = malmesa(cami)
+    if espatllades:
+        anteriors = llista(cami)
+        if anteriors and (carpeta(cami) / anteriors[0]['nom']).read_bytes() == cami.read_bytes():
+            return None
+    elif not _cal(cami, motiu):
         return None
     carpeta(cami).mkdir(parents=True, exist_ok=True)
     nom = f'{datetime.datetime.now().strftime(_FORMAT)}-{motiu}.db'
-    with closing(sqlite3.connect(cami)) as origen, closing(sqlite3.connect(carpeta(cami) / nom)) as desti:
-        origen.backup(desti)
-    # Es conserven totes les fetes a mà i les últimes automàtiques.
-    automatiques = [c for c in llista(cami) if c['motiu'] != 'manual']
-    for sobrant in automatiques[MAXIM_AUTOMATIQUES:]:
-        (carpeta(cami) / sobrant['nom']).unlink()
+    _copia(cami, carpeta(cami) / nom, espatllades)
+    _retira_les_velles(cami)
     return nom
+
+
+def _retira_les_velles(cami):
+    """Es conserven totes les fetes a mà i les últimes automàtiques. Les malmeses no compten ni s'esborren mai."""
+    automatiques = [c for c in llista(cami) if c['motiu'] != 'manual']
+    if len(automatiques) <= MAXIM_AUTOMATIQUES:
+        return
+    bones = [c for c in automatiques if not malmesa(carpeta(cami) / c['nom'])]
+    for sobrant in bones[MAXIM_AUTOMATIQUES:]:
+        (carpeta(cami) / sobrant['nom']).unlink()
+
+
+def _escriu(memoria, cami):
+    """Substitueix les dades d'un horari, d'un sol cop: si falla a mig fer, es queden com estaven."""
+    termini = time.monotonic() + ESPERA
+
+    def mira(estat, *_):  # sense això, `backup` esperaria per sempre un fitxer agafat
+        if estat in _OCUPAT and time.monotonic() > termini:
+            raise TimeoutError
+
+    try:
+        with closing(sqlite3.connect(cami, timeout=0)) as desti:
+            memoria.backup(desti, progress=mira)
+    except (sqlite3.Error, TimeoutError) as e:
+        raise _no_s_ha_pogut() from e
+
+
+def _no_s_ha_pogut():
+    return Error(t('No s\'ha pogut recuperar la còpia. Les dades no s\'han canviat. Torna-ho a provar.'))
+
+
+def _info(cami):
+    """El que l'horari d'ara diu d'ell mateix; res, si està massa malmès per llegir-ho."""
+    try:
+        with closing(_connecta(cami)) as db:
+            return db.execute('select clau, valor from info').fetchall()
+    except sqlite3.Error as e:
+        if _agafat(e):
+            raise _no_s_ha_pogut() from e
+        return []
 
 
 def recupera(cami, nom):
@@ -78,19 +175,18 @@ def recupera(cami, nom):
     if nom not in (c['nom'] for c in llista(cami)):
         raise Error(t('Aquesta còpia no existeix.'))
     with closing(sqlite3.connect(':memory:')) as memoria:
-        # Es llegeix abans de fer la còpia nova, que podria retirar la més antiga.
+        # Es prepara tot a la memòria i es comprova; el fitxer de l'horari només es toca al final.
         try:
-            with closing(sqlite3.connect(carpeta(cami) / nom)) as origen:
+            with closing(_connecta(carpeta(cami) / nom)) as origen:
                 origen.backup(memoria)
-            memoria.execute('select 1 from bloc').fetchall()
+            sencera = _sencera(memoria)
         except sqlite3.Error as e:
             raise Error(t('Aquesta còpia està malmesa i no es pot recuperar.')) from e
-        fes(cami, 'recuperar')
-        with closing(sqlite3.connect(cami)) as desti:
+        if not sencera:
+            raise Error(t('Aquesta còpia està malmesa i no es pot recuperar.'))
+        with memoria:
             # L'institut i el curs es mantenen: les còpies antigues potser no els tenen.
-            desti.execute('create table if not exists info(clau text primary key, valor text)')
-            info = desti.execute('select clau, valor from info').fetchall()
-            memoria.backup(desti)
-            with desti:
-                desti.execute('create table if not exists info(clau text primary key, valor text)')
-                desti.executemany('insert or replace into info values(?,?)', info)
+            memoria.execute('create table if not exists info(clau text primary key, valor text)')
+            memoria.executemany('insert or replace into info values(?,?)', _info(cami))
+        fes(cami, 'recuperar')
+        _escriu(memoria, cami)

@@ -90,7 +90,6 @@ class ProvesImportacio(Base):
         self.assertEqual(dades.tot(self.db)['professorat'], [
             {'codi': 'P001', 'nom': 'Anna Exemple Prova', 'departament': 'Ciències'},
             {'codi': 'P002', 'nom': 'Biel Mostra', 'departament': 'Música'}])
-        self.db = dades.obre(self.cami)
 
     def test_llistat_html_va_al_bloc_triat(self):
         html = b'<table><tr><th>Codi Grup</th><th>Nom</th></tr><tr><td>DAM1</td><td>DAM primer</td></tr></table>'

@@ -420,6 +420,8 @@ El programa en fa soles en obrir-se i abans d'importar, generar, modificar, esbo
 - **Recupera:** torna a les dades d'aquell moment. Abans, es desa una còpia de com estan ara.
 - **Descarrega les dades:** baixa l'horari sencer en un fitxer `.db`.
 
+Si una còpia surt com a **Malmesa**, el seu fitxer s'ha espatllat i no es pot recuperar. Fes servir la d'abans o la de després. El programa no l'esborra, i la resta de còpies continuen servint.
+
 > **Important:** les còpies són al mateix ordinador. Per si s'espatlla, fes servir «Descarrega les dades» de tant en tant i desa el fitxer en un altre lloc.
 
 ### Portar un horari a un altre ordinador

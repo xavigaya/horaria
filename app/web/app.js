@@ -336,7 +336,8 @@ async function pintaCopies() {
   $('copies').replaceChildren(...copies.map(c => el('tr', {},
     el('td', {textContent: c.data}),
     el('td', {textContent: c.explicacio}),
-    el('td', {}, ambIcona('recupera', el('button', {textContent: t`Recupera`, className: 'discret', onclick: () => recupera(c)}))),
+    el('td', {}, c.malmesa ? el('span', {className: 'estat sobra', textContent: t`Malmesa`, title: t`No es pot recuperar. No s'esborra sola.`})
+      : ambIcona('recupera', el('button', {textContent: t`Recupera`, className: 'discret', onclick: () => recupera(c)}))),
   )));
   $('sense-copies').hidden = copies.length > 0;
 }
