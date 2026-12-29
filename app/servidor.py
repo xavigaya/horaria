@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import (anterior, carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa,
-               motor, registre, regles, retocs, sense_grup, vistes)
+               motor, novetats, propostes, registre, regles, retocs, sense_grup, vistes)
 from .idiomes import marca, t
 from .versio import VERSIO
 
@@ -64,7 +64,8 @@ ACCIONS = marca({
     '/api/desiderates/esborra': 'Esborra una desiderata', '/api/desiderates/limit': 'Canvia el límit d\'hores demanades',
     '/api/desa': 'Desa una fitxa', '/api/esborra': 'Esborra una fitxa', '/api/bloc': 'Crea un bloc',
     '/api/esborra-bloc': 'Esborra un bloc', '/api/copia': 'Fa una còpia de seguretat',
-    '/api/genera/atura': 'Atura la generació',
+    '/api/genera/atura': 'Atura la generació', '/api/proposta': 'Tria una proposta d\'horari',
+    '/api/novetats': 'Canvia l\'avís de versió nova',
     '/api/recupera': 'Recupera una còpia', '/api/exporta': 'Descarrega una llista', '/copia': 'Descarrega les dades',
     '/exporta': 'Descarrega en Excel', '/exporta-horari': 'Descarrega l\'horari', '/plantilla': 'Descarrega una plantilla',
     '/exporta-problemes': 'Descarrega els problemes pendents', '/exporta-ieduca': 'Descarrega l\'horari per a iEduca',
@@ -86,6 +87,7 @@ NOMS_DE_CAMP = marca({
     'trimestre': 'trimestre', 'tipus': 'tipus', 'resultat': 'resultat', 'idioma': 'idioma', 'segons': 'segons',
     'taula': 'taula', 'llista': 'llista', 'fitxer': 'fitxer', 'repartiment': 'repartiment', 'alhora': 'alhora',
     'inici': 'inici', 'final': 'final', 'valor': 'valor', 'blocs': 'blocs', 'soltes': 'ja no hi són',
+    'quantes': 'propostes demanades', 'propostes': 'propostes fetes', 'avisa': 'avisa',
     'repetides': 'sessions repetides', 'incompleixen': 'desiderates sense complir', 'institut': 'institut', 'origen': 'origen',
 })
 
@@ -250,6 +252,8 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/quant-a':
             return self._json({'versio': VERSIO, 'motor': motor.versio(),
                                'sistema': f'{platform.system()} {platform.release()} · Python {platform.python_version()}'})
+        if ruta == '/api/novetats':
+            return self._json(novetats.estat(self.server.carpeta))
         if ruta == '/api/horaris':
             bons, malmesos = horaris.tots(self.server.carpeta)
             return self._json(bons + malmesos)
@@ -278,7 +282,10 @@ class Peticio(BaseHTTPRequestHandler):
             return self._json(copies.estat(cami))
         if ruta == '/api/generant':
             control = self.server.generacio(cami)
-            return self._json({'generant': bool(control), 'fase': t(control.fase) if control and control.fase else '',
+            fase = t(control.fase) if control and control.fase else ''
+            if fase and control.proposta:
+                fase = t('Proposta {0} de {1}: {2}', *control.proposta, fase)
+            return self._json({'generant': bool(control), 'fase': fase,
                                'segons': int(time.monotonic() - control.inici) if control else 0})
         with closing(dades.obre(cami)) as db:
             if ruta == '/api/dades':
@@ -339,6 +346,10 @@ class Peticio(BaseHTTPRequestHandler):
             self._json({'tancat': True})
             # Des d'un altre fil: el servidor no es pot aturar mentre espera aquesta resposta.
             return threading.Thread(target=self.server.shutdown).start()
+        if ruta == '/api/novetats':
+            x = json.loads(cos or b'{}')
+            self._apunta(ruta, x)
+            return self._json(novetats.activa(carpeta, x.get('avisa') is True))
         if ruta == '/api/idioma':
             x = json.loads(cos or b'{}')
             self._apunta(ruta, x)
@@ -435,12 +446,16 @@ class Peticio(BaseHTTPRequestHandler):
         if ruta == '/api/anterior':
             copies.fes(cami, 'canviar')
             return anterior.torna(db, x.get('clau'))
+        if ruta == '/api/proposta':
+            copies.fes(cami, 'canviar')
+            return propostes.tria(db, x.get('id'), genera.empremta)
         if ruta == '/api/genera':
             inici = time.monotonic()
             try:
                 copies.fes(cami, 'generar')
                 bloc = None if x.get('tots') else x.get('bloc') or ''
-                return genera.genera(db, bloc, bool(x.get('sense_forats', True)), genera.SEGONS, control)
+                return genera.genera(db, bloc, bool(x.get('sense_forats', True)), genera.SEGONS, control,
+                                     x.get('quantes', 1))
             finally:  # tant si surt l'horari com si no
                 if self.nota:
                     self.nota[1] += t(', temps: {0}', _temps(time.monotonic() - inici))

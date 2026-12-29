@@ -154,7 +154,7 @@ def caselles_demanades(db, nomes_obligatories=False):
 
 
 def incompliments(db):
-    """Per a cada docent amb desiderata i horari, els textos del que no s'ha complert."""
+    """Per a cada docent amb desiderata i horari, el que no s'ha complert: [(text, si era obligatori)]."""
     from . import sense_grup  # aquí dins: les guàrdies també miren les desiderates
 
     ocupat = {}
@@ -169,7 +169,7 @@ def incompliments(db):
     for p, reunions in sense_grup.dels_docents(db).items():
         if p in ocupat:  # sense horari encara no hi ha res per jutjar
             ocupat[p] |= set(reunions)
-    return {codi: [text for _, text, caselles, _ in llista if caselles & ocupat[codi]]
+    return {codi: [(text, bool(obligatoria)) for _, text, caselles, obligatoria in llista if caselles & ocupat[codi]]
             for codi, llista in de_cadascu(db).items() if codi in ocupat}
 
 
@@ -202,7 +202,8 @@ def files(db):
             fila += [t(DIES[d['lliure_dia']]) if d['lliure_dia'] is not None else '', t(PARTS.get(d['lliure_part'], '')),
                      t(VORES.get(d['sense_primera'], '')), t(VORES.get(d['sense_ultima'], '')),
                      si(d['obliga_hores']), si(d['obliga_lliure']), si(d['obliga_vores']),
-                     '' if fallen is None else t('No: {0}', ', '.join(fallen)) if fallen else t('Tot')]
+                     '' if fallen is None else t('No: {0}', ', '.join(t('{0} (obligatori)', text) if obligatoria else text
+                                                                      for text, obligatoria in fallen)) if fallen else t('Tot')]
         else:
             fila += [''] * (len(TITOLS) - 2)
         resultat.append(fila)

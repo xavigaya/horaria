@@ -18,7 +18,7 @@ CAMPS = {
 }
 
 
-def _ara(db, bloc):
+def d_ara(db, bloc):
     """L'horari d'un bloc, o de tots si no se'n diu cap."""
     on, valors = ('', ()) if bloc is None else (' where bloc=?', (bloc,))
     return {'bloc': bloc, **{taula: db.execute(f'select {", ".join(camps)} from {taula}{on} order by rowid', valors).fetchall()
@@ -33,7 +33,7 @@ def esborra(db, bloc):
 
 def desa(db, bloc):
     """Desa l'horari d'ara com a anterior, abans de substituir-lo. Qui la crida confirma els canvis."""
-    ara = _ara(db, bloc)
+    ara = d_ara(db, bloc)
     db.execute('delete from anterior')
     if ara['generat']:
         db.execute('insert into anterior(contingut) values(?)', (json.dumps(ara, ensure_ascii=False),))
@@ -96,7 +96,7 @@ def canvis(db, bloc):
                 resultat.setdefault((grup, materia, trimestre), Counter())[dia, franja, profs, aula] += 1
         return resultat
 
-    abans, ara = hores(vell['sessio']), hores(_ara(db, bloc)['sessio'])
+    abans, ara = hores(vell['sessio']), hores(d_ara(db, bloc)['sessio'])
     noms = regles.noms_docents(db)
     nom_grup, nom_materia = carrega.noms(db, 'grups'), carrega.noms(db, 'materies')
     files, grups, docents = [], set(), set()

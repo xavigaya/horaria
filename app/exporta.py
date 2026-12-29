@@ -172,10 +172,12 @@ def excel(db, llista, claus=None):
 def problemes(db, bloc):
     """El que l'horari del bloc no compleix, tal com surt a «Retoca»."""
     h = retocs.Horari(db, bloc)
-    files = [[', '.join(map(h.g, p['grups'])), ', '.join(p['docents']), p['text']] for p in h.pendents()]
+    files = [[', '.join(map(h.g, p['grups'])), ', '.join(p['docents']), p['text'],
+              t('Desiderata no obligatòria') if p['lleu'] else t('Cal resoldre')] for p in h.pendents()]
     llibre = openpyxl.Workbook()
     llibre.remove(llibre.active)
-    importa.escriu_full(llibre.create_sheet(t('Problemes pendents')), [t('Grups'), t('Docents'), t('Problema')], files)
+    importa.escriu_full(llibre.create_sheet(t('Problemes pendents')), 
+                        [t('Grups'), t('Docents'), t('Problema'), t('Importància')], files)
     return importa.desa_llibre(llibre)
 
 

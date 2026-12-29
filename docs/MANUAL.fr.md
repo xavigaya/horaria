@@ -64,6 +64,14 @@ Elle indique la version du programme, la licence, le moteur d'emplois du temps (
 
 ![Fenêtre avec les détails du programme](img/fr/15-quant-a.png)
 
+### Avis de nouvelle version
+
+*Depuis la version 0.13.*
+
+Dans cette même fenêtre, vous pouvez cocher **M'avertir quand il y a une nouvelle version**. Une fois par jour, le programme vérifie sur GitHub quelle est la dernière. Il n'envoie aucune donnée. S'il y en a une nouvelle, un lien pour la télécharger apparaît tout en bas : elle ne s'installe jamais toute seule.
+
+Si vous ne cochez pas cette case, le programme ne se connecte jamais à internet.
+
 À droite peut apparaître un rappel pour enregistrer une [copie hors de l'ordinateur](#11-sauvegardes).
 
 ### Les blocs
@@ -283,7 +291,7 @@ Avec le crayon, on peut demander :
 
 > **Conseil :** n'en marquez que quelques-uns comme obligatoires. Plus il y en a, plus il est difficile de trouver un emploi du temps.
 
-Après avoir généré, la colonne **Satisfaction** indique ce qui n'a pas pu être respecté pour chacun.
+Après avoir généré, la colonne **Satisfaction** indique ce qui n'a pas pu être respecté pour chacun : en rouge si c'était obligatoire, en orange sinon.
 
 ---
 
@@ -342,6 +350,25 @@ Pour chaque matière, décochez les heures où elle **ne peut pas** avoir lieu. 
 ### Voir l'emploi du temps
 
 On peut le voir **par groupe**, **par enseignant**, **par salle**, ou voir les **surveillances**. Les boutons de droite téléchargent ou impriment ce qui est affiché, ou tous les emplois du temps à la fois.
+
+### Comparer plusieurs propositions
+
+*Depuis la version 0.13.*
+
+![Trois propositions d'emploi du temps au choix](img/fr/18-propostes.png)
+
+Dans **Propositions**, vous pouvez choisir combien d'emplois du temps vous voulez, jusqu'à cinq. Lors de la génération, le programme les fait l'un après l'autre et votre emploi du temps **ne change pas**. Chacun prend autant de temps qu'une génération normale.
+
+Ouvrez ensuite **Propositions d'emploi du temps** et comparez-les. La meilleure valeur de chaque colonne est en vert :
+
+| Colonne | Ce qu'elle compte |
+|---|---|
+| Vœux non respectés | Les demandes des enseignants qui n'ont pas pu être respectées |
+| Heures creuses des enseignants entre les cours | Celles de toute la semaine, pour l'ensemble des enseignants |
+| Surveillances manquantes | Les heures sans assez d'enseignants de surveillance |
+| Autres problèmes | Ceux qui apparaîtraient en rouge dans « Retoucher » |
+
+Cliquez sur **Appliquer celle-ci** et regardez-la comme n'importe quel emploi du temps. Vous pouvez en appliquer une autre autant de fois que vous voulez, y compris celle d'avant. Si vous modifiez des données qui interviennent, les propositions ne sont plus valables et il faut les générer à nouveau.
 
 ### Voir ce qui a changé
 
@@ -406,7 +433,7 @@ Les heures de fonction se déplacent de la même façon, mais seulement dans la 
 
 ### Problèmes en suspens
 
-En haut se trouve la liste de tout ce que l'emploi du temps du bloc ne respecte pas, que cela vienne d'une retouche ou non. Cliquez sur un problème pour le voir dans l'emploi du temps : en **rouge**, ce qu'il faut résoudre ; en **orange**, les vœux non obligatoires qui ne sont pas respectés. Il disparaît tout seul quand il est résolu. La liste peut être téléchargée en Excel.
+En haut se trouve la liste de tout ce que l'emploi du temps du bloc ne respecte pas, que cela vienne d'une retouche ou non. Cliquez sur un problème pour le voir dans l'emploi du temps : en **rouge**, ce qu'il faut résoudre ; en **orange**, les vœux non obligatoires qui ne sont pas respectés. Il disparaît tout seul quand il est résolu. La liste peut être téléchargée en Excel, avec une colonne qui dit s'il faut résoudre le problème.
 
 ---
 

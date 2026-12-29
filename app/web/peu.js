@@ -37,4 +37,27 @@ $('copia-quant-a').onclick = async () => {
     $('copiat').textContent = text;
   }
 };
+
+// L'avís de versió nova només hi és si s'ha activat. Si no es pot saber, no es diu res.
+function pintaNova({avisa, nova}) {
+  $('avisa-nova').checked = avisa;
+  $('peu-nova').hidden = !nova;
+  $('peu-nova').textContent = nova ? t`Hi ha la versió ${nova}` : '';
+}
+$('avisa-nova').onchange = async () => {
+  const casella = $('avisa-nova');
+  casella.disabled = true;
+  $('resposta-nova').textContent = casella.checked ? t`Ho estic mirant…` : '';
+  try {
+    const estat = await envia('/api/novetats', JSON.stringify({avisa: casella.checked}));
+    pintaNova(estat);
+    $('resposta-nova').textContent = !estat.avisa ? '' : estat.nova ? t`Hi ha la versió ${estat.nova}. L'enllaç és a baix de tot.`
+      : estat.comprovat ? t`Ja tens l'última versió.` : t`Ara no s'ha pogut mirar. Es tornarà a provar.`;
+  } catch (error) {
+    casella.checked = !casella.checked;
+    $('resposta-nova').textContent = error.message;
+  }
+  casella.disabled = false;
+};
+demana('/api/novetats').then(pintaNova).catch(() => {});
 pintaPeu().catch(error => avisa(error.message, true));

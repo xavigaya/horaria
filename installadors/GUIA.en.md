@@ -6,7 +6,7 @@ Nothing else needs to be installed. The engine that generates the timetables (FE
 
 ## Windows 10 or 11 (64-bit)
 
-1. Open `Horaria-0.12.1-Windows.exe`.
+1. Open `Horaria-0.13.0-Windows.exe`.
 2. If “Windows protected your PC” appears, click **More info** and **Run anyway**. It appears because the program is not signed.
 3. Follow the steps. You do not need to be an administrator.
 4. Open **Horaria** from the desktop or the Start menu. It opens in the browser.
@@ -14,7 +14,7 @@ Nothing else needs to be installed. The engine that generates the timetables (FE
 ## Linux (Debian 12, Ubuntu 24.04 or newer)
 
 1. Open a terminal in the folder where you have the file.
-2. Type `sudo apt install ./horaria_0.12.1_amd64.deb`. You need internet access if any system component is missing.
+2. Type `sudo apt install ./horaria_0.13.0_amd64.deb`. You need internet access if any system component is missing.
 3. Open **Horaria** from the applications menu.
 
 ## Changing the language

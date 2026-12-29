@@ -3,9 +3,11 @@
 `plantejament` diu què s'ha de col·locar, `motor` ho col·loca amb el FET i `vistes` ho ensenya.
 """
 import datetime
+import hashlib
+import json
 import time
 
-from . import anterior, carrega, dades, desiderates, fixades, motor, perque, plantejament
+from . import anterior, carrega, dades, desiderates, fixades, motor, perque, plantejament, propostes
 from .dades import Error
 from .idiomes import marca, t
 
@@ -128,8 +130,39 @@ def _vigent(db, bloc, entrada):
         return False
 
 
-def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
-    """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia."""
+def empremta(db, bloc):
+    """Canvia si, amb les dades d'ara, el motor hauria de resoldre un problema diferent. Per saber si unes propostes valen."""
+    try:
+        e = _entrada(db, bloc)
+    except Error:
+        return ''
+    problema = {clau: valor for clau, valor in e['problema'].items() if clau != 'avisos_traduits'}
+    ocupat = sorted([list(recurs), sorted(hores)] for recurs, hores in e['ocupat'].items())
+    return hashlib.sha256(json.dumps([problema, ocupat, e['bloc_de']], sort_keys=True).encode()).hexdigest()
+
+
+def _una_altra(p, preferencies, tot_hi_cap, ocupat, sense_forats, segons, control):
+    """Una altra col·locació, quan ja se sap què s'hi pot demanar. None si aquesta vegada no surt."""
+    segons_prova = min(segons, SEGONS_PREFERENCIA)
+    if tot_hi_cap:
+        control.fase = AMB_TOT
+        return motor.col_loca({**p, 'lliures': _ajunta(p['lliures'], preferencies)}, ocupat, sense_forats, True, segons_prova,
+                              control=control)
+    control.fase = SENSE_PREFERENCIES
+    llocs = motor.col_loca(p, ocupat, sense_forats, True, segons, control=control)
+    if llocs and preferencies:
+        control.fase = AFEGINT
+        llocs = _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons_prova, control)
+    return llocs
+
+
+def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quantes=1):
+    """Genera l'horari d'un bloc, o de tots alhora si no se'n diu cap, i el desa substituint el que hi havia.
+
+    Si se'n demana més d'un, no se substitueix res: es desen com a propostes, i ja se'n triarà una.
+    """
+    if quantes not in range(1, propostes.MAXIM + 1):
+        raise Error(t('Es poden generar entre 1 i {0} propostes.', propostes.MAXIM))
     control = control or motor.Control()
     if not motor.troba_fet():
         raise Error(t('No trobo el motor d\'horaris FET. S\'ha d\'instal·lar (paquet «fet»).'))
@@ -148,11 +181,14 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
         preferencies = [(x, caselles) for x, caselles in preferencies if not caselles & fixes.get(x, set())]
     p = {**p, 'lliures': obligatories}
     segons_prova = min(segons, SEGONS_PREFERENCIA)
-    llocs = None
+    llocs, tot_hi_cap = None, False
+    if quantes > 1:
+        control.proposta = (1, quantes)
     if preferencies:  # primer es mira si hi cap tot el que es demana
         control.fase = AMB_TOT
         llocs = motor.col_loca({**p, 'lliures': _ajunta(obligatories, preferencies)}, ocupat, sense_forats, True,
                           segons_prova, control=control)
+        tot_hi_cap = bool(llocs)
     if not llocs:
         informe = {}
         control.fase = SENSE_PREFERENCIES
@@ -176,13 +212,25 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
             control.fase = AFEGINT
             llocs = _amb_preferencies(p, preferencies, llocs, ocupat, sense_forats, segons_prova, control)
 
+    trobades = [llocs]
+    for n in range(2, quantes + 1):
+        control.proposta = (n, quantes)
+        una = _una_altra(p, preferencies, tot_hi_cap, ocupat, sense_forats, segons, control)
+        trobades += [una] if una else []
+
     # Les hores d'una sessió són les franges de classe següents a la de començament (pot saltar l'esbarjo).
     nums = [f['num'] for f in p['franges'] if f['tipus'] == 'classe']
-    sessions = [(bloc_de[a['grup']], dia, num, a['grup'], a['materia'], a['profs'], a['aula'],
-                 a.get('trimestre', 0), int(ident in p.get('fixades', {})))
-                for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
-                for dia, hora in [llocs[ident]]
-                for num in nums[nums.index(p['franges'][hora]['num']):][:durada] for a in hi_son]
+    horaris = [{'bloc': bloc, 'retoc': [], 'carrec_fix': [], 'sessio': [
+        (0, bloc_de[a['grup']], dia, num, a['grup'], a['materia'], a['profs'], a['aula'],
+         a.get('trimestre', 0), int(ident in p.get('fixades', {})))
+        for ident, (_, durada, hi_son) in enumerate(p['activitats'], 1)
+        for dia, hora in [trobada[ident]]
+        for num in nums[nums.index(p['franges'][hora]['num']):][:durada] for a in hi_son]} for trobada in trobades]
+    for horari in horaris:  # l'empremta es posa al final, quan ningú més no pot canviar res
+        horari['generat'] = [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), '', 0) for b in blocs]
+    if quantes > 1:
+        horaris = propostes.diferents(horaris)
+        preparades = propostes.prepara(db, bloc, horaris)
     with db:
         # A partir d'aquí ningú més no pot desar res fins que s'acabi; consultar, sí.
         db.execute('begin immediate')
@@ -190,14 +238,17 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None):
         if not _vigent(db, bloc, entrada):
             raise Error(t('Les dades han canviat mentre es generava l\'horari. No s\'ha desat el resultat i es '
                           'conserva l\'horari que hi havia. Torna\'l a generar.'))
-        anterior.desa(db, bloc)
-        anterior.esborra(db, bloc)
-        db.executemany('insert into sessio(bloc, dia, franja, grup, materia, profs, aula, trimestre, fixada) '
-                       'values(?,?,?,?,?,?,?,?,?)', sessions)
-        db.executemany('insert or replace into generat(bloc, quan, sense_forats, empremta) values(?,?,?,?)',
-                       [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), plantejament.empremta(plantejament.problema(db, b)))
-                        for b in blocs])
+        empremtes = {b: plantejament.empremta(plantejament.problema(db, b)) for b in blocs}
+        for horari in horaris:
+            horari['generat'] = [(b, quan, forats, empremtes[b], 0) for b, quan, forats, _, _ in horari['generat']]
+        if quantes > 1:
+            propostes.desa(db, preparades, empremta(db, bloc))
+        else:
+            anterior.posa(db, horaris[0])
         control.acaba()  # l'últim de tot: si s'ha aturat, es desfà el que s'acaba d'escriure
-    return {'hores': len(sessions), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
-            'blocs': blocs, 'soltes': fixades.explica_soltes(db, p, entrada['soltes']),
-            'repetides': bool(p.get('dies_flexibles')), 'incompleixen': desiderates.sense_complir(db, p.get('desiderates', {}))}
+    resultat = {'hores': len(horaris[0]['sessio']), 'segons': round((datetime.datetime.now() - inici).total_seconds()),
+                'blocs': blocs, 'soltes': fixades.explica_soltes(db, p, entrada['soltes']),
+                'repetides': bool(p.get('dies_flexibles'))}
+    if quantes > 1:
+        return {**resultat, 'propostes': len(horaris)}
+    return {**resultat, 'incompleixen': desiderates.sense_complir(db, p.get('desiderates', {}))}

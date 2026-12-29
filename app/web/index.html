@@ -201,6 +201,8 @@
           <button id="atura" data-icona="tanca" class="perill" hidden>Atura la generació</button>
           <span id="temps-genera" aria-hidden="true"></span>
           <label class="marca-opcio"><input type="checkbox" id="sense-forats"> Els grups sense hores lliures entremig</label>
+          <label class="marca-opcio">Propostes <select id="quantes-propostes">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
         </div>
         <div class="estats">
           <p class="nota" id="estat-genera" role="status"></p>
@@ -242,6 +244,17 @@
             vegada. Qui té menys hores que el mínim en total queda fora d'aquesta regla. «Genera tots els blocs»
             els calcula junts, i és com millor es compleixen les regles. Les desiderates obligatòries (pas 3) es
             compleixen sempre; les altres, si l'horari surt.</p>
+        </details>
+        <details class="reunions" id="propostes" hidden>
+          <summary id="propostes-titol"></summary>
+          <p class="nota" id="propostes-nota"></p>
+          <div class="desplaca">
+            <table>
+              <thead><tr><th>Proposta</th><th>Desiderates sense complir</th><th>Hores lliures dels docents entre classes</th>
+                <th>Guàrdies que falten</th><th>Altres problemes</th><th></th></tr></thead>
+              <tbody id="files-propostes"></tbody>
+            </table>
+          </div>
         </details>
         <details class="reunions" id="canvis" hidden>
           <summary id="canvis-titol"></summary>
@@ -429,6 +442,7 @@
     <a id="peu-motor" href="https://www.lalescu.ro/liviu/fet/" target="_blank" rel="noopener"></a>
     <a id="peu-manual" href="https://github.com/xavigaya/horaria/blob/main/docs/MANUAL.md" target="_blank" rel="noopener">Manual</a>
     <a href="https://github.com/xavigaya/horaria" target="_blank" rel="noopener">Codi font</a>
+    <a id="peu-nova" href="https://github.com/xavigaya/horaria/releases/latest" target="_blank" rel="noopener" hidden></a>
     <button id="recordatori" hidden></button>
   </footer>
   </div>
@@ -459,6 +473,10 @@
       <dt>Altres peces</dt><dd>Python (PSF), openpyxl i et_xmlfile (MIT), Qt (LGPL-3.0)</dd>
       <dt>Sistema</dt><dd id="quant-a-sistema"></dd>
     </dl>
+    <label class="marca-opcio"><input type="checkbox" id="avisa-nova"> Avisa'm quan hi hagi una versió nova</label>
+    <p class="nota">Una vegada al dia, el programa mira a GitHub quina és l'última versió. No hi envia cap dada. Si no ho
+      marques, no es connecta mai a internet.</p>
+    <p id="resposta-nova" class="nota" role="status"></p>
     <p class="nota">Si trobes un error, explica'l a les incidències de GitHub. És una pàgina pública: no hi posis mai dades del centre.</p>
     <p id="copiat" class="nota" role="status"></p>
     <div class="botons">

@@ -72,7 +72,7 @@ class ProvesServidor(unittest.TestCase):
         ident = horaris.crea(self.carpeta, 'Institut Inventat', '2026-2027')
         comencat = threading.Event()
 
-        def genera_lent(db, bloc, sense_forats, segons, control):
+        def genera_lent(db, bloc, sense_forats, segons, control, quantes):
             control.fase = genera.SENSE_PREFERENCIES
             comencat.set()
             for _ in range(100):

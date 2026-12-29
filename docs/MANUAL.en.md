@@ -64,6 +64,14 @@ It shows the program version, the licence, the timetable engine (with a link to 
 
 ![Window with the program details](img/en/15-quant-a.png)
 
+### New version notice
+
+*From version 0.13.*
+
+In this same window you can tick **Tell me when there is a new version**. Once a day, the program checks on GitHub which is the latest. It sends no data. If there is a new one, a link to download it appears at the very bottom: it never installs itself.
+
+If you do not tick it, the program never connects to the internet.
+
 On the right you may see a reminder to save a [copy outside this computer](#11-backups).
 
 ### Blocks
@@ -283,7 +291,7 @@ With the pencil you can ask for:
 
 > **Tip:** mark only a few as mandatory. The more there are, the harder it is to find a timetable.
 
-After generating, the **Met** column says what could not be met for each teacher.
+After generating, the **Met** column says what could not be met for each teacher: in red if it was mandatory, in orange if not.
 
 ---
 
@@ -342,6 +350,25 @@ For each subject, untick the hours when it **cannot** be taught. Clicking an hou
 ### Viewing the timetable
 
 You can view it **by group**, **by teacher**, **by room**, or see the **cover duty**. The buttons on the right download or print what you see, or all the timetables at once.
+
+### Comparing several proposals
+
+*From version 0.13.*
+
+![Three timetable proposals to choose from](img/en/18-propostes.png)
+
+In **Proposals** you can choose how many timetables you want, up to five. When you generate, the program makes them one after another and the timetable you have **does not change**. Each one takes as long as a normal generation.
+
+Then open **Timetable proposals** and compare them. The best value in each column is shown in green:
+
+| Column | What it counts |
+|---|---|
+| Unmet preferences | Teachers' requests that could not be respected |
+| Teachers' free hours between classes | Those of the whole week, adding up all teachers |
+| Missing cover duties | Hours without enough teachers on cover duty |
+| Other problems | Those that “Adjust” would show in red |
+
+Click **Use this one** and look at it like any other timetable. You can switch to another as many times as you like, including the one you had before. If you change data involved in them, the proposals are no longer valid and must be generated again.
 
 ### Seeing what has changed
 
@@ -406,7 +433,7 @@ Role hours are moved in the same way, but only from the **by teacher** view. Cov
 
 ### Pending problems
 
-At the top is the list of everything the block's timetable does not meet, whether or not it comes from an adjustment. Click a problem to see it in the timetable: in **red**, what needs solving; in **orange**, preferences that are not mandatory and are not met. It disappears by itself when solved. The list can be downloaded as an Excel file.
+At the top is the list of everything the block's timetable does not meet, whether or not it comes from an adjustment. Click a problem to see it in the timetable: in **red**, what needs solving; in **orange**, preferences that are not mandatory and are not met. It disappears by itself when solved. The list can be downloaded as an Excel file, with a column that says whether it needs solving.
 
 ---
 

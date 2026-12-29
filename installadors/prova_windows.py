@@ -124,6 +124,9 @@ def main():
     obre()
     que = json.loads(demana('/api/quant-a'))
     comprova(que['versio'] == versio and que['motor'], f'versió o motor inesperats: {que}')
+    pas('Mira a GitHub quina és l\'última versió')
+    comprova(json.loads(demana('/api/novetats'))['avisa'] is False, 'l\'avís de versió nova ha d\'estar desactivat de sèrie')
+    comprova(json.loads(demana('/api/novetats', {'avisa': True}))['comprovat'], 'no s\'ha pogut saber l\'última versió')
     if anterior:
         pas('L\'horari fet amb la versió anterior hi continua sent')
         horaris = json.loads(demana('/api/horaris'))

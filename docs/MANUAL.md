@@ -62,6 +62,14 @@ Hi ha la versió del programa, la llicència, el motor d'horaris (amb un enllaç
 
 ![Finestra amb els detalls del programa](img/15-quant-a.png)
 
+### Avís de versió nova
+
+*Des de la versió 0.13.*
+
+En aquesta mateixa finestra pots marcar **Avisa'm quan hi hagi una versió nova**. Una vegada al dia, el programa mira a GitHub quina és l'última. No hi envia cap dada. Si n'hi ha una de nova, a baix de tot surt un enllaç per baixar-la: no s'instal·la mai sola.
+
+Si no ho marques, el programa no es connecta mai a internet.
+
 A la dreta hi pot sortir un recordatori de desar una [còpia fora de l'ordinador](#11-còpies-de-seguretat).
 
 ### Els blocs
@@ -281,7 +289,7 @@ Amb el llapis es pot demanar:
 
 > **Consell:** marca'n poques com a obligatòries. Com més n'hi ha, més difícil és que surti l'horari.
 
-Després de generar, la columna **Compliment** diu què no s'ha pogut complir de cadascú.
+Després de generar, la columna **Compliment** diu què no s'ha pogut complir de cadascú: en vermell si era obligatori, i en taronja si no.
 
 ---
 
@@ -340,6 +348,25 @@ Per a cada matèria, desmarca les hores en què **no** es pot fer. Clicant una h
 ### Veure l'horari
 
 Es pot veure **per grup**, **per docent**, **per aula** o les **guàrdies**. Els botons de la dreta descarreguen o imprimeixen el que es veu, o tots els horaris de cop.
+
+### Comparar diverses propostes
+
+*Des de la versió 0.13.*
+
+![Tres propostes d'horari per triar](img/18-propostes.png)
+
+A **Propostes** pots triar quants horaris vols, fins a cinc. En generar, el programa els fa un darrere l'altre i l'horari que tens **no canvia**. Cada un triga com una generació normal.
+
+Després, obre **Propostes d'horari** i compara-les. El millor valor de cada columna surt en verd:
+
+| Columna | Què compta |
+|---|---|
+| Desiderates sense complir | Les peticions del professorat que no s'han pogut respectar |
+| Hores lliures dels docents entre classes | Les de tota la setmana, sumant tots els docents |
+| Guàrdies que falten | Les hores sense prou docents de guàrdia |
+| Altres problemes | Els que a «Retoca» sortirien en vermell |
+
+Clica **Posa aquesta** i mira-te-la com qualsevol altre horari. En pots posar una altra tantes vegades com vulguis, també la que hi havia abans. Si canvies dades que hi intervenen, les propostes deixen de valer i cal tornar-les a generar.
 
 ### Veure què ha canviat
 
@@ -404,7 +431,7 @@ Les hores de càrrec es mouen igual, però només des de la vista **per docent**
 
 ### Problemes pendents
 
-A dalt hi ha la llista de tot el que l'horari del bloc no compleix, vingui d'un retoc o no. Clica un problema per veure'l a l'horari: en **vermell**, el que cal resoldre; en **taronja**, les desiderates no obligatòries que no es compleixen. Desapareix sol quan es resol. La llista es pot descarregar en Excel.
+A dalt hi ha la llista de tot el que l'horari del bloc no compleix, vingui d'un retoc o no. Clica un problema per veure'l a l'horari: en **vermell**, el que cal resoldre; en **taronja**, les desiderates no obligatòries que no es compleixen. Desapareix sol quan es resol. La llista es pot descarregar en Excel, amb una columna que diu si cal resoldre-ho.
 
 ---
 

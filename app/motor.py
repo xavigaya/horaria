@@ -27,6 +27,7 @@ class Control:
 
     def __init__(self):
         self.inici, self.fase, self._atura = time.monotonic(), '', threading.Event()
+        self.proposta = None  # quina s'està fent i quantes n'hi ha d'haver, si se'n fa més d'una
         self._pany, self._acabada = threading.Lock(), False
 
     def atura(self):

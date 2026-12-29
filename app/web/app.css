@@ -58,6 +58,18 @@ form.targeta, .targeta.importa { margin-top: 1rem; }
 #peu #recordatori { margin-left: auto; color: #8a5300; font-weight: 600; }
 #temps-genera { color: var(--suau); font-size: .85rem; font-variant-numeric: tabular-nums; }
 #comprovacio.pendent summary { color: #8a5300; }
+#propostes table { width: auto; }
+#propostes th, #propostes td, #propostes td:last-child { text-align: center; width: auto; white-space: normal; }
+#propostes th { max-width: 9rem; vertical-align: bottom; }
+#propostes th:first-child, #propostes td:first-child { text-align: left; }
+#propostes .millor { font-weight: 700; color: #1e6b34; }
+#propostes .en-us { background: var(--accent-suau); }
+#quant-a { width: 40rem; }
+#quant-a .marca-opcio { margin: .75rem 0 0; color: var(--text); }
+#quant-a .marca-opcio input { width: auto; margin: 0; }
+#propostes td:first-child { white-space: nowrap; }
+#quantes-propostes { width: auto; }
+#peu-nova { font-weight: 600; color: var(--accent); }
 #canvis .desplaca { max-height: 22rem; overflow: auto; }
 #canvis td { vertical-align: top; white-space: pre-line; }
 #canvis td:last-child, #canvis th:last-child { text-align: left; width: auto; }

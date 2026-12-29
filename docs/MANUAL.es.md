@@ -62,6 +62,14 @@ Contiene la versión del programa, la licencia, el motor de horarios (con un enl
 
 ![Ventana con los detalles del programa](img/es/15-quant-a.png)
 
+### Aviso de versión nueva
+
+*Desde la versión 0.13.*
+
+En esta misma ventana puedes marcar **Avísame cuando haya una versión nueva**. Una vez al día, el programa mira en GitHub cuál es la última. No envía ningún dato. Si hay una nueva, abajo del todo sale un enlace para descargarla: nunca se instala sola.
+
+Si no lo marcas, el programa no se conecta nunca a internet.
+
 A la derecha puede salir un recordatorio de guardar una [copia fuera del ordenador](#11-copias-de-seguridad).
 
 ### Los bloques
@@ -281,7 +289,7 @@ Con el lápiz se puede pedir:
 
 > **Consejo:** marca pocas como obligatorias. Cuantas más hay, más difícil es que salga el horario.
 
-Después de generar, la columna **Cumplimiento** dice qué no se ha podido cumplir de cada uno.
+Después de generar, la columna **Cumplimiento** dice qué no se ha podido cumplir de cada uno: en rojo si era obligatorio, y en naranja si no.
 
 ---
 
@@ -340,6 +348,25 @@ Para cada materia, desmarca las horas en que **no** se puede hacer. Haciendo cli
 ### Ver el horario
 
 Se puede ver **por grupo**, **por docente**, **por aula** o las **guardias**. Los botones de la derecha descargan o imprimen lo que se ve, o todos los horarios de golpe.
+
+### Comparar varias propuestas
+
+*Desde la versión 0.13.*
+
+![Tres propuestas de horario para elegir](img/es/18-propostes.png)
+
+En **Propuestas** puedes elegir cuántos horarios quieres, hasta cinco. Al generar, el programa los hace uno tras otro y el horario que tienes **no cambia**. Cada uno tarda como una generación normal.
+
+Después, abre **Propuestas de horario** y compáralas. El mejor valor de cada columna sale en verde:
+
+| Columna | Qué cuenta |
+|---|---|
+| Desideratas sin cumplir | Las peticiones del profesorado que no se han podido respetar |
+| Horas libres de los docentes entre clases | Las de toda la semana, sumando a todos los docentes |
+| Guardias que faltan | Las horas sin suficientes docentes de guardia |
+| Otros problemas | Los que en «Retoca» saldrían en rojo |
+
+Haz clic en **Pon esta** y mírala como cualquier otro horario. Puedes poner otra tantas veces como quieras, también la que había antes. Si cambias datos que intervienen, las propuestas dejan de valer y hay que volver a generarlas.
 
 ### Ver qué ha cambiado
 
@@ -404,7 +431,7 @@ Las horas de cargo se mueven igual, pero solo desde la vista **por docente**. La
 
 ### Problemas pendientes
 
-Arriba está la lista de todo lo que el horario del bloque no cumple, venga de un retoque o no. Haz clic en un problema para verlo en el horario: en **rojo**, lo que hay que resolver; en **naranja**, las desideratas no obligatorias que no se cumplen. Desaparece solo cuando se resuelve. La lista se puede descargar en Excel.
+Arriba está la lista de todo lo que el horario del bloque no cumple, venga de un retoque o no. Haz clic en un problema para verlo en el horario: en **rojo**, lo que hay que resolver; en **naranja**, las desideratas no obligatorias que no se cumplen. Desaparece solo cuando se resuelve. La lista se puede descargar en Excel, con una columna que dice si hay que resolverlo.
 
 ---
 

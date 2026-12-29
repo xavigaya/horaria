@@ -29,6 +29,7 @@ TAULES_CARREGA = (
     'generat(bloc text primary key, quan text, sense_forats integer, empremta text)',
     'retoc(id integer primary key, bloc text, canvis text)',  # els moviments fets a mà, per desfer-los
     'anterior(id integer primary key, contingut text)',  # l'horari d'abans de l'última generació (vegeu `anterior`)
+    'proposta(id text primary key, contingut text, resum text, empremta text)',  # per triar (vegeu `propostes`)
     'regla(clau text primary key, valor integer)',  # les regles del centre
     'reunio(departament text primary key, dia integer, franja integer)',  # les de departament
     # Les altres reunions fixes (claustre, equip directiu…): per a tothom, o per als codis de `docents`.
@@ -218,6 +219,7 @@ def esborra_bloc(db, nom):
         db.execute('delete from retoc where bloc=?', (nom,))
         db.execute('delete from carrec_fix where bloc=?', (nom,))
         db.execute('delete from anterior')  # potser era d'aquest bloc: ja no s'hi pot tornar
+        db.execute('delete from proposta')
         _oblida(db, 'bloc', nom)
 
 

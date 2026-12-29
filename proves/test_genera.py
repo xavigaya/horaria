@@ -995,7 +995,7 @@ class ProvesDesiderates(Escola):
         self.assertEqual(resultat['incompleixen'], 1)
         self.assertNotIn(0, self.dies('P3'))
         fallen = desiderates.incompliments(self.db)
-        self.assertEqual(fallen, {'P1': [], 'P2': ['Sense primera hora (matí)'], 'P3': []})
+        self.assertEqual(fallen, {'P1': [], 'P2': [('Sense primera hora (matí)', False)], 'P3': []})
         self.assertFalse(vistes.estat(self.db, BLOC)['generat']['canviat'])
         self.demana('P2', sense_primera='mati', obliga_vores=True)
         self.assertTrue(vistes.estat(self.db, BLOC)['generat']['canviat'])

@@ -29,8 +29,13 @@ function resum(d) {
 function compliment({desiderata, incompleix}) {
   if (!desiderata) return '';
   if (!incompleix) return el('span', {className: 'apagat', textContent: t`Sense horari`});
-  return el('span', {className: `estat ${incompleix.length ? 'falta' : 'be'}`,
-    textContent: incompleix.length ? t`No: ${incompleix.join(', ')}` : t`Tot complert`});
+  if (!incompleix.length) return el('span', {className: 'estat be', textContent: t`Tot complert`});
+  // En vermell, el que era obligatori; en taronja, la resta. Com a «Retoca».
+  const etiqueta = (obligatori, className) => {
+    const seves = incompleix.filter(([, o]) => o === obligatori).map(([text]) => (obligatori ? t`${text} (obligatori)` : text));
+    return seves.length ? [el('span', {className: `estat ${className}`, textContent: t`No: ${seves.join(', ')}`}), ' '] : [];
+  };
+  return el('span', {}, ...etiqueta(true, 'sobra'), ...etiqueta(false, 'falta'));
 }
 
 function pintaDesiderates() {

@@ -43,6 +43,7 @@ async function llegeixGenera() {
   $('atura').hidden = $('temps-genera').hidden = !generant;
   pintaComprovacio();
   pintaCanvis();
+  pintaPropostes();
   $('avisos-genera').replaceChildren(...generacio.avisos.map(textContent => el('li', {textContent})));
   $('resultat').hidden = !generat;
   if (generat) await pintaGraella();
@@ -61,6 +62,38 @@ function pintaComprovacio() {
       mostra('carrega');
     }}), el('div', {textContent: p.detalls.slice(0, 12).join('; ')
       + (p.detalls.length > 12 ? t`… i ${p.detalls.length - 12} més` : '')}))));
+}
+
+// Els horaris per triar, amb el millor de cada columna destacat. El primer pot ser el que ja hi havia.
+const COLUMNES_PROPOSTA = ['incompleixen', 'buides', 'guardies', 'problemes'];
+function pintaPropostes() {
+  const {propostes} = generacio;
+  $('propostes').hidden = !propostes;
+  if (!propostes) return;
+  const {files, blocs, valides} = propostes;
+  $('propostes-titol').textContent = t`Propostes d'horari (${files.length})`;
+  $('propostes-nota').textContent = valides
+    ? t`De: ${blocs.join(', ')}. A tot arreu, com menys, millor. Posa'n una i mira-la; després en pots posar una altra.`
+    : t`Les dades han canviat des que es van fer les propostes. Torna-les a generar.`;
+  const millor = Object.fromEntries(COLUMNES_PROPOSTA.map(c => [c, Math.min(...files.map(f => f[c]))]));
+  const generant = generants.has(horari);
+  $('files-propostes').replaceChildren(...files.map((f, i) => el('tr', {className: f.en_us ? 'en-us' : ''},
+    el('td', {textContent: f.abans ? t`La que hi havia (${f.quan})` : t`Proposta ${i + (files[0].abans ? 0 : 1)}`}),
+    ...COLUMNES_PROPOSTA.map(c => el('td', {className: f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
+    el('td', {}, f.en_us ? el('span', {className: 'estat be', textContent: t`És l'horari d'ara`})
+      : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => posaProposta(f.id)})))));
+}
+
+async function posaProposta(id) {
+  for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
+  try {
+    await envia('/api/proposta', JSON.stringify({id}));
+    opcionsDe = '';
+    avisa(t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`);
+  } catch (error) {
+    avisa(error.message, true);
+  }
+  await llegeixGenera().catch(error => avisa(error.message, true));
 }
 
 // Què ha canviat des de l'horari d'abans de l'última generació.
@@ -382,6 +415,7 @@ $('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/g
   {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
 async function generaHorari(tots) {
+  const quantes = Number($('quantes-propostes').value);
   const bloc = $('bloc').value;
   const obert = horari;
   generants.add(obert);
@@ -392,10 +426,13 @@ async function generaHorari(tots) {
   $('estat-genera').textContent = t`Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.`;
   let problema = '';
   try {
-    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked}));
+    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked, quantes}));
     segueix(obert);
     const r = await resposta;
-    avisa(t`Horari generat en ${r.segons || t`menys d'1`} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`
+    const fet = r.propostes ? t`Propostes fetes en ${r.segons || t`menys d'1`} s: ${r.propostes}. L'horari no canvia fins que en posis una.`
+      : t`Horari generat en ${r.segons || t`menys d'1`} s${tots ? `: ${r.blocs.join(', ')}` : ''}.`;
+    if (r.propostes) $('propostes').open = true;
+    avisa(fet
       + (r.soltes.length ? t` Ja no són a la càrrega i s'han deixat anar: ${r.soltes.join('; ')}.` : '')
       + (r.repetides ? t` No hi cabia tot respectant les «Hores al dia»: mira els problemes a «Retoca».` : ''));
   } catch (error) {
@@ -412,7 +449,8 @@ async function generaHorari(tots) {
 // Tornar a generar esborra els retocs fets a mà: abans es demana.
 function demanaGenerar(tots) {
   const retocats = generacio.retocats.filter(b => tots || b === $('bloc').value);
-  if (!retocats.length) return generaHorari(tots);
+  // Amb més d'una proposta no se substitueix res: ja es triarà.
+  if (!retocats.length || $('quantes-propostes').value !== '1') return generaHorari(tots);
   dialeg({
     titol: t`Es perdran els retocs`,
     text: t`Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden.
