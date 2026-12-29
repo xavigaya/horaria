@@ -6,7 +6,7 @@ No hay que instalar nada más aparte. El motor que genera los horarios (FET) ya 
 
 ## Windows 10 u 11 (64 bits)
 
-1. Abre `Horaria-0.11.0-Windows.exe`.
+1. Abre `Horaria-0.12.0-Windows.exe`.
 2. Si sale «Windows protegió su PC», haz clic en **Más información** y **Ejecutar de todas formas**. Sale porque el programa no está firmado.
 3. Sigue los pasos. No hace falta ser administrador.
 4. Abre **Horaria** desde el escritorio o el menú de inicio. Se abre en el navegador.
@@ -14,7 +14,7 @@ No hay que instalar nada más aparte. El motor que genera los horarios (FET) ya 
 ## Linux (Debian 12, Ubuntu 24.04 o más nuevos)
 
 1. Abre un terminal en la carpeta donde tienes el archivo.
-2. Escribe `sudo apt install ./horaria_0.11.0_amd64.deb`. Hace falta internet si falta alguna pieza del sistema.
+2. Escribe `sudo apt install ./horaria_0.12.0_amd64.deb`. Hace falta internet si falta alguna pieza del sistema.
 3. Abre **Horaria** desde el menú de programas.
 
 ## Cambiar el idioma
