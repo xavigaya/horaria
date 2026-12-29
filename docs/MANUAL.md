@@ -417,7 +417,7 @@ Si hi ha un error a les assignacions, els càrrecs, les hores per grup o les des
 El programa en fa soles en obrir-se i abans d'importar, generar, modificar, esborrar o recuperar. Es conserven les 30 últimes automàtiques i totes les que facis a mà.
 
 - **Fes una còpia ara:** abans d'un canvi important.
-- **Recupera:** torna a les dades d'aquell moment. Abans, es desa una còpia de com estan ara.
+- **Recupera:** torna a les dades d'aquell moment, també els codis d'iEduca i les dates dels trimestres. Només es mantenen l'institut i el curs d'ara. Abans, es desa una còpia de com estan ara.
 - **Descarrega les dades:** baixa l'horari sencer en un fitxer `.db`.
 
 Si una còpia surt com a **Malmesa**, el seu fitxer s'ha espatllat i no es pot recuperar. Fes servir la d'abans o la de després. El programa no l'esborra, i la resta de còpies continuen servint.

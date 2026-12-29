@@ -159,11 +159,11 @@ def _no_s_ha_pogut():
     return Error(t('No s\'ha pogut recuperar la còpia. Les dades no s\'han canviat. Torna-ho a provar.'))
 
 
-def _info(cami):
-    """El que l'horari d'ara diu d'ell mateix; res, si està massa malmès per llegir-ho."""
+def _identitat(cami):
+    """L'institut i el curs de l'horari d'ara; res, si està massa malmès per llegir-ho."""
     try:
         with closing(_connecta(cami)) as db:
-            return db.execute('select clau, valor from info').fetchall()
+            return db.execute("select clau, valor from info where clau in ('institut', 'curs')").fetchall()
     except sqlite3.Error as e:
         if _agafat(e):
             raise _no_s_ha_pogut() from e
@@ -185,8 +185,9 @@ def recupera(cami, nom):
         if not sencera:
             raise Error(t('Aquesta còpia està malmesa i no es pot recuperar.'))
         with memoria:
-            # L'institut i el curs es mantenen: les còpies antigues potser no els tenen.
+            # L'institut i el curs es mantenen: diuen quin horari és, i les còpies antigues potser no els tenen. La
+            # resta d'`info` (els codis d'iEduca i les dates dels trimestres) és la de la còpia.
             memoria.execute('create table if not exists info(clau text primary key, valor text)')
-            memoria.executemany('insert or replace into info values(?,?)', _info(cami))
+            memoria.executemany('insert or replace into info values(?,?)', _identitat(cami))
         fes(cami, 'recuperar')
         _escriu(memoria, cami)

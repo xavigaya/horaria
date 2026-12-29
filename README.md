@@ -137,7 +137,8 @@ Les plantilles porten una fila d'exemple, que no s'importa, i una explicació de
 
 El programa en fa en obrir-se i abans d'importar, modificar, esborrar o recuperar. Són a `dades/copies/`, separades per horari.
 Es conserven les 30 últimes automàtiques i totes les fetes a mà. Les malmeses es marquen a la llista i no s'esborren soles:
-no compten entre les 30, no es poden recuperar i no impedeixen fer servir les altres. Una còpia es comprova sencera
+no compten entre les 30, no es poden recuperar i no impedeixen fer servir les altres. En recuperar-ne una, tornen també
+els codis d'iEduca i les dates dels trimestres; només es mantenen l'institut i el curs. Una còpia es comprova sencera
 abans de recuperar-la, i si alguna cosa falla les dades es queden com estaven.
 Per protegir-te si l'ordinador s'espatlla, fes servir «Descarrega les dades» i desa el fitxer en un altre lloc.
 
