@@ -241,7 +241,7 @@ class ProvesPropostes(Escola):
                 genera.genera(self.db, BLOC, quantes=quantes)
 
     def test_no_passen_a_un_horari_nou_ni_sobreviuen_a_un_bloc(self):
-        genera.genera(self.db, BLOC, quantes=2)
+        genera.genera(self.db, None, quantes=2)
         ident = horaris.crea(self.cami.parent, 'Institut Nou', '2030-2031', origen=self.cami.stem)
         with closing(dades.obre(horaris.cami(self.cami.parent, ident))) as nou:
             self.assertFalse(nou.execute('select 1 from proposta').fetchone())

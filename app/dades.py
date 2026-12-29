@@ -1,4 +1,5 @@
 """La base de dades: un sol fitxer SQLite amb les dades bàsiques de l'horari."""
+import json
 import re
 import sqlite3
 from contextlib import closing
@@ -219,7 +220,9 @@ def esborra_bloc(db, nom):
         db.execute('delete from retoc where bloc=?', (nom,))
         db.execute('delete from carrec_fix where bloc=?', (nom,))
         db.execute('delete from anterior')  # potser era d'aquest bloc: ja no s'hi pot tornar
-        db.execute('delete from proposta where bloc is null or bloc=?', (nom,))
+        for ident, contingut in db.execute('select id, contingut from proposta').fetchall():
+            if nom in [g[0] for g in json.loads(contingut)['generat']]:
+                db.execute('delete from proposta where id=?', (ident,))
         _oblida(db, 'bloc', nom)
 
 
