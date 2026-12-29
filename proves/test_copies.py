@@ -339,9 +339,18 @@ class ProvesCopiesMalmeses(Base):
         self.assertEqual(self.fitxer(desada['nom']).read_bytes(), espatllat)
 
     def test_si_la_copia_no_s_acaba_de_fer_no_en_queda_cap_a_mitges(self):
-        with mock.patch.object(copies.os, 'replace', side_effect=OSError), self.assertRaises(OSError):
-            copies.fes(self.cami, 'manual')
-        self.assertEqual(list(copies.carpeta(self.cami).iterdir()), [])
+        def comprova():
+            with mock.patch.object(copies.os, 'replace', side_effect=OSError), self.assertRaises(OSError):
+                copies.fes(self.cami, 'manual')
+            self.assertEqual(list(copies.carpeta(self.cami).iterdir()), [])
+
+        comprova()
+        diari = self.cami.with_name(self.cami.name + '-journal')
+        diari.write_bytes(b'un diari')
+        with mock.patch.object(copies, '_corrupta', return_value=True):  # la còpia tal com està, amb el diari
+            comprova()
+        self.assertEqual(diari.read_bytes(), b'un diari')
+        diari.unlink()
 
 
 class ProvesServidorCopies(Base):

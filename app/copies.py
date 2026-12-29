@@ -145,6 +145,9 @@ def _copia(cami, desti, tal_com_es):
             with closing(sqlite3.connect(cami)) as origen, closing(sqlite3.connect(a_mitges)) as nova:
                 _aboca(origen, nova)
         os.replace(a_mitges, desti)
+    except BaseException:
+        _diari(desti).unlink(missing_ok=True)
+        raise
     finally:
         a_mitges.unlink(missing_ok=True)
 
