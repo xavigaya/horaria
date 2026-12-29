@@ -859,6 +859,7 @@
 "{0}: s'ha desfet l'últim moviment.": "{0}: se ha deshecho el último movimiento.",
 "{0}: {1}": "{0}: {1}",
 "{0}: {1} només es diferencien per les majúscules. Si són el mateix, deixa'n un i passa-hi les classes.": "{0}: {1} solo se diferencian por las mayúsculas. Si son el mismo, deja uno y pásale las clases.",
+"{0}: «{1}» no existeix, però encara surt a: {2}. Corregeix-ho allà o torna'l a crear.": "{0}: «{1}» no existe, pero todavía aparece en: {2}. Corrígelo allí o vuelve a crearlo.",
 "{0}–{1}. Abans es desa una còpia de seguretat.": "{0}–{1}. Antes se guarda una copia de seguridad.",
 "«{0}» es fa servir a la càrrega. Treu-ho abans d'allà.": "«{0}» se usa en la carga. Quítalo antes de ahí.",
 "«{0}» no pot canviar de bloc: hi ha un desdoblament (es treu a «Càrrega», «Hores per grup»).": "«{0}» no puede cambiar de bloque: hay un desdoblamiento (se quita en «Carga», «Horas por grupo»).",

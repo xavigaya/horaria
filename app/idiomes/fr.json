@@ -859,6 +859,7 @@
 "{0}: s'ha desfet l'últim moviment.": "{0} : le dernier déplacement a été annulé.",
 "{0}: {1}": "{0} : {1}",
 "{0}: {1} només es diferencien per les majúscules. Si són el mateix, deixa'n un i passa-hi les classes.": "{0} : {1}, seules les majuscules diffèrent. S'il s'agit du même code, n'en gardez qu'un et attribuez-lui les cours.",
+"{0}: «{1}» no existeix, però encara surt a: {2}. Corregeix-ho allà o torna'l a crear.": "{0} : « {1} » n'existe pas, mais apparaît encore dans : {2}. Corrigez-le à cet endroit ou recréez-le.",
 "{0}–{1}. Abans es desa una còpia de seguretat.": "{0}–{1}. Une copie de sauvegarde est faite avant.",
 "«{0}» es fa servir a la càrrega. Treu-ho abans d'allà.": "« {0} » est utilisé dans la charge. Retirez-le d'abord de là.",
 "«{0}» no pot canviar de bloc: hi ha un desdoblament (es treu a «Càrrega», «Hores per grup»).": "« {0} » ne peut pas changer de bloc : il y a un dédoublement (à retirer dans « Charge », « Heures par groupe »).",

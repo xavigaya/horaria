@@ -204,8 +204,11 @@ function pinta() {
     onclick: () => { pestanya = clau; $('cerca').value = ''; pinta(); },
   }, l.titol, el('span', {className: 'compte', textContent: delBloc(clau).length}))));
   $('explicacio').textContent = explicacio;
-  $('avisos-dades').replaceChildren(...dades.ambigus.map(({taula, codis}) => el('li', {
-    textContent: t`${LLISTES[taula].titol}: ${codis.join(', ')} només es diferencien per les majúscules. Si són el mateix, deixa'n un i passa-hi les classes.`})));
+  const avisos = [
+    ...dades.ambigus.map(({taula, codis}) => t`${LLISTES[taula].titol}: ${codis.join(', ')} només es diferencien per les majúscules. Si són el mateix, deixa'n un i passa-hi les classes.`),
+    ...dades.falten.map(({taula, codi, on}) => t`${LLISTES[taula]?.titol ?? t`Blocs`}: «${codi}» no existeix, però encara surt a: ${on.join(', ')}. Corregeix-ho allà o torna'l a crear.`),
+  ];
+  $('avisos-dades').replaceChildren(...avisos.map(textContent => el('li', {textContent})));
   $('plantilla').href = `/plantilla?taula=${pestanya}`;
 
   pintaTaula(pestanya, {

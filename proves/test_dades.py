@@ -334,6 +334,50 @@ class ProvesReferencies(Base):
         self.assertEqual(grups, {'1A': ('mati', None, []), '1D': ('mati', None, [])})
 
 
+class ProvesCodisQueFalten(Base):
+    """S'avisa del que apunta a un codi que ja no existeix, sense tocar-ho."""
+
+    def setUp(self):
+        super().setUp()
+        dades.afegeix_bloc(self.db, 'ESO')
+        with self.db:
+            dades.desa(self.db, 'professorat', {'codi': 'P1'}, 'nova')
+            dades.desa(self.db, 'grups', {'codi': '1A', 'bloc': 'ESO'}, 'nova')
+            dades.desa(self.db, 'materies', {'codi': 'MAT', 'bloc': 'ESO'}, 'nova')
+            dades.desa(self.db, 'aules', {'codi': 'A1'}, 'nova')
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': 'P1', 'hores': '1', 'aula': 'A1'})
+        carrega.desa(self.db, {'grup': '1A', 'materia': 'MAT', 'profs': '', 'hores': '1'})
+        sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '1', 'tots': True})
+
+    def test_si_tot_quadra_no_es_diu_res(self):
+        self.assertEqual(dades.tot(self.db)['falten'], [])
+
+    def test_es_diu_on_surten_i_no_es_toca_res(self):
+        with self.db:
+            self.db.execute("insert into carrega(grup, materia, profs, hores, repartiment, alhora, aula) "
+                            "values('9Z', 'XXX', 'P1, P9', 1, '', '', 'A9')")
+            self.db.execute("insert into carrec(codi, nom, hores, tipus) values('P9', 'Tutoria', 1, 'lectiva')")
+            self.db.execute("insert into prof_hores values('P9', 9)")
+            self.db.execute("insert into materia_vetada values('XXX', 0, 1), ('XXX', 0, 2)")
+            self.db.execute("insert into grup_config(codi, aula, origens) values('1A', 'A9', '9Z')")
+            self.db.execute("insert into reunio_fixa(nom, dia, franja, durada, tots, docents) values('Equip', 0, 1, 1, 0, 'P9')")
+            self.db.execute("insert into grups values('1B', '', 'Perdut')")
+        abans = list(self.db.iterdump())
+        self.assertEqual(dades.tot(self.db)['falten'], [
+            {'taula': 'bloc', 'codi': 'Perdut', 'on': ['Grups']},
+            {'taula': 'professorat', 'codi': 'P9', 'on': ['Assignacions', 'Hores per docent', 'Càrrecs', 'Reunions']},
+            {'taula': 'grups', 'codi': '9Z', 'on': ['Assignacions', 'Hores per grup']},
+            {'taula': 'materies', 'codi': 'XXX', 'on': ['Assignacions', 'Matèries a certes hores']},
+            {'taula': 'aules', 'codi': 'A9', 'on': ['Assignacions', 'Hores per grup']}])
+        self.assertEqual(list(self.db.iterdump()), abans)
+
+    def test_l_horari_ja_generat_es_historic_i_no_avisa(self):
+        with self.db:
+            self.db.execute("insert into sessio(bloc, dia, franja, grup, materia, profs, aula) "
+                            "values('ESO', 0, 1, '9Z', 'XXX', 'P9', 'A9')")
+        self.assertEqual(dades.tot(self.db)['falten'], [])
+
+
 class ProvesServidor(Base):
     def setUp(self):
         super().setUp()

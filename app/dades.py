@@ -275,10 +275,47 @@ def esborra(db, taula, codi):
                                (', '.join(o for o in origens if o != codi), fill))
 
 
+def _separa(text):
+    return [c.strip() for c in (text or '').split(',')]
+
+
+def falten(db):
+    """Els codis que ja no existeixen però encara surten en algun lloc. Només ho diu: no canvia res.
+
+    No mira l'horari generat, que és històric i ja es marca com a canviat, ni les franges esborrades, que tornen
+    si es recrea el número.
+    """
+    llocs = (  # llista, on surt, consulta
+        ('bloc', marca('Grups'), 'select bloc from grups'), ('bloc', marca('Matèries'), 'select bloc from materies'),
+        ('professorat', marca('Assignacions'), 'select profs from carrega'),
+        ('professorat', marca('Hores per docent'), 'select codi from prof_hores'),
+        ('professorat', marca('Càrrecs'), 'select codi from carrec union select codi from carrec_fix'),
+        ('professorat', marca('Desiderates'), 'select codi from desiderata'),
+        ('professorat', marca('Reunions'), 'select docents from reunio_fixa where not tots'),
+        ('grups', marca('Assignacions'), 'select grup from carrega'),
+        ('grups', marca('Hores per grup'), 'select codi from grup_config union select origens from grup_config'),
+        ('materies', marca('Assignacions'), 'select materia from carrega'),
+        ('materies', marca('Matèries a certes hores'), 'select materia from materia_vetada'),
+        ('aules', marca('Assignacions'), 'select aula from carrega'),
+        ('aules', marca('Hores per grup'), 'select aula from grup_config'),
+    )
+    existeixen = {taula: {c for c, in db.execute(f'select codi from {taula}')} for taula in CAMPS}
+    existeixen['bloc'] = set(blocs(db))
+    trobats = {}
+    for taula, on, consulta in llocs:
+        # El nom d'un bloc pot portar comes; els codis d'una llista van separats per comes.
+        escrits = {c for f, in db.execute(consulta) for c in ([f or ''] if taula == 'bloc' else _separa(f))}
+        for codi in sorted(escrits - existeixen[taula] - {''}):
+            trobats.setdefault(taula, {}).setdefault(codi, []).append(t(on))
+    return [{'taula': taula, 'codi': codi, 'on': on}
+            for taula, codis_ in trobats.items() for codi, on in sorted(codis_.items())]
+
+
 def tot(db):
     llistes = {
         taula: [dict(zip(camps, f)) for f in db.execute(f'select {",".join(camps)} from {taula} order by codi')]
         for taula, camps in CAMPS.items()
     }
     ambigus = [{'taula': taula, 'codis': formes} for taula in CAMPS for formes in codis(db, taula).ambigus()]
-    return {'blocs': blocs(db), 'blocs_eso': [b for b in blocs(db) if es_eso(b)], 'ambigus': ambigus, **llistes}
+    return {'blocs': blocs(db), 'blocs_eso': [b for b in blocs(db) if es_eso(b)], 'ambigus': ambigus,
+            'falten': falten(db), **llistes}
