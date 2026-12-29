@@ -14,15 +14,15 @@ from .idiomes import t
 MAXIM = 5
 
 
-def _signatura(sessions):
-    """On és cada classe, per saber si dos horaris són el mateix."""
-    return sorted(map(list, (s[1:9] for s in sessions)))
+def _signatura(horari):
+    """On és cada classe i cada càrrec posat a mà, per saber si dos horaris són el mateix."""
+    return sorted(list(s[1:9]) for s in horari['sessio']), sorted(list(c[1:]) for c in horari['carrec_fix'])
 
 
 def diferents(horaris):
     """Els horaris, sense els que surten repetits."""
     vistos = []
-    return [h for h in horaris if (s := _signatura(h['sessio'])) not in vistos and not vistos.append(s)]
+    return [h for h in horaris if (s := _signatura(h)) not in vistos and not vistos.append(s)]
 
 
 def _resum(db, blocs):
@@ -37,44 +37,48 @@ def _resum(db, blocs):
             'problemes': len(greus)}
 
 
-def prepara(db, bloc, horaris):
-    """[(horari, resum)] de l'horari d'ara, si n'hi ha, i de cada un dels nous. No canvia res."""
-    d_ara = anterior.d_ara(db, bloc)
-    tots = ([d_ara] if d_ara['generat'] else []) + horaris
-    resultat = []
+def _resums(db, horaris):
+    """El resum de cada horari, amb les regles, les guàrdies i els altres blocs tal com són ara. No canvia res."""
     with closing(sqlite3.connect(':memory:')) as prova:  # es posen un per un en una còpia, i es mira com queden
         db.backup(prova)
-        for horari in tots:
+        for horari in horaris:
             with prova:
                 anterior.posa(prova, horari)
-            resultat.append((horari, {'abans': horari is d_ara, **_resum(prova, [g[0] for g in horari['generat']])}))
-    return resultat
+            yield _resum(prova, _blocs(horari))
 
 
-def desa(db, preparades, empremta):
-    """Substitueix les propostes que hi havia. Qui la crida confirma els canvis.
+def _blocs(horari):
+    return [g[0] for g in horari['generat']]
+
+
+def desa(db, bloc, horaris, empremta):
+    """Substitueix les propostes que hi havia. La primera és l'horari d'ara, si n'hi ha. Qui la crida confirma els canvis.
 
     Els identificadors no es repeteixen: qui encara vegi les velles a la pantalla no en pot triar una de nova per error.
     """
     db.execute('delete from proposta')
+    d_ara = anterior.d_ara(db, bloc)
     db.executemany('insert into proposta values(?,?,?,?)',
-                   [(secrets.token_hex(8), json.dumps(horari, ensure_ascii=False), json.dumps(resum), empremta) for horari, resum in preparades])
+                   [(secrets.token_hex(8), json.dumps(horari, ensure_ascii=False), int(horari is d_ara), empremta)
+                    for horari in ([d_ara] if d_ara['generat'] else []) + horaris])
 
 
 def llista(db, bloc, empremta):
     """Les propostes on surt aquest bloc, o None. `empremta` diu, d'un bloc o de tots, amb quines dades es generaria ara."""
-    files = db.execute('select id, contingut, resum, empremta from proposta order by rowid').fetchall()
+    files = db.execute('select id, contingut, abans, empremta from proposta order by rowid').fetchall()
     if not files:
         return None
     horaris = [json.loads(f[1]) for f in files]
-    blocs = sorted({g[0] for h in horaris for g in h['generat']})
+    blocs = sorted({b for h in horaris for b in _blocs(h)})
     if bloc not in blocs:
         return None
     abast = horaris[0]['bloc']
-    ara = _signatura(anterior.d_ara(db, abast)['sessio'])
+    d_ara = anterior.d_ara(db, abast)
+    ara = _signatura(d_ara)
     return {'blocs': blocs, 'valides': files[-1][3] == empremta(db, abast),
-            'files': [{'id': f[0], 'quan': h['generat'][0][1], 'en_us': _signatura(h['sessio']) == ara, **json.loads(f[2])}
-                      for f, h in zip(files, horaris)]}
+            'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': _signatura(h) == ara,
+                       'sense': [b for b in _blocs(d_ara) if b not in _blocs(h)], **resum}  # els que es quedarien sense horari
+                      for f, h, resum in zip(files, horaris, _resums(db, horaris))]}
 
 
 def tria(db, ident, empremta):
@@ -88,4 +92,4 @@ def tria(db, ident, empremta):
         if fila[1] != empremta(db, horari['bloc']):
             raise Error(t('Les dades han canviat des que es van fer les propostes. Torna-les a generar.'))
         anterior.posa(db, horari)
-    return {'blocs': [g[0] for g in horari['generat']]}
+    return {'blocs': _blocs(horari)}

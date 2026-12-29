@@ -43,7 +43,7 @@ async function llegeixGenera() {
   $('atura').hidden = $('temps-genera').hidden = !generant;
   pintaComprovacio();
   pintaCanvis();
-  pintaPropostes();
+  llegeixPropostes(aquesta).catch(error => avisa(error.message, true));
   $('avisos-genera').replaceChildren(...generacio.avisos.map(textContent => el('li', {textContent})));
   $('resultat').hidden = !generat;
   if (generat) await pintaGraella();
@@ -66,8 +66,11 @@ function pintaComprovacio() {
 
 // Els horaris per triar, amb el millor de cada columna destacat. El primer pot ser el que ja hi havia.
 const COLUMNES_PROPOSTA = ['incompleixen', 'buides', 'guardies', 'problemes'];
-function pintaPropostes() {
-  const {propostes} = generacio;
+async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada una pot trigar una mica
+  const propostes = await demana(adreca('/api/propostes', {bloc: $('bloc').value}));
+  if (aquesta === peticio) pintaPropostes(propostes);
+}
+function pintaPropostes(propostes) {
   $('propostes').hidden = !propostes;
   if (!propostes) return;
   const {files, blocs, valides} = propostes;
@@ -81,9 +84,19 @@ function pintaPropostes() {
     el('td', {textContent: f.abans ? t`La que hi havia (${f.quan})` : t`Proposta ${i + (files[0].abans ? 0 : 1)}`}),
     ...COLUMNES_PROPOSTA.map(c => el('td', {className: f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
     el('td', {}, f.en_us ? el('span', {className: 'estat be', textContent: t`És l'horari d'ara`})
-      : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => posaProposta(f.id)})))));
+      : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => demanaPosar(f)})))));
 }
 
+function demanaPosar({id, sense}) {
+  if (!sense.length) return posaProposta(id);
+  dialeg({
+    titol: t`Posar aquesta proposta?`,
+    text: t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.`.trim(),
+    boto: t`Posa aquesta`,
+    perill: true,
+    fes: () => posaProposta(id),
+  });
+}
 async function posaProposta(id) {
   for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
   try {

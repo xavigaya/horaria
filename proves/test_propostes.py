@@ -8,7 +8,7 @@ from unittest import mock
 import openpyxl
 from test_genera import BLOC, CICLES, Escola
 
-from app import dades, desiderates, exporta, genera, horaris, motor, propostes, retocs, vistes
+from app import dades, desiderates, exporta, genera, horaris, motor, propostes, retocs, sense_grup, vistes
 
 
 @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
@@ -17,7 +17,7 @@ class ProvesPropostes(Escola):
         return sorted(self.db.execute('select * from sessio'))
 
     def llista(self, bloc=BLOC):
-        return vistes.estat(self.db, bloc)['propostes']
+        return propostes.llista(self.db, bloc, genera.empremta)
 
     def tria(self, ident):
         return propostes.tria(self.db, ident, genera.empremta)
@@ -65,6 +65,31 @@ class ProvesPropostes(Escola):
             self.assertEqual(f['incompleixen'], len([1 for x in desiderates.incompliments(self.db).values() for _ in x]))
             greus = {p['text'] for b in (BLOC, CICLES) for p in retocs.Horari(self.db, b).pendents() if not p['lleu']}
             self.assertEqual(f['problemes'], len(greus))
+
+    def test_els_numeros_segueixen_les_regles_d_ara(self):
+        genera.genera(self.db, BLOC, quantes=2)
+        sense_grup.desa_guardies(self.db, {'bloc': BLOC, 'docents': '0', 'maxim': '3'})
+        self.assertEqual({f['guardies'] for f in self.llista()['files']}, {0})
+        sense_grup.desa_guardies(self.db, {'bloc': BLOC, 'docents': '3', 'maxim': '0'})
+        ll = self.llista()
+        self.assertTrue(ll['valides'])  # les guàrdies es reparteixen després: les propostes continuen sent bones
+        self.assertTrue(all(f['guardies'] > 0 for f in ll['files']))
+
+    def test_diu_quins_blocs_es_quedarien_sense_horari(self):
+        genera.genera(self.db, BLOC)
+        genera.genera(self.db, None, quantes=2)
+        files = self.llista()['files']
+        self.assertEqual([f['sense'] for f in files], [[], [], []])
+        self.tria(files[1]['id'])  # ara també en tenen els cicles
+        self.assertEqual([f['sense'] for f in self.llista()['files']], [[CICLES], [], []])
+
+    def test_un_carrec_mogut_a_ma_tambe_fa_que_sigui_un_altre_horari(self):
+        genera.genera(self.db, BLOC)
+        genera.genera(self.db, BLOC, quantes=2)
+        self.assertTrue(self.llista()['files'][0]['en_us'])
+        with self.db:
+            self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P1', 'Tutoria', 0, 1, ?)", (BLOC,))
+        self.assertFalse(any(f['en_us'] for f in self.llista()['files']))
 
     def test_amb_dades_noves_ja_no_valen(self):
         genera.genera(self.db, BLOC, quantes=2)
@@ -129,9 +154,9 @@ class ProvesPropostes(Escola):
 
 class ProvesSenseMotor(Escola):
     def test_les_repetides_nomes_hi_surten_un_cop(self):
-        una = {'sessio': [(0, BLOC, 0, 1, '1A', 'MAT', 'P1', 'A1', 0, 0)]}
-        mateixa = {'sessio': [(9, BLOC, 0, 1, '1A', 'MAT', 'P1', 'A1', 0, 1)]}
-        altra = {'sessio': [(0, BLOC, 1, 1, '1A', 'MAT', 'P1', 'A1', 0, 0)]}
+        una = {'carrec_fix': [], 'sessio': [(0, BLOC, 0, 1, '1A', 'MAT', 'P1', 'A1', 0, 0)]}
+        mateixa = {'carrec_fix': [], 'sessio': [(9, BLOC, 0, 1, '1A', 'MAT', 'P1', 'A1', 0, 1)]}
+        altra = {'carrec_fix': [], 'sessio': [(0, BLOC, 1, 1, '1A', 'MAT', 'P1', 'A1', 0, 0)]}
         self.assertEqual(propostes.diferents([una, mateixa, altra]), [una, altra])
 
     def test_el_que_es_obligatori_es_distingeix(self):

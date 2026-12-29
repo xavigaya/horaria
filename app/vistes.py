@@ -1,5 +1,5 @@
 """Ensenya l'horari generat: l'estat d'un bloc, i les graelles per grup, docent, aula i guàrdies."""
-from . import anterior, carrega, comprova, desiderates, fixades, genera, motor, plantejament, propostes, regles, sense_grup
+from . import anterior, carrega, comprova, desiderates, fixades, motor, plantejament, regles, sense_grup
 from .dades import Error
 from .idiomes import t
 
@@ -45,7 +45,6 @@ def estat(db, bloc):
     return {'retocats': retocats, 'disponible': bool(motor.troba_fet()), 'generat': generat, 'codis': codis(db, bloc), 'avisos': avisos,
             'comprovacio': comprova.punts(db, bloc),
             'fixades': fixades.quantes(db, bloc), 'canvis': anterior.canvis(db, bloc) if fila else None,
-            'propostes': propostes.llista(db, bloc, genera.empremta),
             'regles': regles.regles(db), 'travessa': regles.travessa_esbarjo(db, bloc),
             'guardies': {'docents': sense_grup.demanades(db, bloc), 'maxim': sense_grup.maxim(db),
                          'falten': sum(1 for b, _, _ in mancances if b == bloc)},

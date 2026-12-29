@@ -230,7 +230,6 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quante
         horari['generat'] = [(b, inici.strftime('%d/%m/%Y %H:%M'), int(sense_forats), '', 0) for b in blocs]
     if quantes > 1:
         horaris = propostes.diferents(horaris)
-        preparades = propostes.prepara(db, bloc, horaris)
     with db:
         # A partir d'aquí ningú més no pot desar res fins que s'acabi; consultar, sí.
         db.execute('begin immediate')
@@ -242,7 +241,7 @@ def genera(db, bloc=None, sense_forats=True, segons=SEGONS, control=None, quante
         for horari in horaris:
             horari['generat'] = [(b, quan, forats, empremtes[b], 0) for b, quan, forats, _, _ in horari['generat']]
         if quantes > 1:
-            propostes.desa(db, preparades, empremta(db, bloc))
+            propostes.desa(db, bloc, horaris, empremta(db, bloc))
         else:
             anterior.posa(db, horaris[0])
         control.acaba()  # l'últim de tot: si s'ha aturat, es desfà el que s'acaba d'escriure
