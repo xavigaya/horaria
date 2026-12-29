@@ -93,7 +93,7 @@ def llista(db, bloc, empremta):
     files = db.execute('select id, contingut, abans, empremta from proposta where bloc is null or bloc=? order by rowid', (bloc,)).fetchall()
     if not files:
         return None
-    horaris = [json.loads(f[1]) for f in files]
+    horaris = [anterior.vigent(db, json.loads(f[1])) for f in files]
     blocs = sorted({b for h in horaris for b in _blocs(h)})
     generats = sorted({b for f, h in zip(files, horaris) if not f[2] for b in _blocs(h)})  # sense els que ja no tenen classes
     abast = horaris[0]['bloc']

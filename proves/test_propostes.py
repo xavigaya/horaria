@@ -147,6 +147,7 @@ class ProvesPropostes(Escola):
         if self.llista()['valides']:
             self.tria(files[1]['id'])
             self.tria(files[0]['id'])
+            self.assertTrue(self.llista()['files'][0]['en_us'])
         self.assertIsNone(self.db.execute('select 1 from carrec_fix').fetchone())
 
     def test_un_bloc_que_ja_no_te_assignacions_no_atura_la_consulta(self):

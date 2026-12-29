@@ -45,16 +45,21 @@ def _llegeix(db):
     return (json.loads(fila[0]), hashlib.sha256(fila[0].encode()).hexdigest()[:16]) if fila else (None, '')
 
 
+def vigent(db, horari):
+    """L'horari sense els càrrecs que, des que es va desar, s'han esborrat o han canviat de nom."""
+    carrecs = set(db.execute('select codi, nom from carrec'))
+    return {**horari, 'carrec_fix': [c for c in horari['carrec_fix'] if tuple(c[1:3]) in carrecs]}
+
+
 def posa(db, horari):
     """Substitueix l'horari d'ara per aquest, i el d'ara queda com a anterior. Qui la crida confirma els canvis."""
+    horari = vigent(db, horari)
     desa(db, horari['bloc'])
     esborra(db, horari['bloc'])
     nous = {}  # (taula, número de fila d'abans) → el d'ara, perquè encara es puguin desfer els retocs
     for taula in ('sessio', 'carrec_fix'):
         camps = CAMPS[taula][1:]
         for ident, *valors in horari[taula]:
-            if taula == 'carrec_fix' and not db.execute('select 1 from carrec where codi=? and nom=?', valors[:2]).fetchone():
-                continue  # mentrestant s'ha esborrat o ha canviat de nom: no torna
             nous[taula, ident] = db.execute(f'insert into {taula}({", ".join(camps)}) values({",".join("?" * len(camps))})',
                                             valors).lastrowid
     db.executemany('insert into generat(bloc, quan, sense_forats, empremta, retocat) values(?,?,?,?,?)', horari['generat'])
