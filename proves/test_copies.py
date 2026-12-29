@@ -440,10 +440,16 @@ class ProvesServidorCopies(Base):
         self.assertEqual(amb_diari.read_bytes(), abans)
         self.assertTrue(Path(f'{amb_diari}-journal').exists())
 
-    def test_un_horari_ocupat_no_es_malmes(self):
+    def test_un_horari_ocupat_no_es_malmes_i_es_mira_un_sol_cop(self):
         copies.fes(self.cami, 'manual')
-        with mock.patch.object(horaris, '_llegeix', side_effect=sqlite3.OperationalError('ocupat')):
+        with mock.patch.object(horaris, '_llegeix', side_effect=sqlite3.OperationalError('ocupat')) as llegeix:
             self.assertEqual(json.loads(self.llegeix('/api/horaris')), [])
+        self.assertEqual(llegeix.call_count, 1)
+
+    def test_una_copia_amb_una_data_impossible_no_fa_nosa(self):
+        nom = copies.fes(self.cami, 'manual')
+        (copies.carpeta(self.cami) / '20261301-080000-000000-manual.db').write_bytes(b'')
+        self.assertEqual([c['nom'] for c in copies.llista(self.cami)], [nom])
 
     def test_la_llista_diu_quines_estan_malmeses(self):
         self.envia('/api/copia?h=prova', {})

@@ -45,19 +45,6 @@ def etiqueta(fitxer):
     return ' · '.join(x for x in (horari['institut'], horari['curs']) if x) or fitxer.stem
 
 
-def llista(carpeta):
-    horaris = []
-    for fitxer in sorted(carpeta.glob('*.db')):
-        if _ID.match(fitxer.stem):
-            try:
-                horari = _llegeix(fitxer)
-            except sqlite3.Error:
-                continue
-            if horari:
-                horaris.append(horari)
-    return sorted(horaris, key=lambda h: (h['curs'], h['institut'].casefold()), reverse=True)
-
-
 def _primera_copia_bona(fitxer):
     """El que diu la còpia més nova que ara es pugui llegir, o None."""
     for c in copies.llista(fitxer):
@@ -70,23 +57,28 @@ def _primera_copia_bona(fitxer):
     return None
 
 
-def malmesos(carpeta):
-    """Els horaris que ja no es poden llegir però tenen alguna còpia bona, amb el nom que hi consta."""
-    trobats = []
+def tots(carpeta):
+    """Els horaris que hi ha, i els malmesos: els que no es poden llegir però tenen alguna còpia bona."""
+    bons, malmesos = [], []
     for fitxer in sorted(carpeta.glob('*.db')):
         if not _ID.match(fitxer.stem):
             continue
         try:
-            if _llegeix(fitxer):
-                continue
+            horari = _llegeix(fitxer)
         except sqlite3.Error as e:
-            if not copies.es_corrupcio(e):
+            if not copies.es_corrupcio(e):  # agafat o sense permís: no vol dir que estigui malament
                 continue
-        de_la_copia = _primera_copia_bona(fitxer)
-        if de_la_copia:
-            trobats.append({'id': fitxer.stem, 'institut': de_la_copia['institut'] or fitxer.stem,
-                            'curs': de_la_copia['curs'], 'malmes': True})
-    return trobats
+            horari = None
+        if horari:
+            bons.append(horari)
+        elif de_la_copia := _primera_copia_bona(fitxer):
+            malmesos.append({'id': fitxer.stem, 'institut': de_la_copia['institut'] or fitxer.stem,
+                             'curs': de_la_copia['curs'], 'malmes': True})
+    return sorted(bons, key=lambda h: (h['curs'], h['institut'].casefold()), reverse=True), malmesos
+
+
+def llista(carpeta):
+    return tots(carpeta)[0]
 
 
 def _revisa(carpeta, institut, curs, excepte=None):

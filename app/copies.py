@@ -40,7 +40,10 @@ def llista(cami):
     for fitxer in sorted(carpeta(cami).glob('*.db'), reverse=True):
         trobat = _NOM.match(fitxer.name)
         if trobat:
-            quan = datetime.datetime.strptime(trobat[1], _FORMAT)
+            try:
+                quan = datetime.datetime.strptime(trobat[1], _FORMAT)
+            except ValueError:  # una data que no existeix: aquest fitxer no l'ha fet el programa
+                continue
             copies.append({'nom': fitxer.name, 'data': quan.strftime('%d/%m/%Y %H:%M:%S'),
                            'motiu': trobat[2], 'explicacio': t(MOTIUS[trobat[2]])})
     return copies
