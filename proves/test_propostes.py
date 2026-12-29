@@ -19,8 +19,8 @@ class ProvesPropostes(Escola):
     def llista(self, bloc=BLOC):
         return propostes.llista(self.db, bloc, genera.empremta)
 
-    def tria(self, ident):
-        return propostes.tria(self.db, ident, genera.empremta)
+    def tria(self, ident, sense=()):
+        return propostes.tria(self.db, ident, list(sense), genera.empremta)
 
     def test_no_canvia_res_fins_que_se_n_tria_una(self):
         self.assertIsNone(self.llista())
@@ -80,8 +80,14 @@ class ProvesPropostes(Escola):
         genera.genera(self.db, None, quantes=2)
         files = self.llista()['files']
         self.assertEqual([f['sense'] for f in files], [[], [], []])
+        self.assertEqual([f['falten'] for f in files], [[CICLES], [], []])
         self.tria(files[1]['id'])  # ara també en tenen els cicles
         self.assertEqual([f['sense'] for f in self.llista()['files']], [[CICLES], [], []])
+        d_ara = self.sessions()
+        with self.assertRaisesRegex(dades.Error, 'uns altres blocs'):  # confirmat des d'una pantalla antiga
+            self.tria(files[0]['id'])
+        self.assertEqual(self.sessions(), d_ara)
+        self.assertEqual(self.tria(files[0]['id'], [CICLES]), {'blocs': [BLOC]})
 
     def test_un_carrec_mogut_a_ma_tambe_fa_que_sigui_un_altre_horari(self):
         genera.genera(self.db, BLOC)

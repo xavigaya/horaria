@@ -87,7 +87,7 @@ NOMS_DE_CAMP = marca({
     'trimestre': 'trimestre', 'tipus': 'tipus', 'resultat': 'resultat', 'idioma': 'idioma', 'segons': 'segons',
     'taula': 'taula', 'llista': 'llista', 'fitxer': 'fitxer', 'repartiment': 'repartiment', 'alhora': 'alhora',
     'inici': 'inici', 'final': 'final', 'valor': 'valor', 'blocs': 'blocs', 'soltes': 'ja no hi són',
-    'quantes': 'propostes demanades', 'propostes': 'propostes fetes', 'avisa': 'avisa',
+    'quantes': 'propostes demanades', 'propostes': 'propostes fetes', 'sense': 'blocs que es queden sense horari', 'avisa': 'avisa',
     'repetides': 'sessions repetides', 'incompleixen': 'desiderates sense complir', 'institut': 'institut', 'origen': 'origen',
 })
 
@@ -451,7 +451,7 @@ class Peticio(BaseHTTPRequestHandler):
             return anterior.torna(db, x.get('clau'))
         if ruta == '/api/proposta':
             copies.fes(cami, 'canviar')
-            return propostes.tria(db, x.get('id'), genera.empremta)
+            return propostes.tria(db, x.get('id'), x.get('sense', []), genera.empremta)
         if ruta == '/api/genera':
             inici = time.monotonic()
             try:

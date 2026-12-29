@@ -51,6 +51,11 @@ def _blocs(horari):
     return [g[0] for g in horari['generat']]
 
 
+def _sense(d_ara, horari):
+    """Els blocs que ara tenen horari i, amb aquest, es quedarien sense."""
+    return [b for b in _blocs(d_ara) if b not in _blocs(horari)]
+
+
 def desa(db, bloc, horaris, empremta):
     """Substitueix les propostes que hi havia. La primera és l'horari d'ara, si n'hi ha. Qui la crida confirma els canvis.
 
@@ -77,12 +82,15 @@ def llista(db, bloc, empremta):
     ara = _signatura(d_ara)
     return {'blocs': blocs, 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': _signatura(h) == ara,
-                       'sense': [b for b in _blocs(d_ara) if b not in _blocs(h)], **resum}  # els que es quedarien sense horari
+                       'sense': _sense(d_ara, h), 'falten': [b for b in blocs if b not in _blocs(h)], **resum}
                       for f, h, resum in zip(files, horaris, _resums(db, horaris))]}
 
 
-def tria(db, ident, empremta):
-    """Posa una proposta. L'horari que hi havia passa a ser l'anterior."""
+def tria(db, ident, sense, empremta):
+    """Posa una proposta. L'horari que hi havia passa a ser l'anterior.
+
+    `sense` són els blocs que, segons el que s'ha ensenyat, es quedaran sense horari. Si ara en són uns altres, no es fa.
+    """
     with db:
         db.execute('begin immediate')
         fila = db.execute('select contingut, empremta from proposta where id=?', (ident,)).fetchone()
@@ -91,5 +99,7 @@ def tria(db, ident, empremta):
         horari = json.loads(fila[0])
         if fila[1] != empremta(db, horari['bloc']):
             raise Error(t('Les dades han canviat des que es van fer les propostes. Torna-les a generar.'))
+        if _sense(anterior.d_ara(db, horari['bloc']), horari) != sense:
+            raise Error(t('Mentrestant l\'horari ha canviat i es quedarien sense horari uns altres blocs. Torna-ho a mirar.'))
         anterior.posa(db, horari)
     return {'blocs': _blocs(horari)}

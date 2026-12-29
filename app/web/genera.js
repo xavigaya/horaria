@@ -78,29 +78,32 @@ function pintaPropostes(propostes) {
   $('propostes-nota').textContent = valides
     ? t`De: ${blocs.join(', ')}. A tot arreu, com menys, millor. Posa'n una i mira-la; després en pots posar una altra.`
     : t`Les dades han canviat des que es van fer les propostes. Torna-les a generar.`;
-  const millor = Object.fromEntries(COLUMNES_PROPOSTA.map(c => [c, Math.min(...files.map(f => f[c]))]));
+  // Un horari al qual falta algun bloc té menys de tot, però no és millor: no es compara.
+  const senceres = files.filter(f => !f.falten.length);
+  const millor = Object.fromEntries(COLUMNES_PROPOSTA.map(c => [c, Math.min(...senceres.map(f => f[c]))]));
   const generant = generants.has(horari);
   $('files-propostes').replaceChildren(...files.map((f, i) => el('tr', {className: f.en_us ? 'en-us' : ''},
-    el('td', {textContent: f.abans ? t`La que hi havia (${f.quan})` : t`Proposta ${i + (files[0].abans ? 0 : 1)}`}),
-    ...COLUMNES_PROPOSTA.map(c => el('td', {className: f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
+    el('td', {textContent: f.abans ? t`La que hi havia (${f.quan})` : t`Proposta ${i + (files[0].abans ? 0 : 1)}`},
+      f.falten.length ? el('div', {className: 'nota', textContent: t`No es pot comparar: hi falta ${f.falten.join(', ')}`}) : ''),
+    ...COLUMNES_PROPOSTA.map(c => el('td', {className: !f.falten.length && f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
     el('td', {}, f.en_us ? el('span', {className: 'estat be', textContent: t`És l'horari d'ara`})
       : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => demanaPosar(f)})))));
 }
 
 function demanaPosar({id, sense}) {
-  if (!sense.length) return posaProposta(id);
+  if (!sense.length) return posaProposta(id, sense);
   dialeg({
     titol: t`Posar aquesta proposta?`,
     text: t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.`.trim(),
     boto: t`Posa aquesta`,
     perill: true,
-    fes: () => posaProposta(id),
+    fes: () => posaProposta(id, sense),
   });
 }
-async function posaProposta(id) {
+async function posaProposta(id, sense) {
   for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
   try {
-    await envia('/api/proposta', JSON.stringify({id}));
+    await envia('/api/proposta', JSON.stringify({id, sense}));
     opcionsDe = '';
     avisa(t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`);
   } catch (error) {
