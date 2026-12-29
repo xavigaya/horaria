@@ -108,6 +108,7 @@
 "Aquestes hores no són vàlides.": "Ces heures ne sont pas valides.",
 "Ara": "Maintenant",
 "Ara no s'ha pogut mirar. Es tornarà a provar.": "Vérification impossible pour le moment. Un nouvel essai aura lieu.",
+"Ara s'està generant aquest horari. Espera que acabi, o atura-ho, i torna-ho a provar.": "Cet emploi du temps est en cours de génération. Attendez la fin, ou arrêtez-la, puis réessayez.",
 "Assignacions": "Affectations",
 "Assignacions per revisar (de tots els blocs)": "Affectations à vérifier (tous les blocs)",
 "Assignacions sense aula": "Affectations sans salle",

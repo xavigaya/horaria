@@ -108,6 +108,7 @@
 "Aquestes hores no són vàlides.": "These hours are not valid.",
 "Ara": "Now",
 "Ara no s'ha pogut mirar. Es tornarà a provar.": "It could not be checked now. It will be tried again.",
+"Ara s'està generant aquest horari. Espera que acabi, o atura-ho, i torna-ho a provar.": "This timetable is being generated right now. Wait for it to finish, or stop it, and try again.",
 "Assignacions": "Assignments",
 "Assignacions per revisar (de tots els blocs)": "Assignments to review (all blocks)",
 "Assignacions sense aula": "Assignments without a room",

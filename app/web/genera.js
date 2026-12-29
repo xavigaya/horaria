@@ -11,6 +11,7 @@ let peticio = 0;  // per descartar respostes d'una tria anterior
 async function llegeixGenera() {
   const aquesta = ++peticio;
   const bloc = $('bloc').value;
+  aparcaPropostes();
   const resposta = await demana(adreca('/api/genera', {bloc}));
   if (aquesta !== peticio) return;
   generacio = resposta;
@@ -67,12 +68,14 @@ function pintaComprovacio() {
 // Els horaris per triar, amb el millor de cada columna destacat. El primer pot ser el que ja hi havia.
 const COLUMNES_PROPOSTA = ['incompleixen', 'buides', 'guardies', 'problemes'];
 let propostesDe = '';
-async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada una pot trigar una mica
-  // Mentre arriben, les que es veuen poden ser d'un altre bloc o d'abans: no se'n pot posar cap.
+// Mentre se'n llegeixen d'altres o es genera, de les que es veuen no se'n pot posar cap: poden ser d'un altre bloc.
+function aparcaPropostes() {
   const de = `${horari} ${$('bloc').value}`;
   if (de !== propostesDe) $('propostes').hidden = true;
   propostesDe = de;
   for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
+}
+async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada una pot trigar una mica
   const propostes = await demana(adreca('/api/propostes', {bloc: $('bloc').value}));
   if (aquesta === peticio) pintaPropostes(propostes);
 }
@@ -442,6 +445,7 @@ async function generaHorari(tots) {
   const bloc = $('bloc').value;
   const obert = horari;
   generants.add(obert);
+  aparcaPropostes();
   $('genera').disabled = $('genera-tot').disabled = true;
   $('genera').textContent = t`Generant…`;
   $('error-genera').textContent = $('temps-genera').textContent = '';

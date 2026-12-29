@@ -6,6 +6,7 @@ import datetime
 import http.client
 import json
 import re
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -23,6 +24,9 @@ def _llegeix(carpeta):
     except (OSError, ValueError):
         desat = {}
     return desat if isinstance(desat, dict) else {}
+
+
+_desant = threading.Lock()  # el servidor atén diverses peticions alhora
 
 
 def _desa(carpeta, valors):
@@ -56,8 +60,9 @@ def estat(carpeta, ara_mateix=False):
         if trobada:  # sense connexió, val la que ja se sabia i es torna a mirar la propera vegada
             versio = trobada
             # Si mentre es mirava s'ha desactivat, no es torna a activar.
-            if _llegeix(carpeta).get('avisa') is True:
-                _desa(carpeta, {'avisa': True, 'quan': avui, 'versio': versio})
+            with _desant:
+                if _llegeix(carpeta).get('avisa') is True:
+                    _desa(carpeta, {'avisa': True, 'quan': avui, 'versio': versio})
         elif ara_mateix:
             versio = ''
     bona = bool(_VERSIO.fullmatch(versio))
@@ -66,5 +71,6 @@ def estat(carpeta, ara_mateix=False):
 
 def activa(carpeta, avisa):
     """Activa o desactiva l'avís. En activar-lo, es mira de seguida."""
-    _desa(carpeta, {'avisa': bool(avisa)})
+    with _desant:
+        _desa(carpeta, {'avisa': bool(avisa)})
     return estat(carpeta, ara_mateix=True)

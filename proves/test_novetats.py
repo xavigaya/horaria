@@ -53,6 +53,12 @@ class ProvesNovetats(unittest.TestCase):
         self.resposta = 'https://github.com/xavigaya/horaria/releases/tag/v0.13.0'
         self.assertEqual((self.nova(), len(self.demanat)), ('', 2))  # ja és la que hi ha
 
+    def test_si_es_desactiva_mentre_es_mira_queda_desactivat(self):
+        novetats.activa(self.carpeta, True)
+        with mock.patch.object(novetats, 'ultima', lambda: novetats._desa(self.carpeta, {'avisa': False}) or '99.1.0'):
+            novetats.estat(self.carpeta, ara_mateix=True)
+        self.assertFalse(novetats.estat(self.carpeta)['avisa'])
+
     def test_compara_els_numeros_i_no_les_lletres(self):
         for publicada, esperada in (('0.9.2', ''), ('0.13.0', ''), ('0.13.10', '0.13.10'), ('1.0.0', '1.0.0')):
             self.resposta = f'https://github.com/xavigaya/horaria/releases/tag/v{publicada}'
