@@ -404,7 +404,7 @@ Las horas de cargo se mueven igual, pero solo desde la vista **por docente**. La
 
 ### Problemas pendientes
 
-Arriba está la lista de todo lo que el horario del bloque no cumple, venga de un retoque o no. Haz clic en un problema para verlo marcado en rojo. Desaparece solo cuando se resuelve. La lista se puede descargar en Excel.
+Arriba está la lista de todo lo que el horario del bloque no cumple, venga de un retoque o no. Haz clic en un problema para verlo en el horario: en **rojo**, lo que hay que resolver; en **naranja**, las desideratas no obligatorias que no se cumplen. Desaparece solo cuando se resuelve. La lista se puede descargar en Excel.
 
 ---
 
@@ -471,7 +471,7 @@ El programa las hace solo al abrirse y antes de importar, generar, modificar, bo
 
 - **Haz una copia ahora:** antes de un cambio importante.
 - **Recupera:** vuelve a los datos de ese momento, también los códigos de iEduca y las fechas de los trimestres. Solo se mantienen el instituto y el curso de ahora. Antes, se guarda una copia de cómo están ahora.
-- **Descarga los datos:** baja el horario entero en un archivo `.db`.
+- **Descarga los datos:** baja el horario entero en un archivo `.db`. El nombre lleva la fecha y la hora; el de «Descárgalo todo (Excel)», también.
 
 Si una copia sale como **Dañada**, su archivo se ha estropeado y no se puede recuperar. Usa la de antes o la de después. El programa no la borra, y el resto de copias siguen sirviendo.
 

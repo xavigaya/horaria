@@ -404,7 +404,7 @@ Les hores de càrrec es mouen igual, però només des de la vista **per docent**
 
 ### Problemes pendents
 
-A dalt hi ha la llista de tot el que l'horari del bloc no compleix, vingui d'un retoc o no. Clica un problema per veure'l marcat en vermell. Desapareix sol quan es resol. La llista es pot descarregar en Excel.
+A dalt hi ha la llista de tot el que l'horari del bloc no compleix, vingui d'un retoc o no. Clica un problema per veure'l a l'horari: en **vermell**, el que cal resoldre; en **taronja**, les desiderates no obligatòries que no es compleixen. Desapareix sol quan es resol. La llista es pot descarregar en Excel.
 
 ---
 
@@ -471,7 +471,7 @@ El programa en fa soles en obrir-se i abans d'importar, generar, modificar, esbo
 
 - **Fes una còpia ara:** abans d'un canvi important.
 - **Recupera:** torna a les dades d'aquell moment, també els codis d'iEduca i les dates dels trimestres. Només es mantenen l'institut i el curs d'ara. Abans, es desa una còpia de com estan ara.
-- **Descarrega les dades:** baixa l'horari sencer en un fitxer `.db`.
+- **Descarrega les dades:** baixa l'horari sencer en un fitxer `.db`. El nom porta la data i l'hora; el de «Descarrega-ho tot (Excel)», també.
 
 Si una còpia surt com a **Malmesa**, el seu fitxer s'ha espatllat i no es pot recuperar. Fes servir la d'abans o la de després. El programa no l'esborra, i la resta de còpies continuen servint.
 

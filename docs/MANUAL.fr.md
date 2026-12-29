@@ -406,7 +406,7 @@ Les heures de fonction se déplacent de la même façon, mais seulement dans la 
 
 ### Problèmes en suspens
 
-En haut se trouve la liste de tout ce que l'emploi du temps du bloc ne respecte pas, que cela vienne d'une retouche ou non. Cliquez sur un problème pour le voir marqué en rouge. Il disparaît tout seul quand il est résolu. La liste peut être téléchargée en Excel.
+En haut se trouve la liste de tout ce que l'emploi du temps du bloc ne respecte pas, que cela vienne d'une retouche ou non. Cliquez sur un problème pour le voir dans l'emploi du temps : en **rouge**, ce qu'il faut résoudre ; en **orange**, les vœux non obligatoires qui ne sont pas respectés. Il disparaît tout seul quand il est résolu. La liste peut être téléchargée en Excel.
 
 ---
 
@@ -473,7 +473,7 @@ Le programme en fait tout seul à l'ouverture et avant d'importer, générer, mo
 
 - **Faire une copie maintenant :** avant un changement important.
 - **Restaurer :** revient aux données de ce moment, y compris les codes d'iEduca et les dates des trimestres. Seuls l'établissement et l'année actuels sont conservés. Avant, une copie de l'état actuel est enregistrée.
-- **Télécharger les données :** télécharge l'emploi du temps entier dans un fichier `.db`.
+- **Télécharger les données :** télécharge l'emploi du temps entier dans un fichier `.db`. Le nom contient la date et l'heure ; celui de « Tout télécharger (Excel) » aussi.
 
 Si une copie apparaît comme **Endommagée**, son fichier est abîmé et ne peut pas être restauré. Utilisez celle d'avant ou celle d'après. Le programme ne la supprime pas, et les autres copies restent utilisables.
 

@@ -344,13 +344,14 @@ class Horari:
         """Tot el que ara mateix no compleix l'horari del bloc, vingui o no d'un retoc.
 
         Cada problema diu el text, a quina vista s'ensenya, i els grups, docents i hores que s'han de marcar.
+        `lleu` vol dir que només és una petició no obligatòria: es marca amb un color menys greu.
         """
         llista = {}  # text → problema
 
-        def apunta(text, hores, grups=(), docents=(), vista=None):
+        def apunta(text, hores, grups=(), docents=(), vista=None, lleu=False):
             vista = vista or ('grup' if grups else 'docent')
             llista.setdefault(text, {
-                'text': text, 'vista': vista, 'codi': (grups if vista == 'grup' else docents)[0],
+                'text': text, 'lleu': lleu, 'vista': vista, 'codi': (grups if vista == 'grup' else docents)[0],
                 'grups': _sense_repetits(grups), 'docents': _sense_repetits(docents),
                 'caselles': [[dia, self.nums[pos]] for dia, pos in sorted(set(hores))]})
 
@@ -429,7 +430,8 @@ class Horari:
                 for titol, _ in self.reunions.get(p, {}).get((dia, num), ()):
                     apunta(t('{0} té «{1}» i el càrrec {2} alhora, {3}.', qui, sense_grup.nom_reunio(titol), nom, quan), [hora], (), [p])
                 if (dia, num) in self.demanades.get(p, ()):
-                    apunta(t('{0} té el càrrec {1} en una hora que ha demanat lliure, {2}.', qui, nom, quan), [hora], (), [p])
+                    apunta(t('{0} té el càrrec {1} en una hora que ha demanat lliure, {2}.', qui, nom, quan), [hora], (), [p],
+                           lleu=(dia, num) not in self.obligades.get(p, ()))
 
     def _desiderates(self, apunta, obligatories):
         classes = {}  # docent → {(dia, número de franja): és d'aquest bloc}
@@ -444,7 +446,7 @@ class Horari:
                 if obligatoria == obligatories and any(classes[p][h] for h in xoquen):
                     quina = t('desiderata obligatòria') if obligatoria else t('desiderata')
                     apunta(t('{0}: no es compleix la {1} «{2}».', regles.qui(p, self.noms), quina, text),
-                           [(dia, self.nums.index(num)) for dia, num in xoquen], (), [p])
+                           [(dia, self.nums.index(num)) for dia, num in xoquen], (), [p], lleu=not obligatoria)
 
     def _partides_i_repetides(self, apunta):
         """Sessions de més d'una hora trencades, i dues sessions d'una matèria el mateix dia."""

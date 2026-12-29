@@ -513,6 +513,12 @@ class ProvesServidorCopies(Base):
         self.assertEqual(recordatori()['dies'], 13)
         self.assertEqual(copies.llista(self.cami), [])  # l'anotació no es confon amb cap còpia
 
+    def test_les_copies_descarregades_porten_la_data_i_l_hora(self):
+        for cami, final in (('/copia?h=prova', r'\.db'), ('/exporta?h=prova&llista=tot', r'_.+\.xlsx')):
+            with self.subTest(cami), urllib.request.urlopen(self.adreca + cami) as resposta:
+                self.assertRegex(resposta.headers['Content-Disposition'],
+                                 r'filename="prova_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d' + final + '"')
+
     def test_descarregar_les_dades(self):
         self.assertTrue(self.llegeix('/copia?h=prova').startswith(b'SQLite format 3'))
 

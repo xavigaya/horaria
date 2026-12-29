@@ -7,6 +7,7 @@
   --accent: #3552d6;
   --accent-suau: #eef1fd;
   --vermell: #b3261e;
+  --taronja: #e08600;
   --xinxeta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h6l-1 6 4 4H6l4-4zM12 14v6'/%3E%3C/svg%3E");
 }
 * { box-sizing: border-box; }
@@ -123,6 +124,7 @@ button:disabled { cursor: default; color: #a3a8b3; background: transparent; }
 .avisos { margin: .35rem 0; padding: 0; list-style: none; color: #8a5300; font-size: .85rem; flex: none;
   max-height: 5.5rem; overflow-y: auto; }
 .avisos:empty { display: none; }
+.avisos .greu { color: var(--vermell); }
 .compte { margin-left: .5rem; padding: 0 .45rem; border-radius: 1rem; background: var(--accent-suau); color: var(--accent); font-size: .8rem; }
 
 /* Taules */
@@ -245,6 +247,8 @@ dialog:has(.desiderata) { width: 52rem; }
 .retoc .classe.fixa { background: var(--fons); }
 .retoc td.problema { background: #fbe9e7; box-shadow: inset 0 0 0 2px var(--vermell); }
 .retoc td.problema .classe { background: #fbe9e7; }
+.retoc td.problema.lleu { background: #fff3de; box-shadow: inset 0 0 0 2px var(--taronja); }
+.retoc td.problema.lleu .classe { background: #fff3de; }
 .retoc td.desti { cursor: pointer; }
 .retoc td.desti.be { background: #e3f4e6; }
 .retoc td.desti.avis { background: #fcecc9; }
@@ -259,6 +263,7 @@ dialog:has(.desiderata) { width: 52rem; }
 #ajuda-retoc { flex: 1 1 14rem; }
 #llista-pendents li { border-bottom: 1px solid var(--vora); }
 #llista-pendents button { width: 100%; text-align: left; color: var(--vermell); font-size: .9rem; }
+#llista-pendents button.lleu { color: #8f5600; }
 
 /* Registre */
 #files-registre td { vertical-align: top; }

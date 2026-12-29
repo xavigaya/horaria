@@ -406,7 +406,7 @@ Role hours are moved in the same way, but only from the **by teacher** view. Cov
 
 ### Pending problems
 
-At the top is the list of everything the block's timetable does not meet, whether or not it comes from an adjustment. Click a problem to see it marked in red. It disappears by itself when solved. The list can be downloaded as an Excel file.
+At the top is the list of everything the block's timetable does not meet, whether or not it comes from an adjustment. Click a problem to see it in the timetable: in **red**, what needs solving; in **orange**, preferences that are not mandatory and are not met. It disappears by itself when solved. The list can be downloaded as an Excel file.
 
 ---
 
@@ -473,7 +473,7 @@ The program makes them automatically when it opens and before importing, generat
 
 - **Back up now:** before an important change.
 - **Restore:** goes back to the data of that moment, including the iEduca codes and the term dates. Only the current school and year are kept. A backup of the current state is saved first.
-- **Download the data:** gets the whole timetable in a `.db` file.
+- **Download the data:** gets the whole timetable in a `.db` file. The name includes the date and time; so does “Download everything (Excel)”.
 
 If a backup is shown as **Damaged**, its file has been corrupted and cannot be restored. Use the one before or after it. The program does not delete it, and the other backups still work.
 

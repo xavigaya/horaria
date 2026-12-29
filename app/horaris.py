@@ -1,4 +1,5 @@
 """Cada horari (un institut i un curs) és un fitxer propi dins de la carpeta de dades."""
+import datetime
 import re
 import sqlite3
 import tempfile
@@ -113,6 +114,11 @@ def nom_descarrega(fitxer):
     """El nom per als fitxers que es descarreguen d'un horari: institut i curs, si en té."""
     horari = _llegeix(fitxer)
     return _nom_de_fitxer(horari['institut'], horari['curs']) if horari and horari['institut'] else fitxer.stem
+
+
+def nom_copia(fitxer):
+    """El nom d'una descàrrega que serveix de còpia de seguretat: amb la data i l'hora, perquè no es confonguin."""
+    return f'{nom_descarrega(fitxer)}_{datetime.datetime.now():%Y-%m-%d_%H-%M-%S}'
 
 
 def _nou_id(carpeta, institut, curs):

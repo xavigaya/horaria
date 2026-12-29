@@ -308,11 +308,12 @@ class Peticio(BaseHTTPRequestHandler):
                 return self._json(copies.copia_fora(cami, db))
             contingut = db.serialize()
             if ruta == '/copia':
-                self._descarrega(contingut, f'{horaris.nom_descarrega(cami)}.db', 'application/octet-stream')
+                self._descarrega(contingut, f'{horaris.nom_copia(cami)}.db', 'application/octet-stream')
                 return copies.anota_descarrega(cami, contingut)
             llista = parametres.get('llista', '')
             cos = exporta.excel(db, llista)
-            self._descarrega(cos, f'{horaris.nom_descarrega(cami)}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
+            nom = horaris.nom_copia(cami) if llista == 'tot' else horaris.nom_descarrega(cami)
+            self._descarrega(cos, f'{nom}_{_nom(t(exporta.FULLS.get(llista, "Tot")))}', EXCEL)
             if llista == 'tot':  # amb aquest Excel també es pot refer tot l'horari
                 copies.anota_descarrega(cami, contingut)
 

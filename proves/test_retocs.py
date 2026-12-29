@@ -3,7 +3,7 @@ import unittest
 
 from test_genera import BLOC, Escola
 
-from app import carrecs, carrega, dades, retocs, sense_grup, vistes
+from app import carrecs, carrega, dades, desiderates, retocs, sense_grup, vistes
 
 DILLUNS, DIMARTS = 0, 1
 
@@ -124,6 +124,14 @@ class ProvesRetocs(Escola):
         self.assertEqual(sorted(xoc['grups']), ['1A', '1B'])
         retocs.desfes(self.db, BLOC)
         self.assertEqual(self.pendents(), inicials)
+
+    def test_nomes_les_desiderates_no_obligatories_son_lleus(self):
+        desiderates.desa(self.db, {'codi': 'P1', 'hores': [[DILLUNS, 1]]})
+        desiderates.desa(self.db, {'codi': 'P2', 'hores': [[DILLUNS, 3]], 'obliga_hores': True})
+        problemes = retocs.graella(self.db, BLOC, 'docent', 'P1')['problemes']
+        self.assertEqual({(tuple(p['docents']), p['lleu']) for p in problemes if 'desiderata' in p['text']},
+                         {(('P1',), True), (('P2',), False)})
+        self.assertFalse(any(p['lleu'] for p in problemes if 'desiderata' not in p['text']))
 
     def test_el_que_va_alhora_no_es_cap_problema(self):
         for taula in ('sessio', 'carrega'):

@@ -78,7 +78,7 @@ function casellaRetoc(entrades, dia, franja) {
     return caixa;
   }));
   if (marques.length) {
-    td.className = 'problema';
+    td.className = marques.every(p => p.lleu) ? 'problema lleu' : 'problema';  // el més greu mana
     td.title = marques.map(p => p.text).join('\n');
   }
   if (!desti || desti.estat === 'aqui') return td;
@@ -101,20 +101,20 @@ function pintaPendents() {
   const {problemes, falten_guardies: guardies} = retoc;
   $('pendents').hidden = !retoc.files.length;
   $('compte-pendents').textContent = problemes.length;
-  $('nota-pendents').textContent = (problemes.length ? t`Clica un problema per veure'l a l'horari, marcat en vermell.`
+  $('nota-pendents').textContent = (problemes.length ? t`Clica un problema per veure'l a l'horari. En vermell, el que cal resoldre; en taronja, les desiderates no obligatòries.`
     : t`Cap problema: l'horari d'aquest bloc ho compleix tot.`)
     + (guardies ? t` A més, hi falten guàrdies en ${guardies} hores (detall a «Genera»).` : '');
   $('llista-pendents').replaceChildren(...problemes.map(p => el('li', {},
-    el('button', {type: 'button', className: 'discret', textContent: p.text, onclick: () => vesAlProblema(p)}))));
+    el('button', {type: 'button', className: `discret${p.lleu ? ' lleu' : ''}`, textContent: p.text, onclick: () => vesAlProblema(p)}))));
 }
 
-async function vesAlProblema({vista, codi, text}) {
+async function vesAlProblema({vista, codi, text, lleu}) {
   $('vista-retoc').value = vista;
   try {
     await llegeixRetoca(codi);
     // La llista es plega perquè la graella quedi a la vista, i el problema triat s'ensenya a sota.
     $('pendents').open = false;
-    $('detall-retoc').replaceChildren(el('ul', {className: 'avisos'}, el('li', {textContent: text})));
+    $('detall-retoc').replaceChildren(el('ul', {className: 'avisos'}, el('li', {textContent: text, className: lleu ? '' : 'greu'})));
     document.querySelector('main').scrollTop = 0;
   } catch (error) {
     avisa(error.message, true);
