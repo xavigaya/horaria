@@ -19,8 +19,8 @@ class ProvesPropostes(Escola):
     def llista(self, bloc=BLOC):
         return propostes.llista(self.db, bloc, genera.empremta)
 
-    def tria(self, ident, sense=()):
-        return propostes.tria(self.db, ident, list(sense), genera.empremta)
+    def tria(self, ident, sense=(), retocats=()):
+        return propostes.tria(self.db, ident, {'sense': list(sense), 'retocats': list(retocats)}, genera.empremta)
 
     def test_no_canvia_res_fins_que_se_n_tria_una(self):
         self.assertIsNone(self.llista())
@@ -79,12 +79,12 @@ class ProvesPropostes(Escola):
         genera.genera(self.db, BLOC)
         genera.genera(self.db, None, quantes=2)
         files = self.llista()['files']
-        self.assertEqual([f['sense'] for f in files], [[], [], []])
+        self.assertEqual([f['es_perd']['sense'] for f in files], [[], [], []])
         self.assertEqual([f['falten'] for f in files], [[CICLES], [], []])
         self.tria(files[1]['id'])  # ara també en tenen els cicles
-        self.assertEqual([f['sense'] for f in self.llista()['files']], [[CICLES], [], []])
+        self.assertEqual([f['es_perd']['sense'] for f in self.llista()['files']], [[CICLES], [], []])
         d_ara = self.sessions()
-        with self.assertRaisesRegex(dades.Error, 'uns altres blocs'):  # confirmat des d'una pantalla antiga
+        with self.assertRaisesRegex(dades.Error, 'es perdria'):  # confirmat des d'una pantalla antiga
             self.tria(files[0]['id'])
         self.assertEqual(self.sessions(), d_ara)
         self.assertEqual(self.tria(files[0]['id'], [CICLES]), {'blocs': [BLOC]})
@@ -98,13 +98,34 @@ class ProvesPropostes(Escola):
         self.assertTrue(ll['valides'])
         self.assertEqual([f['antiga'] for f in ll['files']], [True, False, False])
 
+    def test_avisa_si_es_perden_retocs(self):
+        genera.genera(self.db, BLOC)
+        genera.genera(self.db, BLOC, quantes=2)
+        files = self.llista()['files']
+        self.assertEqual(files[1]['es_perd'], {'sense': [], 'retocats': []})
+        with self.db:  # es retoca després de fer les propostes
+            self.db.execute("update sessio set aula='A9' where rowid=(select min(rowid) from sessio where bloc=?)", (BLOC,))
+            self.db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
+        retocat = self.sessions()
+        self.assertEqual(self.llista()['files'][1]['es_perd']['retocats'], [BLOC])
+        with self.assertRaisesRegex(dades.Error, 'es perdria'):
+            self.tria(files[1]['id'])
+        self.assertEqual(self.sessions(), retocat)
+        self.tria(files[1]['id'], retocats=[BLOC])
+
+        genera.genera(self.db, BLOC, quantes=2)
+        with self.db:
+            self.db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
+        genera.genera(self.db, BLOC, quantes=2)  # els retocs ja són a la llista: s'hi pot tornar
+        self.assertEqual(self.llista()['files'][1]['es_perd']['retocats'], [])
+
     def test_un_bloc_que_ja_no_te_assignacions_no_atura_la_consulta(self):
         genera.genera(self.db)
         with self.db:
             self.db.execute('delete from carrega where grup in (select codi from grups where bloc=?)', (CICLES,))
         genera.genera(self.db, None, quantes=2)
         files = self.llista()['files']
-        self.assertEqual([(f['antiga'], f['falten'], f['sense']) for f in files],
+        self.assertEqual([(f['antiga'], f['falten'], f['es_perd']['sense']) for f in files],
                          [(True, [], []), (False, [], [CICLES]), (False, [], [CICLES])])
         self.tria(files[1]['id'], [CICLES])
 

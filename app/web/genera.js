@@ -101,20 +101,22 @@ function pintaPropostes(propostes) {
       : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => demanaPosar(f)})))));
 }
 
-function demanaPosar({id, sense}) {
-  if (!sense.length) return posaProposta(id, sense).then(text => avisa(text), error => avisa(error.message, true));
+function demanaPosar({id, es_perd}) {
+  const {sense, retocats} = es_perd;
+  if (!sense.length && !retocats.length) return posaProposta(id, es_perd).then(text => avisa(text), error => avisa(error.message, true));
   dialeg({
     titol: t`Posar aquesta proposta?`,
-    text: t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.`.trim(),
+    text: [retocats.length ? t`Has retocat a mà l'horari de ${retocats.join(', ')}, i els retocs no són a cap proposta. Es desa una còpia de seguretat.` : '',
+      sense.length ? t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.`.trim() : ''].filter(Boolean).join(' '),
     boto: t`Posa aquesta`,
     perill: true,
-    fes: () => posaProposta(id, sense),
+    fes: () => posaProposta(id, es_perd),
   });
 }
-async function posaProposta(id, sense) {
+async function posaProposta(id, es_perd) {
   for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
   try {
-    await envia('/api/proposta', JSON.stringify({id, sense}));
+    await envia('/api/proposta', JSON.stringify({id, ...es_perd}));
     opcionsDe = '';
     return t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`;
   } finally {

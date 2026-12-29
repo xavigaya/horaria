@@ -63,9 +63,11 @@ def _empremta(db, bloc):
         return None
 
 
-def _sense(d_ara, horari):
-    """Els blocs que ara tenen horari i, amb aquest, es quedarien sense."""
-    return [b for b in _blocs(d_ara) if b not in _blocs(horari)]
+def _es_perd(d_ara, horari, desats):
+    """El que cal confirmar abans de posar un horari: els blocs que es quedarien sense, i els que tenen retocs no desats."""
+    desat = _signatura(d_ara) in [_signatura(h) for h in desats]  # si és a la llista, s'hi pot tornar
+    return {'sense': [b for b in _blocs(d_ara) if b not in _blocs(horari)],
+            'retocats': [] if desat else [g[0] for g in d_ara['generat'] if g[4]]}
 
 
 def desa(db, bloc, horaris, empremta):
@@ -96,15 +98,15 @@ def llista(db, bloc, empremta):
     empremtes = {b: _empremta(db, b) for b in blocs}
     return {'blocs': generats, 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': (_signatura(h), _origen(h)) == ara,
-                       'sense': _sense(d_ara, h), 'falten': [b for b in generats if b not in _blocs(h)],
+                       'es_perd': _es_perd(d_ara, h, horaris), 'falten': [b for b in generats if b not in _blocs(h)],
                        'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades
                       for f, h, resum in zip(files, horaris, _resums(db, horaris))]}
 
 
-def tria(db, ident, sense, empremta):
+def tria(db, ident, es_perd, empremta):
     """Posa una proposta. L'horari que hi havia passa a ser l'anterior.
 
-    `sense` són els blocs que, segons el que s'ha ensenyat, es quedaran sense horari. Si ara en són uns altres, no es fa.
+    `es_perd` és el que s'ha ensenyat i confirmat que es perdria. Si ara és una altra cosa, no es fa.
     """
     with db:
         db.execute('begin immediate')
@@ -114,7 +116,8 @@ def tria(db, ident, sense, empremta):
         horari = json.loads(fila[0])
         if fila[1] != empremta(db, horari['bloc']):
             raise Error(t('Les dades han canviat des que es van fer les propostes. Torna-les a generar.'))
-        if _sense(anterior.d_ara(db, horari['bloc']), horari) != sense:
-            raise Error(t('Mentrestant l\'horari ha canviat i es quedarien sense horari uns altres blocs. Torna-ho a mirar.'))
+        desats = [json.loads(c) for c, in db.execute('select contingut from proposta')]
+        if _es_perd(anterior.d_ara(db, horari['bloc']), horari, desats) != es_perd:
+            raise Error(t('Mentrestant l\'horari ha canviat i es perdria una altra cosa. Torna-ho a mirar.'))
         anterior.posa(db, horari)
     return {'blocs': _blocs(horari)}
