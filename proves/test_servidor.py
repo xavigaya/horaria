@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from app import genera, horaris, servidor
+from app import genera, horaris, motor, servidor
 
 
 class ProvesServidor(unittest.TestCase):
@@ -105,14 +105,14 @@ class ProvesServidor(unittest.TestCase):
 
     def test_fa_servir_el_motor_inclos(self):
         nom = 'fet-cl.exe' if os.name == 'nt' else 'fet-cl'
-        motor = self.carpeta / 'fet' / 'bin' / nom
-        motor.parent.mkdir(parents=True)
-        motor.write_text('')
-        motor.chmod(0o755)
+        inclos = self.carpeta / 'fet' / 'bin' / nom
+        inclos.parent.mkdir(parents=True)
+        inclos.write_text('')
+        inclos.chmod(0o755)
         entorn = {k: v for k, v in os.environ.items() if k != 'FET_CL'}
-        with mock.patch.object(genera, '__file__', str(self.carpeta / 'app' / 'genera.py')), \
+        with mock.patch.object(motor, '__file__', str(self.carpeta / 'app' / 'motor.py')), \
                 mock.patch.dict(os.environ, entorn, clear=True):
-            self.assertEqual(Path(genera.troba_fet()), motor)
+            self.assertEqual(Path(motor.troba_fet()), inclos)
 
 
 if __name__ == '__main__':

@@ -302,3 +302,9 @@ def restaura(db, full):
     importa_files(db, full, maxim=40)
     llargues = [len(d['hores']) for d in totes(db).values()]
     desa_limit(db, {'limit': max([LIMIT_PER_DEFECTE, *llargues])})
+
+
+def sense_complir(db, docents):
+    """Quantes peticions d'aquests docents no es compleixen a l'horari desat."""
+    fallen = incompliments(db)
+    return sum(len(fallen.get(x, ())) for x in docents)

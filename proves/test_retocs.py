@@ -3,7 +3,7 @@ import unittest
 
 from test_genera import BLOC, Escola
 
-from app import carrecs, carrega, dades, genera, retocs, sense_grup
+from app import carrecs, carrega, dades, retocs, sense_grup, vistes
 
 DILLUNS, DIMARTS = 0, 1
 
@@ -101,11 +101,11 @@ class ProvesRetocs(Escola):
     def test_es_pot_desfer_i_queda_marcat_com_a_retocat(self):
         abans = self.on()
         retocs.mou(self.db, BLOC, self.ids('1A', 3, 'LLE'), DIMARTS, 1)
-        self.assertEqual(genera.estat(self.db, BLOC)['retocats'], [BLOC])
+        self.assertEqual(vistes.estat(self.db, BLOC)['retocats'], [BLOC])
         self.assertEqual(retocs.graella(self.db, BLOC, 'grup', '1A')['desfer'], 1)
         retocs.desfes(self.db, BLOC)
         self.assertEqual(self.on(), abans)
-        self.assertEqual(genera.estat(self.db, BLOC)['retocats'], [])
+        self.assertEqual(vistes.estat(self.db, BLOC)['retocats'], [])
         with self.assertRaisesRegex(dades.Error, 'res per desfer'):
             retocs.desfes(self.db, BLOC)
 
@@ -167,11 +167,11 @@ class ProvesRetocs(Escola):
         self.db.execute("update materies set nom='Matemàtiques' where codi='MAT'")
         files = retocs.graella(self.db, BLOC, 'docent', 'P1')['files']
         self.assertEqual(files[0]['caselles'][DILLUNS][0]['text'], 'Primer 1A · Matemàtiques')
-        self.assertEqual(genera.graella(self.db, BLOC, 'grup', '1A')['files'][0]['caselles'][DILLUNS][0][0],
+        self.assertEqual(vistes.graella(self.db, BLOC, 'grup', '1A')['files'][0]['caselles'][DILLUNS][0][0],
                          'Matemàtiques')
         self.assertEqual(retocs.opcions(self.db, BLOC, self.ids('1A', 2, 'MAT'))['classe'], 'Primer 1A · Matemàtiques')
         self.assertIn('Primer 1B té hores lliures entremig el dilluns.', self.pendents())
-        titols, sessions = genera.llista_de_sessions(self.db)
+        titols, sessions = vistes.llista_de_sessions(self.db)
         self.assertIn(('Primer 1A', 'Matemàtiques'),
                       {(s[titols.index('Grup')], s[titols.index('Matèria')]) for s in sessions})
 
@@ -205,7 +205,7 @@ class ProvesRetocs(Escola):
         self.assertRegex(fet, 'P3 · Tutoria: dilluns .* → dimarts 10:50')
         self.assertEqual(self.carrecs_de('P3'),
                          sorted([x for x in abans if x[0] != 'Tutoria'] + [('Tutoria', DIMARTS, 3)]))
-        self.assertEqual(genera.estat(self.db, BLOC)['retocats'], [BLOC])
+        self.assertEqual(vistes.estat(self.db, BLOC)['retocats'], [BLOC])
         retocs.mou(self.db, BLOC, self.id_de('P3', 'Tutoria'), DIMARTS, 4)
         retocs.desfes(self.db, BLOC)
         self.assertIn(('Tutoria', DIMARTS, 3), self.carrecs_de('P3'))

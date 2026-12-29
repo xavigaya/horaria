@@ -11,7 +11,7 @@ from pathlib import Path
 
 import openpyxl
 
-from app import carrecs, carrega, dades, desiderates, genera, importa, sense_grup, servidor
+from app import carrecs, carrega, dades, desiderates, importa, regles, sense_grup, servidor
 
 
 def excel(*files):
@@ -262,12 +262,12 @@ class ProvesReferencies(Base):
 
     def test_una_materia_nova_amb_un_codi_reutilitzat_no_te_hores_vetades(self):
         for codi in ('MAT', 'LLE'):
-            genera.desa_vetades(self.db, {'materia': codi, 'vetades': [[0, 1], [1, 2]]})
+            regles.desa_vetades(self.db, {'materia': codi, 'vetades': [[0, 1], [1, 2]]})
         dades.esborra(self.db, 'materies', 'MAT')
         self.assertEqual({m for m, in self.db.execute('select materia from materia_vetada')}, {'LLE'})
         with self.db:
             self.materia('MAT')
-        self.assertEqual(list(genera.vetades(self.db)), ['LLE'])
+        self.assertEqual(list(regles.vetades(self.db)), ['LLE'])
 
     def test_les_restes_d_una_versio_antiga_tampoc_no_tornen(self):
         with self.db:
@@ -280,14 +280,14 @@ class ProvesReferencies(Base):
         self.assertEqual(sense_grup.fixes(self.db)[0]['docents'], ['P1'])
         self.assertEqual(sense_grup.demanades(self.db, 'CF Antic'), 2)
         importa.importa(self.db, 'materies', excel(('Codi', 'Nom'), ('ANG', 'Anglès'), ('MAT', 'Mates')), self.BLOC)
-        self.assertEqual(genera.vetades(self.db), {'MAT': {(0, 1)}})  # les de la que ja hi era es conserven
+        self.assertEqual(regles.vetades(self.db), {'MAT': {(0, 1)}})  # les de la que ja hi era es conserven
 
     def test_si_no_es_pot_esborrar_no_es_perd_res(self):
-        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1]]})
+        regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1]]})
         self.db.execute("create trigger no_es_pot before delete on materies begin select raise(abort, 'prova'); end")
         with self.assertRaises(sqlite3.IntegrityError):
             dades.esborra(self.db, 'materies', 'MAT')
-        self.assertEqual(genera.vetades(self.db), {'MAT': {(0, 1)}})
+        self.assertEqual(regles.vetades(self.db), {'MAT': {(0, 1)}})
 
     def test_un_docent_nou_no_hereta_les_reunions_de_l_anterior(self):
         sense_grup.desa_fixa(self.db, {'nom': 'Equip', 'dia': '0', 'franja': '1', 'docents': ['P1', 'P2']})
@@ -313,12 +313,12 @@ class ProvesReferencies(Base):
         dades.afegeix_bloc(self.db, 'CF Inventats')
         dades.afegeix_bloc(self.db, 'CF Altres')
         for bloc in ('CF Inventats', 'CF Altres'):
-            genera.desa_esbarjo(self.db, {'bloc': bloc, 'travessa': False})
+            regles.desa_esbarjo(self.db, {'bloc': bloc, 'travessa': False})
             sense_grup.desa_guardies(self.db, {'bloc': bloc, 'docents': '7', 'maxim': '3'})
         dades.esborra_bloc(self.db, 'CF Inventats')
         dades.afegeix_bloc(self.db, 'CF Inventats')
-        self.assertEqual((genera.travessa_esbarjo(self.db, 'CF Inventats'), sense_grup.demanades(self.db, 'CF Inventats')), (True, 2))
-        self.assertEqual((genera.travessa_esbarjo(self.db, 'CF Altres'), sense_grup.demanades(self.db, 'CF Altres')), (False, 7))
+        self.assertEqual((regles.travessa_esbarjo(self.db, 'CF Inventats'), sense_grup.demanades(self.db, 'CF Inventats')), (True, 2))
+        self.assertEqual((regles.travessa_esbarjo(self.db, 'CF Altres'), sense_grup.demanades(self.db, 'CF Altres')), (False, 7))
         self.assertEqual(sense_grup.maxim(self.db), 3)
 
     def test_un_bloc_nou_importat_tampoc(self):
@@ -326,9 +326,9 @@ class ProvesReferencies(Base):
             self.db.execute("insert into regla values('esbarjo:CF Antic', 0), ('guardia:CF Antic', 9)")
         importa.importa(self.db, 'grups', excel(('Codi', 'Bloc'), ('G1', 'CF Antic')))
         self.assertEqual(self.db.execute("select count(*) from regla where clau like '%CF Antic'").fetchone()[0], 0)
-        genera.desa_esbarjo(self.db, {'bloc': 'CF Antic', 'travessa': False})
+        regles.desa_esbarjo(self.db, {'bloc': 'CF Antic', 'travessa': False})
         importa.importa(self.db, 'grups', excel(('Codi', 'Bloc'), ('G2', 'CF Antic')))  # ja hi és: es conserven
-        self.assertFalse(genera.travessa_esbarjo(self.db, 'CF Antic'))
+        self.assertFalse(regles.travessa_esbarjo(self.db, 'CF Antic'))
 
     def test_un_grup_i_una_aula_tampoc(self):
         with self.db:

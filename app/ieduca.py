@@ -7,7 +7,7 @@ import datetime
 
 import openpyxl
 
-from . import carrega, genera, sense_grup
+from . import carrega, sense_grup, vistes
 from .dades import Error
 from .idiomes import marca, t
 from .importa import desa_llibre, escriu_full
@@ -91,7 +91,7 @@ def estat(db):
     blocs = db.execute('select distinct g.bloc from carrega c join grups g on g.codi=c.grup').fetchall()
     avisos = [t('El bloc «{0}» encara no té horari: no sortirà al fitxer.', b) for b, in blocs if b not in generats]
     for bloc in generats:
-        if genera.estat(db, bloc)['generat']['canviat']:
+        if vistes.estat(db, bloc)['generat']['canviat']:
             avisos.append(t('Les dades del bloc «{0}» han canviat després de generar l\'horari.', bloc))
     avisos += [t('«{0}» no té codi: les seves {1} hores no sortiran al fitxer.', c["nom"], c["hores"])
                for c in codis if not c['codi']]

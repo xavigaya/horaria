@@ -9,7 +9,8 @@ import openpyxl
 
 from test_dades import Base
 
-from app import carrecs, carrega, dades, desiderates, exporta, genera, horaris, idiomes, retocs, sense_grup
+from app import (carrecs, carrega, dades, desiderates, exporta, genera, horaris, idiomes, motor, plantejament, regles,
+                 retocs, sense_grup, vistes)
 
 BLOC = 'ESO i Batxillerat'
 CICLES = 'CF Inventats'
@@ -54,10 +55,10 @@ class Escola(Base):
             carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': f'Q{n:02}', 'torn': 'tot', 'primera': '1'})
 
     def sessions(self):
-        return genera._sessions(self.db)
+        return vistes._sessions(self.db)
 
 
-@unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+@unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
 class ProvesGenera(Escola):
     def falla(self, bloc):
         with self.assertRaises(dades.Error) as error:
@@ -134,7 +135,7 @@ class ProvesGenera(Escola):
                 self.assertEqual(sorted(ocupades), list(range(len(ocupades))), f'{grup}, dia {dia}')
 
     def test_les_sessions_seguides_no_salten_l_esbarjo_i_van_en_dies_diferents(self):
-        genera.desa_esbarjo(self.db, {'bloc': CICLES, 'travessa': False})
+        regles.desa_esbarjo(self.db, {'bloc': CICLES, 'travessa': False})
         genera.genera(self.db, CICLES)
         per_dia = {}
         for s in self.sessions():
@@ -145,9 +146,9 @@ class ProvesGenera(Escola):
 
     def test_les_graelles_i_les_descarregues(self):
         genera.genera(self.db, BLOC)
-        self.assertEqual(genera.codis(self.db, BLOC), {'grup': ['1A', '1B'], 'docent': ['P1', 'P2', 'P3'],
+        self.assertEqual(vistes.codis(self.db, BLOC), {'grup': ['1A', '1B'], 'docent': ['P1', 'P2', 'P3'],
                                                        'aula': ['A1', 'A2', 'A3'], 'guardia': ['Guàrdies']})
-        entrades = [e for f in genera.graella(self.db, BLOC, 'docent', 'P2')['files']
+        entrades = [e for f in vistes.graella(self.db, BLOC, 'docent', 'P2')['files']
                     for casella in f['caselles'] for e in casella]
         self.assertEqual(len([e for e in entrades if e[0] != 'Guàrdia']), 8)
         self.assertIn(['1A\n1B\nFRA', 'A1'], entrades)
@@ -173,14 +174,14 @@ class ProvesGenera(Escola):
             self.docent_de(codi, 'CIE')
         genera.genera(self.db)
         sense_grup.desa_reunio(self.db, {'departament': 'CIE', 'dia': '0', 'franja': '3'})
-        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
-        for regles in ({}, {'minim': '2'}):
-            genera.desa_regles(self.db, regles)
+        self.assertTrue(vistes.estat(self.db, BLOC)['generat']['canviat'])
+        for tria in ({}, {'minim': '2'}):
+            regles.desa_regles(self.db, tria)
             genera.genera(self.db)
             for s in self.sessions():
                 if (s['dia'], s['franja']) == (0, 3):
                     self.assertNotIn(s['profs'], ('P1', 'P2'))
-        files = genera.graella(self.db, BLOC, 'docent', 'P1')['files']
+        files = vistes.graella(self.db, BLOC, 'docent', 'P1')['files']
         casella = next(f for f in files if f['franja']['num'] == 3)['caselles'][0]
         self.assertEqual(casella, [['Reunió de departament', 'CIE']])
         sense_grup.desa_reunio(self.db, {'departament': 'CIE', 'dia': '', 'franja': ''})
@@ -218,9 +219,9 @@ class ProvesGenera(Escola):
             genera.genera(self.db, 'CF U')
         self.assertIn('· Q1 (16 h): TAL 16 h', error.exception.detall)
         self.assertIn('· Q2 (16 h): TAL 16 h', error.exception.detall)
-        self.assertRegex(genera.estat(self.db, 'CF U')['avisos'][0], curt)  # abans de prémer «Genera»
+        self.assertRegex(vistes.estat(self.db, 'CF U')['avisos'][0], curt)  # abans de prémer «Genera»
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q2', 'torn': 'tarda', 'primera': '0'})
-        self.assertEqual(genera.estat(self.db, 'CF U')['avisos'], [])
+        self.assertEqual(vistes.estat(self.db, 'CF U')['avisos'], [])
         genera.genera(self.db, 'CF U', segons=10)
 
     def test_l_aula_compta_les_hores_que_hi_tenen_els_altres_blocs(self):
@@ -236,21 +237,21 @@ class ProvesGenera(Escola):
 
     def test_materia_que_no_es_pot_fer_a_certes_hores(self):
         genera.genera(self.db, BLOC)
-        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[d, f] for d in range(5) for f in (1, 2)]})
-        estat = genera.estat(self.db, BLOC)
+        regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[d, f] for d in range(5) for f in (1, 2)]})
+        estat = vistes.estat(self.db, BLOC)
         self.assertTrue(estat['generat']['canviat'])
         self.assertEqual((len(estat['vetades']['MAT']), estat['materies']), (10, ['ALE', 'FRA', 'LLE', 'MAT']))
         for grup in ('1A', '1B'):
             carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': grup, 'torn': 'mati', 'primera': '0'})
         genera.genera(self.db, BLOC)
         self.assertFalse([s for s in self.sessions() if s['materia'] == 'MAT' and s['franja'] in (1, 2)])
-        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': []})
-        self.assertEqual(genera.vetades(self.db), {})
+        regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': []})
+        self.assertEqual(regles.vetades(self.db), {})
         for dolentes in ([[0, 17]], [[5, 1]], 'res'):  # esbarjo, dissabte, i un disbarat
             with self.assertRaisesRegex(dades.Error, 'no són vàlides'):
-                genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': dolentes})
+                regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': dolentes})
         with self.assertRaisesRegex(dades.Error, 'No existeix'):
-            genera.desa_vetades(self.db, {'materia': 'XYZ', 'vetades': []})
+            regles.desa_vetades(self.db, {'materia': 'XYZ', 'vetades': []})
 
     def nomes_dilluns(self, *materies):
         """Un grup d'un bloc nou amb unes matèries que només es poden fer dilluns; retorna les franges."""
@@ -261,7 +262,7 @@ class ProvesGenera(Escola):
         franges = [f['num'] for f in carrega.franges(self.db) if f['tipus'] == 'classe']
         for materia, hores in materies:
             carrega.desa(self.db, {'grup': 'Q1', 'materia': materia, 'profs': 'P9', 'hores': str(hores)})
-            genera.desa_vetades(self.db, {'materia': materia,
+            regles.desa_vetades(self.db, {'materia': materia,
                                           'vetades': [[d, f] for d in range(1, 5) for f in franges]})
         return franges
 
@@ -273,13 +274,13 @@ class ProvesGenera(Escola):
     def test_diu_quan_les_hores_de_les_materies_impedeixen_l_horari(self):
         franges = self.nomes_dilluns(('TAL', 1), ('MAT', 1))
         for materia in ('TAL', 'MAT'):  # totes dues, només dilluns a primera
-            genera.desa_vetades(self.db, {'materia': materia, 'vetades': [
+            regles.desa_vetades(self.db, {'materia': materia, 'vetades': [
                 [d, f] for d in range(5) for f in franges if (d, f) != (0, 1)]})
         with self.assertRaisesRegex(dades.Error, 'Matèries a certes hores'):
             genera.genera(self.db, 'CF U', segons=3)
-        genera.desa_vetades(self.db, {'materia': 'TAL', 'vetades': [[d, f] for d in range(5) for f in franges]})
+        regles.desa_vetades(self.db, {'materia': 'TAL', 'vetades': [[d, f] for d in range(5) for f in franges]})
         with self.assertRaisesRegex(dades.Error, 'TAL no té cap hora possible'):
-            genera.problema(self.db, 'CF U')
+            plantejament.problema(self.db, 'CF U')
 
     def sessio_llarga(self, hores, repartiment=None, torn='mati', **hores_del_grup):
         """Un grup d'un bloc nou amb una matèria de sessions llargues (de sèrie, una sola sessió)."""
@@ -292,14 +293,14 @@ class ProvesGenera(Escola):
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q1', 'torn': torn, **hores_del_grup})
 
     def test_als_cicles_una_sessio_llarga_pot_saltar_l_esbarjo(self):
-        self.assertEqual([genera.travessa_esbarjo(self.db, b) for b in (BLOC, CICLES)], [False, True])
+        self.assertEqual([regles.travessa_esbarjo(self.db, b) for b in (BLOC, CICLES)], [False, True])
         self.sessio_llarga(5, torn='tarda')  # a la tarda hi ha tres hores, l'esbarjo i tres més
         genera.genera(self.db, 'CF U')
         sessions = self.sessions()
         self.assertEqual(len({s['dia'] for s in sessions}), 1)
         franges = sorted(s['franja'] for s in sessions)
         self.assertIn(franges, ([7, 8, 9, 10, 11], [8, 9, 10, 11, 12]))
-        genera.desa_esbarjo(self.db, {'bloc': 'CF U', 'travessa': False})
+        regles.desa_esbarjo(self.db, {'bloc': 'CF U', 'travessa': False})
         with self.assertRaisesRegex(dades.Error, '5 hores seguides, sense esbarjo'):
             genera.genera(self.db, 'CF U')
 
@@ -316,7 +317,7 @@ class ProvesGenera(Escola):
     def test_una_sessio_no_passa_del_mati_a_la_tarda(self):
         self.sessio_llarga(3, torn='tot', desde='5', fins='8')  # dues hores de matí i dues de tarda
         with self.assertRaisesRegex(dades.Error, 'no té 3 hores seguides'):
-            genera.problema(self.db, 'CF U')
+            plantejament.problema(self.db, 'CF U')
 
     def test_les_guardies(self):
         dades.afegeix_bloc(self.db, 'CF U')
@@ -333,7 +334,7 @@ class ProvesGenera(Escola):
         self.assertEqual(sense_grup.reparteix(self.db)[1], {})
         sense_grup.desa_guardies(self.db, {'bloc': 'CF U', 'docents': '1', 'maxim': '0'})
         self.assertEqual(sense_grup.reparteix(self.db)[0], [])
-        files = genera.graella(self.db, 'CF U', 'guardia', 'Guàrdies')['files']
+        files = vistes.graella(self.db, 'CF U', 'guardia', 'Guàrdies')['files']
         self.assertEqual(files[0]['caselles'][0], [['Ningú', 'En falten 1']])
 
     def dies_de(self, docent):
@@ -362,7 +363,7 @@ class ProvesGenera(Escola):
                     fa.setdefault((s['dia'], s['franja']), set()).add((s['bloc'], s['materia']))
             self.assertTrue(all(len(x) == 1 or {b for b, _ in x} == {BLOC} for x in fa.values()), fa)
         for bloc in (BLOC, CICLES):
-            self.assertFalse(genera.estat(self.db, bloc)['generat']['canviat'])
+            self.assertFalse(vistes.estat(self.db, bloc)['generat']['canviat'])
 
     def test_cap_materia_passa_de_les_hores_al_dia(self):
         carrega.desa(self.db, {'grup': 'CF1', 'materia': 'LLE', 'profs': '', 'hores': '11'})  # 6 blocs, 5 dies
@@ -403,11 +404,11 @@ class ProvesGenera(Escola):
             self.assertFalse(te(sencer) & te(part), (sencer, part))
         self.assertEqual(te('SA'), te('SB'))
         self.assertEqual([p for p in retocs.Horari(self.db, bloc).pendents() if 'comparteixen' in p['text']], [])
-        self.assertFalse(genera.estat(self.db, bloc)['generat']['canviat'])
+        self.assertFalse(vistes.estat(self.db, bloc)['generat']['canviat'])
         # Treure un desdoblament canvia l'horari que caldria: ha de constar.
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'SAA', 'torn': 'mati', 'fins': '5', 'primera': '1',
                                         'origens': ''})
-        self.assertTrue(genera.estat(self.db, bloc)['generat']['canviat'])
+        self.assertTrue(vistes.estat(self.db, bloc)['generat']['canviat'])
 
     def test_les_hores_lliures_i_la_primera_hora_son_per_alumne(self):
         bloc = self.desdobla()
@@ -448,17 +449,17 @@ class ProvesGenera(Escola):
             genera.genera(self.db, bloc)
 
     def test_regles_del_professorat(self):
-        genera.desa_regles(self.db, {'forats': '2', 'minim': '2'})
-        self.assertEqual(genera.estat(self.db, BLOC)['regles'], {'forats': 2, 'minim': 2})
+        regles.desa_regles(self.db, {'forats': '2', 'minim': '2'})
+        self.assertEqual(vistes.estat(self.db, BLOC)['regles'], {'forats': 2, 'minim': 2})
         genera.genera(self.db)
         for docent in ('P1', 'P2', 'P3'):
             self.assertLessEqual(self.forats(docent), 2, docent)
             self.assertTrue(all(len(d) >= 2 for d in self.dies_de(docent).values()), (docent, self.dies_de(docent)))
-        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
-        genera.desa_regles(self.db, {'forats': '', 'minim': ''})
-        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.assertFalse(vistes.estat(self.db, BLOC)['generat']['canviat'])
+        regles.desa_regles(self.db, {'forats': '', 'minim': ''})
+        self.assertTrue(vistes.estat(self.db, BLOC)['generat']['canviat'])
         with self.assertRaisesRegex(dades.Error, 'número'):
-            genera.desa_regles(self.db, {'minim': '1'})
+            regles.desa_regles(self.db, {'minim': '1'})
 
     def un_docent_a_dos_grups(self, bloc_b):
         """P9 fa una hora a Q1 (només pot ser a la franja 1) i una a Q2 (només a la franja 3)."""
@@ -476,10 +477,10 @@ class ProvesGenera(Escola):
 
     def test_sense_forats_de_vegades_no_hi_cap(self):
         self.un_docent_a_dos_grups('CF U')
-        genera.desa_regles(self.db, {'minim': '2'})  # el mateix dia, amb una hora lliure entremig
+        regles.desa_regles(self.db, {'minim': '2'})  # el mateix dia, amb una hora lliure entremig
         genera.genera(self.db, 'CF U')
         self.assertEqual((len(self.dies_de('P9')), self.forats('P9')), (1, 1))
-        genera.desa_regles(self.db, {'minim': '2', 'forats': '0'})
+        regles.desa_regles(self.db, {'minim': '2', 'forats': '0'})
         with self.assertRaisesRegex(dades.Error, 'regles del professorat'):
             genera.genera(self.db, 'CF U', segons=3)
 
@@ -491,17 +492,17 @@ class ProvesGenera(Escola):
             dades.desa(self.db, 'grups', {'codi': 'Q1', 'bloc': 'CF U'}, 'nova')
         carrega.desa(self.db, {'grup': 'Q1', 'materia': 'TAL', 'profs': 'P9', 'hores': '3'})
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q1', 'torn': 'mati'})
-        genera.desa_regles(self.db, {'minim': '2'})
+        regles.desa_regles(self.db, {'minim': '2'})
         genera.genera(self.db, 'CF U', segons=8)
         self.assertEqual(len(self.dies_de('P9')), 1)
 
     def test_les_regles_compten_les_hores_dels_altres_blocs(self):
         self.un_docent_a_dos_grups('CF V')
         genera.genera(self.db, 'CF U')
-        genera.desa_regles(self.db, {'minim': '2'})
+        regles.desa_regles(self.db, {'minim': '2'})
         genera.genera(self.db, 'CF V')  # ha de posar la classe el dia que P9 ja ve
         self.assertEqual(len(self.dies_de('P9')), 1)
-        genera.desa_regles(self.db, {'minim': '2', 'forats': '0'})
+        regles.desa_regles(self.db, {'minim': '2', 'forats': '0'})
         with self.assertRaisesRegex(dades.Error, 'tots els blocs'):
             genera.genera(self.db, 'CF V', segons=3)
 
@@ -530,25 +531,25 @@ class ProvesGenera(Escola):
             genera.genera(self.db, 'CF Poques', segons=3)
 
     def test_avisa_si_les_dades_canvien(self):
-        self.assertIsNone(genera.estat(self.db, BLOC)['generat'])
+        self.assertIsNone(vistes.estat(self.db, BLOC)['generat'])
         genera.genera(self.db, BLOC)
-        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.assertFalse(vistes.estat(self.db, BLOC)['generat']['canviat'])
         carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': 'P3', 'hores': '1'})
-        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.assertTrue(vistes.estat(self.db, BLOC)['generat']['canviat'])
 
 
 class ProvesComprovacions(Escola):
     def falla(self, text):
         with self.assertRaisesRegex(dades.Error, text):
-            genera.problema(self.db, BLOC)
+            plantejament.problema(self.db, BLOC)
 
     def test_primera_hora_impossible_es_diu_sense_esperar(self):
         self.poques_hores(6, ('P9',))
         with self.assertRaisesRegex(dades.Error, 'El docent P9 és l.únic de Q00.*6 primeres hores'):
-            genera.problema(self.db, 'CF Poques')
+            plantejament.problema(self.db, 'CF Poques')
         # Amb un grup que no hagi de començar a primera hora, ja hi cap.
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': 'Q00', 'torn': 'tot', 'primera': '0'})
-        genera.problema(self.db, 'CF Poques')
+        plantejament.problema(self.db, 'CF Poques')
 
     def test_massa_hores(self):
         carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': '', 'hores': '30'})
@@ -558,7 +559,7 @@ class ProvesComprovacions(Escola):
         def parts():
             files = carrega.assignacions(self.db)
             bloc_de = dict(self.db.execute('select codi, bloc from grups'))
-            per_id = genera.repartiments(self.db, files, bloc_de)
+            per_id = plantejament.repartiments(self.db, files, bloc_de)
             return {(a['grup'], a['materia']): per_id[a['id']] for a in files}
 
         carrega.desa(self.db, {'grup': 'CF1', 'materia': 'LLE', 'profs': '', 'hores': '5'})
@@ -589,11 +590,11 @@ class ProvesComprovacions(Escola):
             if text:
                 self.falla(text)
             else:
-                genera.problema(self.db, BLOC)
+                plantejament.problema(self.db, BLOC)
             with self.db:
                 self.db.execute("delete from carrega where grup='1B' and materia='ALE'")
         carrega.desa(self.db, {**fila, 'profs': 'P2', 'aula': 'A1'})
-        self.assertIn('P2 hi fa ALE i FRA', genera.problema(self.db, BLOC)['avisos'][0])
+        self.assertIn('P2 hi fa ALE i FRA', plantejament.problema(self.db, BLOC)['avisos'][0])
 
     def rotacio(self):
         """Tres matèries trimestrals que van rodant entre 1A i 1B, a la mateixa hora i amb els mateixos docents."""
@@ -607,10 +608,10 @@ class ProvesComprovacions(Escola):
                                        'trimestre': str(trimestre)})
 
     def test_rotacio_trimestral(self):
-        self.assertFalse(any('trimestre' in a for _, _, hi_son in genera.problema(self.db, BLOC)['activitats']
+        self.assertFalse(any('trimestre' in a for _, _, hi_son in plantejament.problema(self.db, BLOC)['activitats']
                              for a in hi_son))  # sense trimestres, els horaris fets no consten com a canviats
         self.rotacio()
-        self.assertEqual(genera.problema(self.db, BLOC)['avisos'], [])
+        self.assertEqual(plantejament.problema(self.db, BLOC)['avisos'], [])
         quadre = carrega.quadre(self.db)
         self.assertEqual(quadre['avisos'], [])
         self.assertEqual([g['assignades'] for g in quadre['grups'] if g['codi'] == '1A'], [11])
@@ -619,7 +620,7 @@ class ProvesComprovacions(Escola):
         self.assertEqual(len({(s['dia'], s['franja']) for s in rotacio}), 2)  # tot va a les mateixes dues hores
         self.assertEqual(len(rotacio), 12)
         self.assertEqual({(s['grup'], s['aula']) for s in rotacio}, {('1A', 'A1'), ('1B', 'A2')})
-        textos = [e[0] for f in genera.graella(self.db, BLOC, 'grup', '1A')['files'] for c in f['caselles'] for e in c]
+        textos = [e[0] for f in vistes.graella(self.db, BLOC, 'grup', '1A')['files'] for c in f['caselles'] for e in c]
         self.assertIn('MUS · 1r trim.', textos)
         self.assertIn('TEC · 3r trim.', textos)
 
@@ -679,24 +680,24 @@ class ProvesReunions(Escola):
         sense_grup.esborra_fixa(self.db, sense_grup.fixes(self.db)[0]['id'])
         self.assertEqual([r['nom'] for r in sense_grup.fixes(self.db)], ['Claustre'])
 
-    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
     def test_a_la_reunio_ni_classe_ni_guardia(self):
         self.reunio()
-        genera.desa_regles(self.db, {'forats': '2'})
+        regles.desa_regles(self.db, {'forats': '2'})
         genera.genera(self.db, segons=20)
         self.assertFalse([s for s in self.sessions() if (s['dia'], s['franja']) == (2, 1)])
         self.assertFalse([g for g in sense_grup.reparteix(self.db)[0] if g[1:3] == (2, 1)])
-        files = genera.graella(self.db, BLOC, 'docent', 'P1')['files']
+        files = vistes.graella(self.db, BLOC, 'docent', 'P1')['files']
         self.assertEqual(files[0]['caselles'][2], [['Claustre', 'Reunió']])
-        self.assertIn('Claustre', [f[5] for f in genera.llista_de_sessions(self.db)[1]])
+        self.assertIn('Claustre', [f[5] for f in vistes.llista_de_sessions(self.db)[1]])
 
-    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
     def test_una_reunio_a_la_tarda_no_compta_com_a_hores_lliures(self):
         # Els docents de matí tenen claustre a la tarda: amb «0 hores lliures» l'horari ha de sortir igualment.
         franges = [f['num'] for f in carrega.franges(self.db) if f['tipus'] == 'classe']
         self.reunio(franja=str(franges[-2]))
-        genera.desa_regles(self.db, {'forats': '2'})
-        p = genera.problema(self.db, BLOC)
+        regles.desa_regles(self.db, {'forats': '2'})
+        p = plantejament.problema(self.db, BLOC)
         dimecres = {(2, i) for i, f in enumerate(p['franges']) if f['tipus'] == 'classe'}
         self.assertTrue(set(map(tuple, p['reunions']['P1'])) <= dimecres)
         genera.genera(self.db, BLOC, segons=20)
@@ -707,7 +708,7 @@ class ProvesReunions(Escola):
             self.reunio(dia=str(dia))
         carrega.desa(self.db, {'grup': '1A', 'materia': 'TAL', 'profs': 'P3', 'hores': '2'})  # ja en són 11
         with self.assertRaisesRegex(dades.Error, 'El grup 1A necessita 11 hores.*només n.hi caben 10'):
-            genera.problema(self.db, BLOC)
+            plantejament.problema(self.db, BLOC)
 
     def test_la_descarrega_completa_les_recupera(self):
         self.reunio(durada='2')
@@ -743,7 +744,7 @@ class ProvesCarrecs(Escola):
             carrecs.importa_files(self.db, [titols, ['P3', 'TIC', 1, 'Lectiva'], ['P3', 'Altre', 1, 'Potser']])
         self.assertEqual(len(carrecs.tots(self.db)), 2)
 
-    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
     def test_les_hores_van_a_hores_lliures(self):
         sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '1', 'tots': True})
         self.carrec(hores='3')
@@ -755,11 +756,11 @@ class ProvesCarrecs(Escola):
         ocupades = {(s['dia'], s['franja']) for s in self.sessions() if 'P1' in s['profs'].split(', ')}
         ocupades |= {(d, f) for _, d, f, p in sense_grup.reparteix(self.db)[0] if p == 'P1'}
         self.assertFalse(hores & (ocupades | {(2, 1)}))
-        caselles = [c for f in genera.graella(self.db, BLOC, 'docent', 'P1')['files'] for c in f['caselles']]
+        caselles = [c for f in vistes.graella(self.db, BLOC, 'docent', 'P1')['files'] for c in f['caselles']]
         self.assertEqual(sum(c.count(['Tutoria', 'Càrrec']) for c in caselles), 3)
-        self.assertEqual([f[5] for f in genera.llista_de_sessions(self.db)[1]].count('Tutoria'), 3)
+        self.assertEqual([f[5] for f in vistes.llista_de_sessions(self.db)[1]].count('Tutoria'), 3)
 
-    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
     def test_la_permanencia_limita_les_guardies(self):
         genera.genera(self.db, segons=20)
         fetes = lambda: sum(p == 'P1' for _, _, _, p in sense_grup.reparteix(self.db)[0])
@@ -775,7 +776,7 @@ class ProvesCarrecs(Escola):
         self.assertEqual([carrecs.maxim_permanencia(h) for h in (18, 12, 9, 0, 20)], [6, 4, 3, 0, 6])
 
 
-@unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+@unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
 class ProvesVigencia(Escola):
     """Les dades poden canviar mentre el motor treballa: un horari fet amb dades antigues no s'ha de desar."""
 
@@ -790,17 +791,17 @@ class ProvesVigencia(Escola):
 
     def genera_amb_un_canvi(self, bloc, canvi):
         """Genera, i mentre el motor treballa algú altre fa `canvi` des d'una altra connexió."""
-        motor, fets = genera._col_loca, []
+        col_loca_de_debo, fets = motor.col_loca, []
 
         def col_loca(*arguments, **opcions):
-            llocs = motor(*arguments, **opcions)
+            llocs = col_loca_de_debo(*arguments, **opcions)
             if not fets:
                 fets.append(True)
                 with closing(dades.obre(self.cami)) as altra:
                     canvi(altra)
             return llocs
 
-        with mock.patch.object(genera, '_col_loca', col_loca):
+        with mock.patch.object(motor, 'col_loca', col_loca):
             return genera.genera(self.db, bloc)
 
     def descarta(self, bloc, canvi):
@@ -851,10 +852,10 @@ class ProvesVigencia(Escola):
         with self.db:  # l'altre bloc no comparteix ni docents ni aules amb aquest
             self.db.execute("update sessio set profs='P8', aula='A8' where bloc=?", (CICLES,))
         self.assertGreater(self.genera_amb_un_canvi(BLOC, canvi)['hores'], 0)
-        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.assertFalse(vistes.estat(self.db, BLOC)['generat']['canviat'])
 
     def test_la_comprovacio_i_el_desament_van_junts(self):
-        problema, vistos = genera.problema, []
+        problema, vistos = plantejament.problema, []
 
         def mira(db, *blocs):
             if vistos:  # la segona vegada: s'està comprovant si res no ha canviat
@@ -867,7 +868,7 @@ class ProvesVigencia(Escola):
             return problema(db, *blocs)
 
         mira_un_cop = iter([mira, mira])
-        with mock.patch.object(genera, 'problema', lambda db, *b: next(mira_un_cop, problema)(db, *b)):
+        with mock.patch.object(plantejament, 'problema', lambda db, *b: next(mira_un_cop, problema)(db, *b)):
             genera.genera(self.db, BLOC)
         self.assertEqual(len(vistos), 3)
 
@@ -889,7 +890,7 @@ class ProvesDesiderates(Escola):
         self.demana('P3')  # sense cap petició, es treu
         self.assertEqual(desiderates.totes(self.db), {})
 
-    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
     def test_obligatories_i_preferencies(self):
         self.demana('P3', lliure_dia='0', obliga_lliure=True)
         # Els grups comencen cada dia a primera hora i sense P2 no es pot: aquesta preferència no hi cap.
@@ -900,9 +901,9 @@ class ProvesDesiderates(Escola):
         self.assertNotIn(0, self.dies('P3'))
         fallen = desiderates.incompliments(self.db)
         self.assertEqual(fallen, {'P1': [], 'P2': ['Sense primera hora (matí)'], 'P3': []})
-        self.assertFalse(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.assertFalse(vistes.estat(self.db, BLOC)['generat']['canviat'])
         self.demana('P2', sense_primera='mati', obliga_vores=True)
-        self.assertTrue(genera.estat(self.db, BLOC)['generat']['canviat'])
+        self.assertTrue(vistes.estat(self.db, BLOC)['generat']['canviat'])
         with self.assertRaisesRegex(dades.Error, 'desiderata obligatòria'):
             genera.genera(self.db, BLOC, segons=3)
 
@@ -910,10 +911,10 @@ class ProvesDesiderates(Escola):
         for dia in ('0', '1', '2', '3', '4'):
             self.demana('P1', lliure_dia=dia, lliure_part='tarda' if dia > '0' else 'dia', obliga_lliure=True)
             if dia == '0':
-                genera.problema(self.db, CICLES)  # quatre tardes: les 12 hores encara hi caben
+                plantejament.problema(self.db, CICLES)  # quatre tardes: les 12 hores encara hi caben
         self.demana('P1', lliure_dia='0', sense_primera='tarda', sense_ultima='tarda',
                     obliga_lliure=True, obliga_vores=True)
-        genera.problema(self.db, CICLES)
+        plantejament.problema(self.db, CICLES)
         self.assertEqual(len(desiderates.caselles_demanades(self.db, True)['P1']), 20)
 
     def test_les_guardies_respecten_les_desiderates(self):
@@ -961,21 +962,21 @@ class ProvesDesiderates(Escola):
     def test_la_descarrega_completa_recupera_les_regles(self):
         with self.db:
             dades.desa(self.db, 'professorat', {'codi': 'P1', 'departament': 'Ciències'}, 'edita')
-        genera.desa_regles(self.db, {'forats': '0', 'minim': '2'})
+        regles.desa_regles(self.db, {'forats': '0', 'minim': '2'})
         sense_grup.desa_guardies(self.db, {'bloc': CICLES, 'docents': '0', 'maxim': '7'})
-        genera.desa_esbarjo(self.db, {'bloc': BLOC, 'travessa': True})
+        regles.desa_esbarjo(self.db, {'bloc': BLOC, 'travessa': True})
         sense_grup.desa_reunio(self.db, {'departament': 'Ciències', 'dia': '1', 'franja': '2'})
-        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1], [4, 2]]})
+        regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1], [4, 2]]})
         desiderates.desa_limit(self.db, {'limit': '2'})
 
-        def regles(db):
-            return (genera.regles(db), sense_grup.maxim(db), desiderates.limit(db),
-                    [(sense_grup.demanades(db, b), genera.travessa_esbarjo(db, b)) for b in (BLOC, CICLES)],
-                    sense_grup.reunions(db), genera.vetades(db))
+        def desades(db):
+            return (regles.regles(db), sense_grup.maxim(db), desiderates.limit(db),
+                    [(sense_grup.demanades(db, b), regles.travessa_esbarjo(db, b)) for b in (BLOC, CICLES)],
+                    sense_grup.reunions(db), regles.vetades(db))
 
         with closing(dades.obre(self.cami.parent / 'nou.db')) as nou:
             exporta.importa_tot(nou, exporta.excel(self.db, 'tot'))
-            self.assertEqual(regles(nou), regles(self.db))
+            self.assertEqual(desades(nou), desades(self.db))
 
     def test_un_excel_fet_en_un_idioma_s_importa_en_qualsevol_altre(self):
         self.addCleanup(idiomes.posa, 'ca')
@@ -983,9 +984,9 @@ class ProvesDesiderates(Escola):
         carrecs.desa(self.db, {'codi': 'P2', 'nom': 'Tutoria', 'hores': '1', 'tipus': 'permanencia'})
         carrega.desa_previsio(self.db, {'tipus': 'grup', 'codi': '1B', 'torn': 'tot', 'primera': '1', 'hores': '20'})
         sense_grup.desa_fixa(self.db, {'nom': 'Claustre', 'dia': '2', 'franja': '6', 'tots': True})
-        genera.desa_regles(self.db, {'forats': '5', 'minim': '2'})
-        genera.desa_esbarjo(self.db, {'bloc': BLOC, 'travessa': True})
-        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1], [3, 2]]})
+        regles.desa_regles(self.db, {'forats': '5', 'minim': '2'})
+        regles.desa_esbarjo(self.db, {'bloc': BLOC, 'travessa': True})
+        regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 1], [3, 2]]})
 
         def contingut(db):
             llibre = openpyxl.load_workbook(io.BytesIO(exporta.excel(db, 'tot')))

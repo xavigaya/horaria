@@ -7,7 +7,7 @@ import urllib.request
 
 from test_dades import Base, excel
 
-from app import carrega, dades, desiderates, exporta, genera, sense_grup, servidor
+from app import carrega, dades, desiderates, exporta, regles, sense_grup, servidor
 
 BLOC = 'ESO i Batxillerat'
 
@@ -45,7 +45,7 @@ class ProvesFranges(Base):
             desiderates.desa(self.db, {'codi': codi, 'hores': [[0, 2], [1, 2]]})
         sense_grup.desa_reunio(self.db, {'departament': 'Mates', 'dia': '0', 'franja': '2'})
         sense_grup.desa_fixa(self.db, {'nom': 'Llarga', 'dia': '1', 'franja': '1', 'durada': '2', 'docents': ['P1']})
-        genera.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 2], [1, 2]]})
+        regles.desa_vetades(self.db, {'materia': 'MAT', 'vetades': [[0, 2], [1, 2]]})
         with self.db:
             self.db.execute("insert into carrec_fix(codi, nom, dia, franja, bloc) values('P1', 'Tutoria', 0, 2, 'ESO')")
             self.db.execute("insert into sessio(bloc, dia, franja, grup, materia, profs, aula) values('ESO', 0, 2, '1A', 'MAT', 'P1', '')")

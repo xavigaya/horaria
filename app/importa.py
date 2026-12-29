@@ -8,7 +8,7 @@ import openpyxl
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 
-from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, codis, crea_bloc, desa
+from .dades import AMB_BLOC, CAMPS, TITOLS, Error, blocs, codis, crea_bloc, desa
 from .idiomes import en_tots, marca, t
 
 # Noms de columna que s'accepten per al codi, per ordre de preferència.

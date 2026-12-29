@@ -18,8 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa, registre,
-               retocs, sense_grup)
+from . import (carrecs, carrega, copies, dades, desiderates, exporta, genera, horaris, idiomes, ieduca, importa,
+               registre, regles, retocs, sense_grup, vistes)
 from .idiomes import marca, t
 
 ARREL = Path(__file__).parent
@@ -109,8 +109,8 @@ def _detall(camps):
             valor = ', '.join(valor)
         elif isinstance(valor, (list, dict)):
             valor = t('{0} elements', len(valor))
-        if clau == 'dia' and str(valor) in [str(i) for i in range(len(genera.DIES))]:
-            valor = t(genera.DIES[int(valor)])
+        if clau == 'dia' and str(valor) in [str(i) for i in range(len(regles.DIES))]:
+            valor = t(regles.DIES[int(valor)])
         parts.append(f'{t(NOMS_DE_CAMP[clau]) if clau in NOMS_DE_CAMP else clau}: {valor}')
     return ', '.join(parts)
 
@@ -272,9 +272,9 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/api/retoca':
                 return self._json(retocs.graella(db, bloc, vista, codi))
             if ruta == '/api/genera':
-                return self._json(genera.estat(db, bloc))
+                return self._json(vistes.estat(db, bloc))
             if ruta == '/api/graella':
-                return self._json(genera.graella(db, bloc, vista, codi))
+                return self._json(vistes.graella(db, bloc, vista, codi))
             if ruta == '/exporta-horari':
                 nom = f'{horaris.nom_descarrega(cami)}_{_nom(t("Horari"), t(VISTES[vista]) if vista in VISTES else "")}'
                 return self._descarrega(exporta.horari(db, bloc, vista, codi), nom, EXCEL)
@@ -411,14 +411,14 @@ class Peticio(BaseHTTPRequestHandler):
             '/api/franja/desa': lambda: carrega.desa_franja(db, x, parametres.get('mode')),
             '/api/franja/esborra': lambda: carrega.esborra_franja(db, x.get('num')),
             '/api/previsio': lambda: carrega.desa_previsio(db, x),
-            '/api/regles': lambda: genera.desa_regles(db, x),
+            '/api/regles': lambda: regles.desa_regles(db, x),
             '/api/guardies': lambda: sense_grup.desa_guardies(db, x),
             '/api/reunio': lambda: sense_grup.desa_reunio(db, x),
             '/api/reunio-fixa/desa': lambda: sense_grup.desa_fixa(db, x),
             '/api/reunio-fixa/esborra': lambda: sense_grup.esborra_fixa(db, x.get('id')),
-            '/api/materia-hores': lambda: genera.desa_vetades(db, x),
+            '/api/materia-hores': lambda: regles.desa_vetades(db, x),
             '/api/ieduca': lambda: ieduca.desa(db, x),
-            '/api/esbarjo': lambda: genera.desa_esbarjo(db, x),
+            '/api/esbarjo': lambda: regles.desa_esbarjo(db, x),
             '/api/desiderates/desa': lambda: desiderates.desa(db, x),
             '/api/desiderates/esborra': lambda: desiderates.esborra(db, x.get('codi')),
             '/api/desiderates/limit': lambda: desiderates.desa_limit(db, x),

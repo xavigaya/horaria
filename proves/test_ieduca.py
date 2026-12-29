@@ -7,7 +7,7 @@ import openpyxl
 
 from test_genera import Escola
 
-from app import copies, dades, genera, horaris, ieduca
+from app import copies, dades, horaris, ieduca
 
 
 class ProvesIeduca(Escola):

@@ -7,7 +7,7 @@ import re
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-from . import carrega, genera
+from . import carrega, motor, regles
 from .idiomes import marca, t
 
 SENSE_AULES = marca('Sense mirar les aules')
@@ -17,31 +17,13 @@ QUASI_PLE = 0.85  # a partir d'aquí, un docent o una aula surten a la llista
 MAXIM_PLENS = 20
 
 
-# --- El que escriu el FET ---------------------------------------------------------------------
-
-def llegeix_fet(logs):
-    """El que el FET deixa a la carpeta de registres: fins on ha arribat, on s'encalla i quins errors hi veu."""
-    def text(nom):
-        try:
-            return (logs / nom).read_text(encoding='utf-8-sig', errors='replace')
-        except OSError:
-            return ''
-
-    posades = [int(n) for n in re.findall(r'reached (\d+) activities placed', text('max_placed_activities.txt'))]
-    encallada, _, voltes = text('difficult_activities.txt').partition('----------')
-    ids = lambda x: [int(i) for i in re.findall(r'Id: (\d+)', x)]
-    errors = [' '.join(e.split()) for e in re.findall(r'^Message: (.*?)^Button 0', text('errors.txt'), re.M | re.S)]
-    return {'posades': max(posades, default=0), 'encallada': ids(encallada)[:1], 'voltes': ids(voltes),
-            'errors': errors}
-
-
 class _Noms:
     """Com es diu a la persona cada cosa del problema."""
 
     def __init__(self, db, p, del_fet):
         self.p = p
         self.docents, self.grups, self.materies = (
-            genera.noms_docents(db), carrega.noms(db, 'grups'), carrega.noms(db, 'materies'))
+            regles.noms_docents(db), carrega.noms(db, 'grups'), carrega.noms(db, 'materies'))
         self.del_fet = {nom: self.recurs(*clau) for clau, nom in del_fet.items()}
         self.del_fet |= {f'M{unitat}': self.classe(hi_son) for unitat, _, hi_son in p['activitats']}
         self.del_fet |= {f'C{n}': t(' i ').join(self.recurs('G', g) for g in parella)
@@ -49,7 +31,7 @@ class _Noms:
 
     def recurs(self, tipus, codi):
         if tipus == 'P':
-            return genera._qui(codi, self.docents)
+            return regles.qui(codi, self.docents)
         return t('Aula {0}', codi) if tipus == 'A' else self.grups.get(codi, codi)
 
     def classe(self, hi_son):
@@ -162,7 +144,7 @@ def _executa(proves, ocupat, segons):
     """Fa unes quantes proves alhora, deixant un processador lliure. Retorna si surt cada una."""
     alhora = max(1, min(8, (os.cpu_count() or 2) - 1))
     with ThreadPoolExecutor(alhora) as fils:
-        return list(fils.map(lambda x: bool(genera._col_loca(x[2], ocupat, x[3], x[4], segons)), proves))
+        return list(fils.map(lambda x: bool(motor.col_loca(x[2], ocupat, x[3], x[4], segons)), proves))
 
 
 # --- L'explicació -----------------------------------------------------------------------------

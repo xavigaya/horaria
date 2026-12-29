@@ -11,7 +11,7 @@ import openpyxl
 
 from test_horaris import AmbHorari
 
-from app import carrega, dades, genera, idiomes, registre, servidor
+from app import carrega, dades, idiomes, motor, registre, servidor
 
 
 class ProvesRegistre(AmbHorari):
@@ -80,7 +80,7 @@ class ProvesRegistre(AmbHorari):
         self.assertEqual(resultat, 'Error intern')
         self.assertIn('JSONDecodeError', detall)
 
-    @unittest.skipUnless(genera.troba_fet(), 'no hi ha el FET')
+    @unittest.skipUnless(motor.troba_fet(), 'no hi ha el FET')
     def test_de_cada_generacio_hi_queda_el_temps_i_el_motiu_detallat(self):
         envia = lambda: self.envia('/api/genera', bloc='ESO i Batxillerat', sense_forats=True)
         envia()

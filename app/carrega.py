@@ -96,10 +96,10 @@ def usos_de_les_franges(db):
 
     En esborrar una franja, tot això no s'esborra: queda amagat, i torna si es recrea el número.
     """
-    from . import desiderates, genera, sense_grup  # aquí dins: fan servir aquest mòdul
+    from . import desiderates, regles, sense_grup, vistes  # aquí dins: fan servir aquest mòdul
 
     demanades = [{franja for _, franja in d['hores']} for d in desiderates.totes(db).values()]
-    a_certes_hores = [{franja for _, franja in hores} for hores in genera.vetades(db).values()]
+    a_certes_hores = [{franja for _, franja in hores} for hores in regles.vetades(db).values()]
     recomptes = (  # on surt, i les franges de cada cosa que hi surt
         (t('Horari generat'), [{f} for f, in db.execute('select franja from sessio')]),
         (t('Desiderates'), demanades),
