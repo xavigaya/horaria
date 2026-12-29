@@ -443,7 +443,7 @@ $('travessa').onchange = () => desa('/api/esbarjo', {bloc: $('bloc').value, trav
 $('guardia-docents').onchange = $('guardia-maxim').onchange = () => desa('/api/guardies',
   {bloc: $('bloc').value, docents: $('guardia-docents').value, maxim: $('guardia-maxim').value});
 
-async function generaHorari(tots, bloc, quantes, confirmats = []) {
+async function generaHorari({tots, bloc, quantes, sense_forats, confirmats = []}) {
   const obert = horari;
   generants.add(obert);
   aparcaPropostes();
@@ -454,7 +454,7 @@ async function generaHorari(tots, bloc, quantes, confirmats = []) {
   $('estat-genera').textContent = t`Col·locant les classes. Pot trigar uns minuts, sobretot amb desiderates.`;
   let problema = '';
   try {
-    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats: $('sense-forats').checked, quantes, confirmats}));
+    const resposta = envia('/api/genera', JSON.stringify({bloc, tots, sense_forats, quantes, confirmats}));
     segueix(obert);
     const r = await resposta;
     const fet = r.propostes ? t`Propostes fetes en ${r.segons || t`menys d'1`} s: ${r.propostes}. L'horari no canvia fins que en posis una.`
@@ -478,29 +478,30 @@ async function generaHorari(tots, bloc, quantes, confirmats = []) {
 async function demanaGenerar(tots) {
   const bloc = $('bloc').value;  // es genera el que hi havia triat en clicar, encara que canviï mentre es comprova
   const quantes = Number($('quantes-propostes').value);
+  const triat = {tots, bloc, quantes, sense_forats: $('sense-forats').checked};
   const retocats = generacio.retocats.filter(b => tots || b === bloc);
   // Amb més d'una proposta no se substitueix l'horari, però sí les propostes que hi havia.
   if (quantes !== 1) {
     const obert = horari;
     const {blocs: retocsDesats, claus} = await demana(adreca('/api/propostes/retocats', tots ? {} : {bloc}));
     if (horari !== obert || generants.has(obert)) return;  // mentrestant s'ha canviat d'horari o s'ha clicat dos cops
-    if (!retocsDesats.length) return generaHorari(tots, bloc, quantes);
+    if (!retocsDesats.length) return generaHorari(triat);
     return dialeg({
       titol: t`Es perdran els retocs`,
       text: t`Una de les propostes que hi ha guarda els retocs fets a mà a l'horari de ${retocsDesats.join(', ')}. Si en generes de noves, es perden. Abans es desa una còpia de seguretat.`,
       boto: t`Torna a generar`,
       perill: true,
-      fes: async () => { generaHorari(tots, bloc, quantes, claus); return t`Generant…`; },
+      fes: async () => { generaHorari({...triat, confirmats: claus}); return t`Generant…`; },
     });
   }
-  if (!retocats.length) return generaHorari(tots, bloc, quantes);
+  if (!retocats.length) return generaHorari(triat);
   dialeg({
     titol: t`Es perdran els retocs`,
     text: t`Has retocat a mà l'horari de ${retocats.join(', ')}. Si el tornes a generar, els canvis es perden.
       Les classes fixades es queden on són. Abans es desa una còpia de seguretat.`,
     boto: t`Torna a generar`,
     perill: true,
-    fes: async () => { generaHorari(tots, bloc, quantes); return t`Generant…`; },
+    fes: async () => { generaHorari(triat); return t`Generant…`; },
   });
 }
 $('genera').onclick = () => demanaGenerar(false).catch(error => avisa(error.message, true));
