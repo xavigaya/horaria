@@ -7,7 +7,7 @@ import secrets
 import sqlite3
 from contextlib import closing
 
-from . import anterior, carrega, desiderates, retocs, sense_grup
+from . import anterior, carrega, desiderates, plantejament, retocs, sense_grup
 from .dades import Error
 from .idiomes import t
 
@@ -80,9 +80,11 @@ def llista(db, bloc, empremta):
     abast = horaris[0]['bloc']
     d_ara = anterior.d_ara(db, abast)
     ara = _signatura(d_ara)
+    empremtes = {b: plantejament.empremta(plantejament.problema(db, b)) for b in blocs}
     return {'blocs': blocs, 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': _signatura(h) == ara,
-                       'sense': _sense(d_ara, h), 'falten': [b for b in blocs if b not in _blocs(h)], **resum}
+                       'sense': _sense(d_ara, h), 'falten': [b for b in blocs if b not in _blocs(h)],
+                       'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades
                       for f, h, resum in zip(files, horaris, _resums(db, horaris))]}
 
 

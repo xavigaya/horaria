@@ -601,6 +601,7 @@
 "No": "No",
 "No canvia res.": "No cambia nada.",
 "No es demanen guàrdies en aquest bloc.": "No se piden guardias en este bloque.",
+"No es pot comparar: es va fer amb unes altres dades": "No se puede comparar: se hizo con otros datos",
 "No es pot comparar: hi falta {0}": "No se puede comparar: falta {0}",
 "No es pot obrir Horaria: el port {0} està ocupat per un altre programa.": "No se puede abrir Horaria: el puerto {0} está ocupado por otro programa.",
 "No es pot recuperar. No s'esborra sola.": "No se puede recuperar. No se borra sola.",

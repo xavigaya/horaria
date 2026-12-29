@@ -66,7 +66,13 @@ function pintaComprovacio() {
 
 // Els horaris per triar, amb el millor de cada columna destacat. El primer pot ser el que ja hi havia.
 const COLUMNES_PROPOSTA = ['incompleixen', 'buides', 'guardies', 'problemes'];
+let propostesDe = '';
 async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada una pot trigar una mica
+  // Mentre arriben, les que es veuen poden ser d'un altre bloc o d'abans: no se'n pot posar cap.
+  const de = `${horari} ${$('bloc').value}`;
+  if (de !== propostesDe) $('propostes').hidden = true;
+  propostesDe = de;
+  for (const boto of $('files-propostes').querySelectorAll('button')) boto.disabled = true;
   const propostes = await demana(adreca('/api/propostes', {bloc: $('bloc').value}));
   if (aquesta === peticio) pintaPropostes(propostes);
 }
@@ -78,20 +84,22 @@ function pintaPropostes(propostes) {
   $('propostes-nota').textContent = valides
     ? t`De: ${blocs.join(', ')}. A tot arreu, com menys, millor. Posa'n una i mira-la; després en pots posar una altra.`
     : t`Les dades han canviat des que es van fer les propostes. Torna-les a generar.`;
-  // Un horari al qual falta algun bloc té menys de tot, però no és millor: no es compara.
-  const senceres = files.filter(f => !f.falten.length);
+  // Un horari al qual falten blocs o classes té menys de tot, però no és millor: no es compara.
+  const compara = f => !f.falten.length && !f.antiga;
+  const senceres = files.filter(compara);
   const millor = Object.fromEntries(COLUMNES_PROPOSTA.map(c => [c, Math.min(...senceres.map(f => f[c]))]));
   const generant = generants.has(horari);
   $('files-propostes').replaceChildren(...files.map((f, i) => el('tr', {className: f.en_us ? 'en-us' : ''},
     el('td', {textContent: f.abans ? t`La que hi havia (${f.quan})` : t`Proposta ${i + (files[0].abans ? 0 : 1)}`},
-      f.falten.length ? el('div', {className: 'nota', textContent: t`No es pot comparar: hi falta ${f.falten.join(', ')}`}) : ''),
-    ...COLUMNES_PROPOSTA.map(c => el('td', {className: !f.falten.length && f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
+      f.falten.length ? el('div', {className: 'nota', textContent: t`No es pot comparar: hi falta ${f.falten.join(', ')}`})
+        : f.antiga ? el('div', {className: 'nota', textContent: t`No es pot comparar: es va fer amb unes altres dades`}) : ''),
+    ...COLUMNES_PROPOSTA.map(c => el('td', {className: compara(f) && f[c] === millor[c] ? 'millor' : '', textContent: f[c]})),
     el('td', {}, f.en_us ? el('span', {className: 'estat be', textContent: t`És l'horari d'ara`})
       : el('button', {textContent: t`Posa aquesta`, disabled: !valides || generant, onclick: () => demanaPosar(f)})))));
 }
 
 function demanaPosar({id, sense}) {
-  if (!sense.length) return posaProposta(id, sense);
+  if (!sense.length) return posaProposta(id, sense).then(text => avisa(text), error => avisa(error.message, true));
   dialeg({
     titol: t`Posar aquesta proposta?`,
     text: t` Aquests blocs es quedaran sense horari, perquè abans no en tenien: ${sense.join(', ')}.`.trim(),
@@ -105,11 +113,10 @@ async function posaProposta(id, sense) {
   try {
     await envia('/api/proposta', JSON.stringify({id, sense}));
     opcionsDe = '';
-    avisa(t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`);
-  } catch (error) {
-    avisa(error.message, true);
+    return t`Proposta posada. L'horari que hi havia no es perd: hi pots tornar des de «Canvis respecte de l'horari anterior».`;
+  } finally {
+    await llegeixGenera().catch(error => avisa(error.message, true));
   }
-  await llegeixGenera().catch(error => avisa(error.message, true));
 }
 
 // Què ha canviat des de l'horari d'abans de l'última generació.

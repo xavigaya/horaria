@@ -89,6 +89,15 @@ class ProvesPropostes(Escola):
         self.assertEqual(self.sessions(), d_ara)
         self.assertEqual(self.tria(files[0]['id'], [CICLES]), {'blocs': [BLOC]})
 
+    def test_l_horari_d_abans_fet_amb_unes_altres_dades_es_distingeix(self):
+        genera.genera(self.db, BLOC)
+        with self.db:
+            self.db.execute("update carrega set hores=2 where grup='1A' and materia='LLE'")
+        genera.genera(self.db, BLOC, quantes=2)
+        ll = self.llista()
+        self.assertTrue(ll['valides'])
+        self.assertEqual([f['antiga'] for f in ll['files']], [True, False, False])
+
     def test_un_carrec_mogut_a_ma_tambe_fa_que_sigui_un_altre_horari(self):
         genera.genera(self.db, BLOC)
         genera.genera(self.db, BLOC, quantes=2)

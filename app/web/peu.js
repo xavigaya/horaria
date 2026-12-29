@@ -44,7 +44,9 @@ function pintaNova({avisa, nova}) {
   $('peu-nova').hidden = !nova;
   $('peu-nova').textContent = nova ? t`Hi ha la versió ${nova}` : '';
 }
+let avisTocat = false;  // si es canvia abans que arribi la primera resposta, aquella ja no val
 $('avisa-nova').onchange = async () => {
+  avisTocat = true;
   const casella = $('avisa-nova');
   casella.disabled = true;
   $('resposta-nova').textContent = casella.checked ? t`Ho estic mirant…` : '';
@@ -59,5 +61,5 @@ $('avisa-nova').onchange = async () => {
   }
   casella.disabled = false;
 };
-demana('/api/novetats').then(pintaNova).catch(() => {});
+demana('/api/novetats').then(estat => { if (!avisTocat) pintaNova(estat); }).catch(() => {});
 pintaPeu().catch(error => avisa(error.message, true));
