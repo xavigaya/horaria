@@ -417,6 +417,29 @@ class ProvesServidorCopies(Base):
         [horari] = json.loads(self.llegeix('/api/horaris'))
         self.assertEqual((horari['institut'], horari.get('malmes')), ('Institut Inventat', None))
 
+    def test_una_copia_ocupada_no_impedeix_veure_la_llista(self):
+        carpeta = self.cami.parent
+        horaris.anomena(carpeta, 'prova', 'Institut Inventat', '2026-2027')
+        sa = horaris.crea(carpeta, 'Un Altre', '2026-2027')
+        copies.fes(self.cami, 'manual')
+        ocupada = copies.carpeta(self.cami) / copies.fes(self.cami, 'manual')
+        amb_diari = copies.carpeta(self.cami) / '20990101-080000-000000-manual.db'  # la més nova, i a mig desar
+        self.db.execute('pragma cache_size=1')
+        self.db.execute('begin immediate')
+        self.db.executemany('insert into aules values(?,?)', [(f'A{i}', 'x' * 500) for i in range(200)])
+        for final in ('', '-journal'):
+            Path(f'{amb_diari}{final}').write_bytes(Path(f'{self.cami}{final}').read_bytes())
+        self.db.rollback()
+        self.db.close()
+        abans = amb_diari.read_bytes()
+        self.cami.write_bytes(b'dolent' * 500)
+        with mock.patch.object(copies, 'ESPERA', .05), closing(sqlite3.connect(ocupada)) as altra:
+            altra.execute('begin exclusive')
+            llista = json.loads(self.llegeix('/api/horaris'))
+        self.assertEqual([(h['id'], h.get('malmes')) for h in llista], [(sa, None), ('prova', True)])
+        self.assertEqual(amb_diari.read_bytes(), abans)
+        self.assertTrue(Path(f'{amb_diari}-journal').exists())
+
     def test_un_horari_ocupat_no_es_malmes(self):
         copies.fes(self.cami, 'manual')
         with mock.patch.object(horaris, '_llegeix', side_effect=sqlite3.OperationalError('ocupat')):

@@ -355,6 +355,10 @@ function recupera(copia) {
     fes: async () => {
       await envia('/api/recupera', JSON.stringify({nom: copia.nom}));
       await demanaHoraris();  // si era malmès, ara ja es pot fer servir tot
+      if (!horari) {  // una còpia antiga no porta el nom: s'ha de posar abans de continuar
+        await mostra('horaris');
+        return t`Dades recuperades.`;
+      }
       await carrega();
       await pintaCopies();
       return t`Dades recuperades.`;

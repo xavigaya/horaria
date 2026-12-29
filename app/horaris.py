@@ -22,9 +22,9 @@ def cami(carpeta, ident):
     return carpeta / f'{ident}.db'
 
 
-def _llegeix(fitxer):
-    """Nom i mida d'un horari, sense modificar el fitxer."""
-    with closing(dades.obre_lectura(fitxer)) as db:
+def _llegeix(fitxer, copia=False):
+    """Nom i mida d'un horari o d'una còpia, sense modificar el fitxer."""
+    with closing(dades.obre_lectura(fitxer, acaba=not copia)) as db:
         taules = {n for n, in db.execute("select name from sqlite_master where type='table'")}
         if not {'bloc', 'grups', 'professorat'} <= taules:
             return None
@@ -58,6 +58,18 @@ def llista(carpeta):
     return sorted(horaris, key=lambda h: (h['curs'], h['institut'].casefold()), reverse=True)
 
 
+def _primera_copia_bona(fitxer):
+    """El que diu la còpia més nova que ara es pugui llegir, o None."""
+    for c in copies.llista(fitxer):
+        copia = copies.carpeta(fitxer) / c['nom']
+        try:
+            if not copies.malmesa(copia) and (horari := _llegeix(copia, copia=True)):
+                return horari
+        except sqlite3.Error:
+            pass
+    return None
+
+
 def malmesos(carpeta):
     """Els horaris que ja no es poden llegir però tenen alguna còpia bona, amb el nom que hi consta."""
     trobats = []
@@ -70,9 +82,8 @@ def malmesos(carpeta):
         except sqlite3.Error as e:
             if not copies.es_corrupcio(e):
                 continue
-        bona = next((c for c in copies.estat(fitxer) if not c['malmesa']), None)
-        if bona:
-            de_la_copia = _llegeix(copies.carpeta(fitxer) / bona['nom'])
+        de_la_copia = _primera_copia_bona(fitxer)
+        if de_la_copia:
             trobats.append({'id': fitxer.stem, 'institut': de_la_copia['institut'] or fitxer.stem,
                             'curs': de_la_copia['curs'], 'malmes': True})
     return trobats
