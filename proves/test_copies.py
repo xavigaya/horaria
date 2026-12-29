@@ -6,6 +6,7 @@ import threading
 import urllib.request
 import unittest
 from contextlib import closing
+from pathlib import Path
 from unittest import mock
 
 from test_dades import Base
@@ -179,6 +180,50 @@ class ProvesCopiesMalmeses(Base):
                 copies.recupera(self.cami, nom)
         self.assertEqual(self.aules(), tenia)
 
+    def test_un_tall_de_corrent_mentre_es_desa_no_fa_desapareixer_l_horari(self):
+        horaris.anomena(self.cami.parent, 'prova', 'Institut Inventat', '2026-2027')
+        self.omple()
+        tenia = self.aules()
+        self.db.execute('pragma cache_size=1')
+        self.db.execute('begin immediate')
+        self.db.execute("update aules set nom=nom || 'a mig desar'")
+        tallat = self.cami.with_name('tallat.db')  # el fitxer i el seu diari, tal com quedarien
+        for final in ('', '-journal'):
+            Path(f'{tallat}{final}').write_bytes(Path(f'{self.cami}{final}').read_bytes())
+        self.db.rollback()
+        self.assertIn('tallat', [h['id'] for h in horaris.llista(self.cami.parent)])
+        self.assertFalse(copies.malmesa(tallat))
+        with closing(dades.obre(tallat)) as db:
+            self.assertEqual([a['codi'] for a in dades.tot(db)['aules']], tenia)
+            self.assertFalse(any('mig desar' in a['nom'] for a in dades.tot(db)['aules']))
+
+    def test_una_copia_o_unes_dades_ocupades_no_ho_deixen_penjat(self):
+        self.aula('ABANS')
+        nom = copies.fes(self.cami, 'manual')
+        self.aula('ARA')
+        for ocupat in (self.fitxer(nom), self.cami):
+            with self.subTest(ocupat=ocupat.name), closing(sqlite3.connect(ocupat)) as altra:
+                altra.execute('begin exclusive')
+                errors = []
+
+                def prova():
+                    try:
+                        copies.recupera(self.cami, nom)
+                    except Exception as e:
+                        errors.append(e)
+
+                with mock.patch.object(copies, 'ESPERA', .3):
+                    fil = threading.Thread(target=prova, daemon=True)
+                    fil.start()
+                    fil.join(5)
+                    penjat = fil.is_alive()
+                altra.rollback()
+                fil.join(5)
+                self.assertFalse(penjat)
+                self.assertIsInstance(errors[0], dades.Error)
+                self.assertRegex(str(errors[0]), 'no s\'han canviat')
+        self.assertEqual(self.aules(), ['ABANS', 'ARA'])
+
     def test_unes_dades_malmeses_es_poden_substituir_per_una_copia(self):
         self.omple()
         bona = copies.fes(self.cami, 'manual')
@@ -225,6 +270,15 @@ class ProvesServidorCopies(Base):
         [copia] = json.loads(self.llegeix('/api/copies?h=prova'))
         self.envia('/api/recupera?h=prova', {'nom': copia['nom']})
         self.assertEqual(json.loads(self.llegeix('/api/dades?h=prova'))['aules'][0]['codi'], 'A1')
+
+    def test_es_recupera_encara_que_les_dades_d_ara_siguin_illegibles(self):
+        with self.db:
+            dades.desa(self.db, 'aules', {'codi': 'A1'}, 'nova')
+        self.db.close()
+        nom = copies.fes(self.cami, 'manual')
+        self.cami.write_bytes(b'aixo no es cap base de dades' * 100)
+        self.envia('/api/recupera?h=prova', {'nom': nom})
+        self.assertEqual([a['codi'] for a in json.loads(self.llegeix('/api/dades?h=prova'))['aules']], ['A1'])
 
     def test_la_llista_diu_quines_estan_malmeses(self):
         self.envia('/api/copia?h=prova', {})

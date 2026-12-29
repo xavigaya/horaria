@@ -8,7 +8,7 @@ import openpyxl
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 
-from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, codis, desa
+from .dades import AMB_BLOC, CAMPS, TITOLS, Error, afegeix_bloc, blocs, codis, crea_bloc, desa
 from .idiomes import en_tots, marca, t
 
 # Noms de columna que s'accepten per al codi, per ordre de preferència.
@@ -197,7 +197,7 @@ def importa_files(db, taula, files, bloc=''):
                 if valors.get('bloc'):
                     mateix = next((b for b in blocs(db) if b.casefold() == valors['bloc'].casefold()), None)
                     if not mateix:
-                        db.execute('insert into bloc values(?)', (valors['bloc'],))
+                        crea_bloc(db, valors['bloc'])
                     valors['bloc'] = mateix or valors['bloc']
                 elif not existeix:
                     valors['bloc'] = bloc

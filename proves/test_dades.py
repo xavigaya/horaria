@@ -321,6 +321,15 @@ class ProvesReferencies(Base):
         self.assertEqual((genera.travessa_esbarjo(self.db, 'CF Altres'), sense_grup.demanades(self.db, 'CF Altres')), (False, 7))
         self.assertEqual(sense_grup.maxim(self.db), 3)
 
+    def test_un_bloc_nou_importat_tampoc(self):
+        with self.db:
+            self.db.execute("insert into regla values('esbarjo:CF Antic', 0), ('guardia:CF Antic', 9)")
+        importa.importa(self.db, 'grups', excel(('Codi', 'Bloc'), ('G1', 'CF Antic')))
+        self.assertEqual(self.db.execute("select count(*) from regla where clau like '%CF Antic'").fetchone()[0], 0)
+        genera.desa_esbarjo(self.db, {'bloc': 'CF Antic', 'travessa': False})
+        importa.importa(self.db, 'grups', excel(('Codi', 'Bloc'), ('G2', 'CF Antic')))  # ja hi és: es conserven
+        self.assertFalse(genera.travessa_esbarjo(self.db, 'CF Antic'))
+
     def test_un_grup_i_una_aula_tampoc(self):
         with self.db:
             for codi in ('1A', '1D'):

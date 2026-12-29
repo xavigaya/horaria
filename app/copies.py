@@ -7,7 +7,7 @@ import sqlite3
 import time
 from contextlib import closing
 
-from .dades import Error
+from .dades import Error, obre_lectura
 from .idiomes import marca, t
 
 MAXIM_AUTOMATIQUES = 30
@@ -45,7 +45,7 @@ def llista(cami):
 
 def _connecta(fitxer):
     """Obre un fitxer només per llegir-lo: mirar una còpia no la canvia mai."""
-    return sqlite3.connect(fitxer.resolve().as_uri() + '?mode=ro', uri=True, timeout=ESPERA)
+    return obre_lectura(fitxer, ESPERA)
 
 
 def _agafat(error):
@@ -95,6 +95,17 @@ def _cal(cami, motiu):
     return True
 
 
+def _aboca(origen, desti):
+    """Copia una base de dades sobre una altra. Si alguna està agafada massa estona, `TimeoutError`."""
+    termini = time.monotonic() + ESPERA
+
+    def mira(estat, *_):  # sense això, `backup` esperaria per sempre un fitxer agafat
+        if estat in _OCUPAT and time.monotonic() > termini:
+            raise TimeoutError
+
+    origen.backup(desti, progress=mira)
+
+
 def _copia(cami, desti, tal_com_es):
     """Fa la còpia amb un altre nom i només li posa el definitiu quan està acabada."""
     a_mitges = desti.with_suffix('.part')
@@ -103,7 +114,7 @@ def _copia(cami, desti, tal_com_es):
             shutil.copyfile(cami, a_mitges)
         else:
             with closing(sqlite3.connect(cami)) as origen, closing(sqlite3.connect(a_mitges)) as nova:
-                origen.backup(nova)
+                _aboca(origen, nova)
         os.replace(a_mitges, desti)
     finally:
         a_mitges.unlink(missing_ok=True)
@@ -142,17 +153,21 @@ def _retira_les_velles(cami):
 
 def _escriu(memoria, cami):
     """Substitueix les dades d'un horari, d'un sol cop: si falla a mig fer, es queden com estaven."""
-    termini = time.monotonic() + ESPERA
-
-    def mira(estat, *_):  # sense això, `backup` esperaria per sempre un fitxer agafat
-        if estat in _OCUPAT and time.monotonic() > termini:
-            raise TimeoutError
-
+    nou = cami.with_suffix('.part')
     try:
-        with closing(sqlite3.connect(cami, timeout=0)) as desti:
-            memoria.backup(desti, progress=mira)
-    except (sqlite3.Error, TimeoutError) as e:
+        if malmesa(cami):  # SQLite no pot escriure sobre un fitxer que no entén: se'n posa un de nou al seu lloc
+            nou.unlink(missing_ok=True)
+            with closing(sqlite3.connect(nou)) as desti:
+                _aboca(memoria, desti)
+            cami.with_name(cami.name + '-journal').unlink(missing_ok=True)  # el diari era del fitxer malmès
+            os.replace(nou, cami)
+        else:
+            with closing(sqlite3.connect(cami, timeout=0)) as desti:
+                _aboca(memoria, desti)
+    except (sqlite3.Error, OSError) as e:  # TimeoutError és un OSError
         raise _no_s_ha_pogut() from e
+    finally:
+        nou.unlink(missing_ok=True)
 
 
 def _no_s_ha_pogut():
@@ -178,9 +193,13 @@ def recupera(cami, nom):
         # Es prepara tot a la memòria i es comprova; el fitxer de l'horari només es toca al final.
         try:
             with closing(_connecta(carpeta(cami) / nom)) as origen:
-                origen.backup(memoria)
+                _aboca(origen, memoria)
             sencera = _sencera(memoria)
+        except TimeoutError as e:
+            raise _no_s_ha_pogut() from e
         except sqlite3.Error as e:
+            if _agafat(e):
+                raise _no_s_ha_pogut() from e
             raise Error(t('Aquesta còpia està malmesa i no es pot recuperar.')) from e
         if not sencera:
             raise Error(t('Aquesta còpia està malmesa i no es pot recuperar.'))
@@ -189,5 +208,8 @@ def recupera(cami, nom):
             # resta d'`info` (els codis d'iEduca i les dates dels trimestres) és la de la còpia.
             memoria.execute('create table if not exists info(clau text primary key, valor text)')
             memoria.executemany('insert or replace into info values(?,?)', _identitat(cami))
-        fes(cami, 'recuperar')
+        try:
+            fes(cami, 'recuperar')
+        except (sqlite3.Error, OSError) as e:  # sense la còpia de com està ara, no es toca res
+            raise _no_s_ha_pogut() from e
         _escriu(memoria, cami)

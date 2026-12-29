@@ -1,6 +1,7 @@
 """La base de dades: un sol fitxer SQLite amb les dades bàsiques de l'horari."""
 import re
 import sqlite3
+from contextlib import closing
 
 from .idiomes import marca, t
 
@@ -94,6 +95,21 @@ def obre(cami):
     return db
 
 
+def obre_lectura(cami, espera=5):
+    """Obre un fitxer de dades només per mirar-lo: no el canvia ni hi crea taules.
+
+    Si l'ordinador es va apagar mentre es desava, al costat hi ha un diari (`-journal`) amb el que cal per desfer el
+    canvi a mitges. SQLite ho fa sol en obrir el fitxer, però no si només es pot llegir.
+    """
+    if cami.with_name(cami.name + '-journal').exists():
+        try:
+            with closing(sqlite3.connect(cami, timeout=espera)) as db:
+                db.execute('select 1 from sqlite_master').fetchone()
+        except sqlite3.Error:
+            pass  # si de debò no es pot llegir, ja ho dirà qui el vulgui mirar
+    return sqlite3.connect(cami.resolve().as_uri() + '?mode=ro', uri=True, timeout=espera)
+
+
 def _net(valor):
     return str(valor if valor is not None else '').strip()
 
@@ -180,8 +196,13 @@ def afegeix_bloc(db, nom):
     if nom.casefold() in (b.casefold() for b in blocs(db)):
         raise Error(t('El bloc «{0}» ja existeix.', nom))
     with db:
-        _oblida(db, 'bloc', nom)
-        db.execute('insert into bloc values(?)', (nom,))
+        crea_bloc(db, nom)
+
+
+def crea_bloc(db, nom):
+    """L'afegeix sense comprovar res. Qui la crida confirma els canvis (`with db`)."""
+    _oblida(db, 'bloc', nom)
+    db.execute('insert into bloc values(?)', (nom,))
 
 
 def esborra_bloc(db, nom):

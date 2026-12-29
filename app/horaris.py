@@ -24,7 +24,7 @@ def cami(carpeta, ident):
 
 def _llegeix(fitxer):
     """Nom i mida d'un horari, sense modificar el fitxer."""
-    with closing(sqlite3.connect(fitxer.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+    with closing(dades.obre_lectura(fitxer)) as db:
         taules = {n for n, in db.execute("select name from sqlite_master where type='table'")}
         if not {'bloc', 'grups', 'professorat'} <= taules:
             return None
@@ -36,7 +36,10 @@ def _llegeix(fitxer):
 
 def etiqueta(fitxer):
     """Com s'anomena un horari: institut i curs."""
-    horari = _llegeix(fitxer)
+    try:
+        horari = _llegeix(fitxer)
+    except sqlite3.Error:  # malmès o agafat: per al registre, n'hi ha prou amb el nom del fitxer
+        horari = None
     if not horari:
         return fitxer.stem
     return ' · '.join(x for x in (horari['institut'], horari['curs']) if x) or fitxer.stem
