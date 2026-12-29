@@ -68,7 +68,6 @@ function pintaComprovacio() {
 // Els horaris per triar, amb el millor de cada columna destacat. El primer pot ser el que ja hi havia.
 const COLUMNES_PROPOSTA = ['incompleixen', 'buides', 'guardies', 'problemes'];
 let propostesDe = '';
-let retocsDesats = [];  // els blocs amb retocs que només guarda una proposta
 // Mentre se'n llegeixen d'altres o es genera, de les que es veuen no se'n pot posar cap: poden ser d'un altre bloc.
 function aparcaPropostes() {
   const de = `${horari} ${$('bloc').value}`;
@@ -82,7 +81,6 @@ async function llegeixPropostes(aquesta) {  // a part: calcular com queda cada u
 }
 function pintaPropostes(propostes) {
   $('propostes').hidden = !propostes;
-  retocsDesats = propostes?.retocats || [];
   if (!propostes) return;
   const {files, blocs, valides, clau} = propostes;
   $('propostes-titol').textContent = t`Propostes d'horari (${files.length})`;
@@ -479,10 +477,13 @@ async function generaHorari(tots) {
   for (const avis of [...$('avisos-genera').children]) if (linies.includes(avis.textContent)) avis.remove();
 }
 // Tornar a generar esborra els retocs fets a mà: abans es demana.
-function demanaGenerar(tots) {
+async function demanaGenerar(tots) {
   const retocats = generacio.retocats.filter(b => tots || b === $('bloc').value);
   // Amb més d'una proposta no se substitueix l'horari, però sí les propostes que hi havia.
   if ($('quantes-propostes').value !== '1') {
+    const obert = horari;
+    const retocsDesats = await demana(adreca('/api/propostes/retocats', tots ? {} : {bloc: $('bloc').value}));
+    if (horari !== obert || generants.has(obert)) return;  // mentrestant s'ha canviat d'horari o s'ha clicat dos cops
     if (!retocsDesats.length) return generaHorari(tots);
     return dialeg({
       titol: t`Es perdran els retocs`,
@@ -502,8 +503,8 @@ function demanaGenerar(tots) {
     fes: async () => { generaHorari(tots); return t`Generant…`; },
   });
 }
-$('genera').onclick = () => demanaGenerar(false);
-$('genera-tot').onclick = () => demanaGenerar(true);
+$('genera').onclick = () => demanaGenerar(false).catch(error => avisa(error.message, true));
+$('genera-tot').onclick = () => demanaGenerar(true).catch(error => avisa(error.message, true));
 
 $('codi-horari').onchange = () => pintaGraella().catch(error => avisa(error.message, true));
 

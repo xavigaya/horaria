@@ -219,7 +219,7 @@ def esborra_bloc(db, nom):
         db.execute('delete from retoc where bloc=?', (nom,))
         db.execute('delete from carrec_fix where bloc=?', (nom,))
         db.execute('delete from anterior')  # potser era d'aquest bloc: ja no s'hi pot tornar
-        db.execute('delete from proposta')
+        db.execute('delete from proposta where bloc is null or bloc=?', (nom,))
         _oblida(db, 'bloc', nom)
 
 

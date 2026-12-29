@@ -271,7 +271,7 @@ class Peticio(BaseHTTPRequestHandler):
             if taula in dades.CAMPS:
                 return self._descarrega(importa.plantilla(taula), _nom(t('Plantilla'), t(importa.LLISTES[taula])), EXCEL)
         if ruta not in ('/api/dades', '/api/carrega', '/api/copies', '/api/genera', '/api/graella',
-                        '/api/desiderates', '/api/retoca', '/api/ieduca', '/api/copia-fora', '/api/generant', '/api/propostes',
+                        '/api/desiderates', '/api/retoca', '/api/ieduca', '/api/copia-fora', '/api/generant', '/api/propostes', '/api/propostes/retocats',
                         '/exporta-ieduca',
                         '/copia', '/exporta', '/exporta-horari', '/exporta-problemes'):
             return self._json({'error': t('No existeix.')}, 404)
@@ -312,6 +312,8 @@ class Peticio(BaseHTTPRequestHandler):
             if ruta == '/exporta-problemes':
                 nom = f'{horaris.nom_descarrega(cami)}_{_nom(t("Problemes pendents"))}'
                 return self._descarrega(exporta.problemes(db, bloc), nom, EXCEL)
+            if ruta == '/api/propostes/retocats':  # sense bloc, de tots
+                return self._json(propostes.retocats(db, parametres.get('bloc') or None))
             if ruta == '/api/propostes':
                 return self._json(propostes.llista(db, parametres.get('bloc', ''), genera.empremta))
             if ruta == '/api/copia-fora':

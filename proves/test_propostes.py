@@ -123,9 +123,10 @@ class ProvesPropostes(Escola):
             self.db.execute('update generat set retocat=1 where bloc=?', (BLOC,))
         genera.genera(self.db, BLOC, quantes=2)  # els retocs ja són a la llista: s'hi pot tornar
         ll = self.llista()
-        self.assertEqual((ll['files'][1]['es_perd']['retocats'], ll['retocats']), ([], []))
+        self.assertEqual((ll['files'][1]['es_perd']['retocats'], propostes.retocats(self.db, BLOC)), ([], []))
         self.tria(ll['files'][1]['id'])  # ara els retocs només els guarda la primera de la llista
-        self.assertEqual(self.llista()['retocats'], [BLOC])
+        genera.genera(self.db, CICLES, quantes=2)
+        self.assertEqual([propostes.retocats(self.db, b) for b in (BLOC, CICLES, None)], [[BLOC], [], [BLOC]])
 
     def test_cada_bloc_conserva_les_seves(self):
         genera.genera(self.db, BLOC, quantes=2)
@@ -246,7 +247,7 @@ class ProvesPropostes(Escola):
             self.assertFalse(nou.execute('select 1 from proposta').fetchone())
         dades.afegeix_bloc(self.db, 'CF Buit')
         dades.esborra_bloc(self.db, 'CF Buit')
-        self.assertIsNone(self.llista())
+        self.assertIsNotNone(self.llista())  # les dels altres blocs no es toquen
 
 
 class ProvesSenseMotor(Escola):

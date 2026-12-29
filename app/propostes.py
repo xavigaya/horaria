@@ -13,6 +13,8 @@ from .dades import Error
 from .idiomes import t
 
 MAXIM = 5
+# Les que se substitueixen en fer-ne de noves per a un bloc, o per a tots si no se'n diu cap.
+SOLAPADES = 'where ? is null or bloc is null or bloc=?'
 
 
 def _signatura(horari):
@@ -81,11 +83,21 @@ def desa(db, bloc, horaris, empremta):
 
     Els identificadors no es repeteixen: qui encara vegi les velles a la pantalla no en pot triar una de nova per error.
     """
-    db.execute('delete from proposta where ? is null or bloc is null or bloc=?', (bloc, bloc))
+    db.execute('delete from proposta ' + SOLAPADES, (bloc, bloc))
     d_ara = anterior.d_ara(db, bloc)
     db.executemany('insert into proposta values(?,?,?,?,?)',
                    [(secrets.token_hex(8), bloc, json.dumps(horari, ensure_ascii=False), int(horari is d_ara), empremta)
                     for horari in ([d_ara] if d_ara['generat'] else []) + horaris])
+
+
+def retocats(db, bloc):
+    """Els blocs amb retocs fets a mà que només guarda una proposta, i que es perdrien en generar-ne de noves."""
+    perduts = set()
+    for contingut, in db.execute('select contingut from proposta ' + SOLAPADES, (bloc, bloc)).fetchall():
+        horari = anterior.vigent(db, json.loads(contingut))
+        if _signatura(horari) != _signatura(anterior.d_ara(db, horari['bloc'])):
+            perduts |= {g[0] for g in horari['generat'] if g[4]}
+    return sorted(perduts)
 
 
 def llista(db, bloc, empremta):
@@ -100,9 +112,7 @@ def llista(db, bloc, empremta):
     d_ara = anterior.d_ara(db, abast)
     ara = _signatura(d_ara), _origen(d_ara)
     empremtes = {b: _empremta(db, b) for b in blocs}
-    # Els blocs amb retocs a mà que només són en una d'aquestes propostes: se n'avisa abans de generar-ne de noves.
-    retocats = sorted({g[0] for h in horaris if _signatura(h) != ara[0] for g in h['generat'] if g[4]})
-    return {'blocs': generats, 'retocats': retocats, 'clau': _clau(d_ara), 'valides': files[-1][3] == empremta(db, abast),
+    return {'blocs': generats, 'clau': _clau(d_ara), 'valides': files[-1][3] == empremta(db, abast),
             'files': [{'id': f[0], 'abans': bool(f[2]), 'quan': h['generat'][0][1], 'en_us': (_signatura(h), _origen(h)) == ara,
                        'es_perd': _es_perd(d_ara, h, horaris), 'falten': [b for b in generats if b not in _blocs(h)],
                        'antiga': any(g[3] != empremtes[g[0]] for g in h['generat']), **resum}  # feta amb unes altres dades
